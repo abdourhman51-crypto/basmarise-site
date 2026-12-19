@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>BasmaRise · لوحة العيادة</title>
+<link rel="icon" href="/img/favicon-32.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/crm/app.css?v=1">
+<style>
+.top{background:var(--navy);color:#fff;padding:18px 28px;display:flex;align-items:center;gap:16px}
+.top img{height:52px}.top h1{font-size:22px;font-weight:800}.top p{color:#9DB2C2;font-size:14px}
+.cardx{cursor:default}
+.pv{max-width:1400px;margin:0 auto;padding:26px 28px 60px}
+.sec{font-size:18px;font-weight:800;margin:26px 0 12px}
+@media (max-width:860px){.pv{padding:18px 14px}.top{padding:14px}}
+</style>
+</head>
+<body>
+<header class="top"><img src="/img/logo.webp?v=3" alt="BasmaRise"><div><h1 id="cn">لوحة العيادة</h1><p>المرضى والحجوزات اللي جات من شغلنا</p></div></header>
+<div class="pv" id="pv"><div class="empty">جاري التحميل</div></div>
+<script>
+(async () => {
+  const STAGES = ['رسالة جديدة', 'تم الرد', 'مهتم', 'موعد محجوز', 'حضر', 'ما حضر', 'ما زبط'];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const t = new URLSearchParams(location.search).get('t') || '';
+  const pv = document.getElementById('pv');
+  const r = await fetch('/api/crm?a=portal&t=' + encodeURIComponent(t)).catch(() => null);
+  const j = r && r.ok ? await r.json() : null;
+  if (!j) { pv.innerHTML = '<div class="empty">الرابط غير صحيح</div>'; return; }
+  document.getElementById('cn').textContent = j.clinic;
+  document.title = 'BasmaRise · ' + j.clinic;
+  const P = j.patients, count = s => P.filter(p => (p.stage || STAGES[0]) === s).length;
+  const now = new Date().toISOString().slice(0, 16);
+  const upcoming = P.filter(p => p.appt && p.appt >= now).sort((a, b) => a.appt.localeCompare(b.appt));
+  pv.innerHTML = `<div class="stats">
+      <div class="stat"><div class="k">كل الرسائل</div><div class="v">${P.length}</div></div>
+      <div class="stat"><div class="k">مواعيد محجوزة</div><div class="v">${count('موعد محجوز')}</div></div>
+      <div class="stat"><div class="k">حضروا</div><div class="v" style="color:var(--green)">${count('حضر')}</div></div>
+      <div class="stat"><div class="k">مواعيد جاية</div><div class="v">${upcoming.length}</div></div></div>
+    <div class="sec">المواعيد الجاية</div>
+    ${upcoming.length ? `<div class="wrap-t"><table><thead><tr><th>المريض</th><th>الخدمة</th><th>الموعد</th><th>الجوال</th></tr></thead><tbody>${upcoming.map(p => `<tr style="cursor:default"><td><b>${esc(p.name)}</b></td><td>${esc(p.service || '—')}</td><td>${esc(p.appt.replace('T', ' '))}</td><td dir="ltr" style="text-align:end">${esc(p.phone)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">ما فيه مواعيد جاية للحين</div>'}
+    <div class="sec">رحلة المريض</div>
+    <div class="board">${STAGES.map(s => { const l = P.filter(p => (p.stage || STAGES[0]) === s); return `<div class="col"><h3><b>${esc(s)}</b><span>${l.length}</span></h3>${l.map(p => `<div class="cardx"><div class="t">${esc(p.name || '—')}</div><div class="s">${esc([p.service, p.source].filter(Boolean).join(' · '))}</div>${p.appt ? `<div class="row"><span class="due">${esc(p.appt.replace('T', ' '))}</span></div>` : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
+})();
+</script>
+</body>
+</html>

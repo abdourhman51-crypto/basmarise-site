@@ -1,0 +1,24 @@
+// Single-owner login: password in CRM_PASSWORD, cookies signed with CRM_SECRET.
+const crypto = require('crypto');
+const DAY = 86400;
+const sign = v => crypto.createHmac('sha256', process.env.CRM_SECRET || 'dev-secret').update(v).digest('base64url');
+const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+
+function cookie(req, name) {
+  const m = (req.headers.cookie || '').split(/;\s*/).find(s => s.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : '';
+}
+function isAuthed(req) {
+  const [exp, sig] = cookie(req, 'br_crm').split('.');
+  return !!exp && !!sig && Number(exp) > Date.now() / 1000 && safeEq(sig, sign(exp));
+}
+function login(req, res, password) {
+  const want = process.env.CRM_PASSWORD || (process.env.VERCEL ? '' : 'dev');
+  if (!want || !safeEq(password || '', want)) return false;
+  const exp = String(Math.floor(Date.now() / 1000) + 30 * DAY);
+  const secure = process.env.VERCEL ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `br_crm=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * DAY}${secure}`);
+  return true;
+}
+function logout(res) { res.setHeader('Set-Cookie', 'br_crm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'); }
+module.exports = { isAuthed, login, logout };

@@ -1,9 +1,11 @@
-// Vercel Function: receives the booking form and emails it to the agency.
+// Vercel Function: receives the booking form, saves it as a lead in the CRM, and emails it to the agency when an inbox is set.
 // Env vars (Vercel → Project → Settings → Environment Variables):
-//   BOOKING_TO_EMAIL   the agency inbox that receives requests (required)
+//   BOOKING_TO_EMAIL   the agency inbox that receives requests (optional; without it the request is only saved in the CRM)
 //   RESEND_API_KEY     optional. If set, mail is sent through Resend (from BOOKING_FROM_EMAIL).
 //                      If not set, it is relayed through FormSubmit (first request sends an activation email to BOOKING_TO_EMAIL).
 //   BOOKING_FROM_EMAIL optional, used with Resend (default: onboarding@resend.dev)
+
+const { update, id } = require('./_lib/store');
 
 const FIELDS = [
   ['clinic', 'اسم العيادة / Clinic'],
@@ -29,8 +31,21 @@ module.exports = async (req, res) => {
   const missing = ['clinic', 'owner', 'city', 'phone', 'service_label', 'time_label'].filter(k => !data[k]);
   if (missing.length) return res.status(400).json({ ok: false, missing });
 
+  // 1) save as a lead in the CRM (stage: they reached out to us)
+  let saved = false;
+  try {
+    const now = new Date().toISOString();
+    await update('leads', rows => {
+      rows.push({ id: id(), created: now, updated: now, business: data.clinic, owner: data.owner, phone: data.phone, city: data.city,
+        source: 'الموقع', stage: 'رد علينا', next: now.slice(0, 10), notes: `طلب مكالمة تعارف · الخدمة: ${data.service_label} · أفضل وقت: ${data.time_label}` });
+      return { rows, result: null };
+    });
+    saved = true;
+  } catch (e) { console.error('crm save failed', e); }
+
+  // 2) email, when an inbox is configured
   const to = process.env.BOOKING_TO_EMAIL;
-  if (!to) { console.error('BOOKING_TO_EMAIL is not set'); return res.status(500).json({ ok: false }); }
+  if (!to) return saved ? res.status(200).json({ ok: true }) : res.status(500).json({ ok: false });
 
   const subject = `طلب مكالمة تعارف جديد: ${data.clinic}`;
   const text = FIELDS.map(([k, label]) => `${label}: ${data[k] || '-'}`).join('\n');
@@ -51,10 +66,10 @@ module.exports = async (req, res) => {
         body: JSON.stringify({ _subject: subject, _template: 'table', _captcha: 'false', ...Object.fromEntries(FIELDS.map(([k, l]) => [l, data[k] || '-'])) }),
       });
     }
-    if (!r.ok) { console.error('mail provider error', r.status, await r.text()); return res.status(502).json({ ok: false }); }
+    if (!r.ok) { console.error('mail provider error', r.status, await r.text()); return res.status(saved ? 200 : 502).json({ ok: saved }); }
     return res.status(200).json({ ok: true });
   } catch (e) {
     console.error(e);
-    return res.status(502).json({ ok: false });
+    return res.status(saved ? 200 : 502).json({ ok: saved });
   }
 };
