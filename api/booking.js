@@ -1,0 +1,60 @@
+// Vercel Function: receives the booking form and emails it to the agency.
+// Env vars (Vercel → Project → Settings → Environment Variables):
+//   BOOKING_TO_EMAIL   the agency inbox that receives requests (required)
+//   RESEND_API_KEY     optional. If set, mail is sent through Resend (from BOOKING_FROM_EMAIL).
+//                      If not set, it is relayed through FormSubmit (first request sends an activation email to BOOKING_TO_EMAIL).
+//   BOOKING_FROM_EMAIL optional, used with Resend (default: onboarding@resend.dev)
+
+const FIELDS = [
+  ['clinic', 'اسم العيادة / Clinic'],
+  ['owner', 'صاحب العيادة / Owner'],
+  ['city', 'المدينة / City'],
+  ['phone', 'الجوال / Mobile'],
+  ['service_label', 'الخدمة / Service'],
+  ['time_label', 'وقت المكالمة / Best time'],
+  ['lang', 'لغة الموقع / Site language'],
+];
+
+const clean = v => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200);
+const esc = v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ ok: false }); }
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+  body = body || {};
+  if (body.website) return res.status(200).json({ ok: true }); // honeypot
+
+  const data = Object.fromEntries(FIELDS.map(([k]) => [k, clean(body[k])]));
+  const missing = ['clinic', 'owner', 'city', 'phone', 'service_label', 'time_label'].filter(k => !data[k]);
+  if (missing.length) return res.status(400).json({ ok: false, missing });
+
+  const to = process.env.BOOKING_TO_EMAIL;
+  if (!to) { console.error('BOOKING_TO_EMAIL is not set'); return res.status(500).json({ ok: false }); }
+
+  const subject = `طلب مكالمة تعارف جديد: ${data.clinic}`;
+  const text = FIELDS.map(([k, label]) => `${label}: ${data[k] || '-'}`).join('\n');
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.8"><h2 style="color:#0B1A2A">${esc(subject)}</h2><table cellpadding="6">${FIELDS.map(([k, l]) => `<tr><td style="color:#4A5B6B">${esc(l)}</td><td><b>${esc(data[k] || '-')}</b></td></tr>`).join('')}</table></div>`;
+
+  try {
+    let r;
+    if (process.env.RESEND_API_KEY) {
+      r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: `BasmaRise <${process.env.BOOKING_FROM_EMAIL || 'onboarding@resend.dev'}>`, to: [to], subject, text, html }),
+      });
+    } else {
+      r = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Referer: 'https://basmarise.com/' },
+        body: JSON.stringify({ _subject: subject, _template: 'table', _captcha: 'false', ...Object.fromEntries(FIELDS.map(([k, l]) => [l, data[k] || '-'])) }),
+      });
+    }
+    if (!r.ok) { console.error('mail provider error', r.status, await r.text()); return res.status(502).json({ ok: false }); }
+    return res.status(200).json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return res.status(502).json({ ok: false });
+  }
+};
