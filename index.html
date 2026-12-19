@@ -15,7 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="img/hero.webp" fetchpriority="high">
+<link rel="preload" as="image" href="img/hero-m.webp" media="(max-width: 900px)">
+<link rel="preload" as="image" href="img/hero.webp" media="(min-width: 901px)">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -51,7 +52,10 @@
 <section class="hero" data-scene="hero">
   <div class="pin">
     <div class="media">
-      <img src="img/hero.webp" alt="" width="832" height="1040" fetchpriority="high">
+      <picture>
+        <source media="(max-width: 900px)" srcset="img/hero-m.webp">
+        <img src="img/hero.webp" alt="" width="832" height="1040" fetchpriority="high">
+      </picture>
     </div>
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="hero-copy wrap">
@@ -60,17 +64,18 @@
         <span class="line accent" data-i18n="hero.l2">محجوزة.</span>
       </h1>
       <p class="lead" data-i18n="hero.sub">نجيب لعيادات الأسنان والتجميل مرضى يحجزون ويحضرون. نستلم الشغل كله، وأنت تعطينا المواعيد الفاضية بس.</p>
-      <a class="btn btn-glow" href="booking.html" data-i18n="cta">احجز مكالمة تعارف</a>
+      <div class="cta-wrap">
+        <a class="btn btn-glow" href="booking.html" data-i18n="cta">احجز مكالمة تعارف</a>    <svg class="smile-mark" viewBox="0 0 400 160" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#22D3C5" stop-opacity="0"/><stop offset=".35" stop-color="#22D3C5"/><stop offset=".75" stop-color="#2F80D8"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><path d="M4 70 C 90 170, 250 170, 340 80 S 396 8, 396 8" fill="none" stroke="url(#sg)" stroke-width="2.5" stroke-linecap="round"/><circle cx="396" cy="8" r="4" fill="#fff"/></svg>
+      </div>
     </div>
     <p class="hero-after wrap" data-i18n="hero.after">من أول رسالة&hellip; لين يجلس المريض على الكرسي.</p>
-    <svg class="smile-mark" viewBox="0 0 400 120" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#22D3C5"/><stop offset=".6" stop-color="#2F80D8"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><path d="M8 40 C 80 120, 230 125, 330 60 S 392 6, 392 6" fill="none" stroke="url(#sg)" stroke-width="3" stroke-linecap="round"/></svg>
   </div>
 </section>
 
 <!-- 2. PROBLEM -->
 <section class="problem dark" id="problem">
   <div class="bleed">
-    <img class="flipable parallax" src="img/night.webp" alt="" loading="lazy" width="2000" height="1125">
+    <img class="flipable parallax" src="img/night.webp" srcset="img/night-m.webp 1200w, img/night.webp 2400w" sizes="100vw" alt="" loading="lazy" width="2000" height="1125">
   </div>
   <div class="wrap problem-copy">
     <h2 class="h2 reveal" data-i18n="pb.h">المريض موجود.<br>بس يضيع بين الإعلان والكرسي.</h2>
@@ -103,7 +108,7 @@
   </div>
 
   <article class="feature dark-feature">
-    <div class="bleed"><img class="flipable parallax" src="img/ads.webp" alt="" loading="lazy" width="2000" height="1125"></div>
+    <div class="bleed"><img class="flipable parallax" src="img/ads.webp" srcset="img/ads-m.webp 1200w, img/ads.webp 2400w" sizes="100vw" alt="" loading="lazy" width="2000" height="1125"></div>
     <div class="wrap f-copy reveal">
       <span class="f-num">01</span>
       <h3 class="h3" data-i18n="f1.h">الإعلانات، من غير ما تفتح أي منصة.</h3>
@@ -112,7 +117,7 @@
   </article>
 
   <article class="feature">
-    <div class="bleed"><img class="flipable parallax" src="img/content.webp" alt="" loading="lazy" width="2000" height="1125"></div>
+    <div class="bleed"><img class="flipable parallax" src="img/content.webp" srcset="img/content-m.webp 1200w, img/content.webp 2400w" sizes="100vw" alt="" loading="lazy" width="2000" height="1125"></div>
     <div class="wrap f-copy reveal">
       <span class="f-num">02</span>
       <h3 class="h3" data-i18n="f2.h">المحتوى، مكتوب لك حرف بحرف.</h3>
@@ -121,7 +126,7 @@
   </article>
 
   <article class="feature">
-    <div class="bleed"><img class="flipable parallax" src="img/reply.webp" alt="" loading="lazy" width="1024" height="768"></div>
+    <div class="bleed"><img class="flipable parallax" src="img/reply.webp" srcset="img/reply-m.webp 1200w, img/reply.webp 2400w" sizes="100vw" alt="" loading="lazy" width="1024" height="768"></div>
     <div class="wrap f-copy reveal">
       <span class="f-num">03</span>
       <h3 class="h3" data-i18n="f3.h">كل رسالة لها رد. وكل رد له هدف.</h3>
@@ -130,7 +135,7 @@
   </article>
 
   <article class="feature">
-    <div class="bleed"><img class="flipable parallax" src="img/chair.webp" alt="" loading="lazy" width="2000" height="1125"></div>
+    <div class="bleed"><img class="flipable parallax" src="img/chair.webp" srcset="img/chair-m.webp 1200w, img/chair.webp 2400w" sizes="100vw" alt="" loading="lazy" width="2000" height="1125"></div>
     <div class="wrap f-copy reveal">
       <span class="f-num">04</span>
       <h3 class="h3" data-i18n="f4.h">أنت تعطينا المواعيد الفاضية، ونحن نعبّيها.</h3>
@@ -142,7 +147,7 @@
 <!-- CAMERA MOVE: the journey -->
 <section class="journey dark" data-scene="journey" aria-label="من الإعلان إلى الكرسي">
   <div class="pin">
-    <div class="cam"><img src="img/corridor.webp" alt="" loading="lazy" width="3200" height="1370"></div>
+    <div class="cam"><img src="img/corridor.webp" srcset="img/corridor-m.webp 1200w, img/corridor.webp 2400w" sizes="100vw" alt="" loading="lazy" width="3200" height="1370"></div>
     <div class="j-steps wrap" aria-live="off">
       <p class="j-step" data-i18n="j.1">إعلان يوصل للشخص الصح.</p>
       <p class="j-step" data-i18n="j.2">رسالة. ورد في وقتها.</p>
@@ -194,7 +199,7 @@
 
 <!-- 6. WHY ONLY DENTAL & AESTHETIC -->
 <section class="why" id="why">
-  <div class="bleed"><img class="flip-rtl parallax" src="img/spa.webp" alt="" loading="lazy" width="1024" height="768"></div>
+  <div class="bleed"><img class="flip-rtl parallax" src="img/spa.webp" srcset="img/spa-m.webp 1200w, img/spa.webp 2400w" sizes="100vw" alt="" loading="lazy" width="1024" height="768"></div>
   <div class="wrap why-copy">
     <h2 class="h2 reveal" data-i18n="why.h">ما نشتغل مع الكل.<br>عيادات الأسنان والتجميل بس.</h2>
     <p class="reveal" data-i18n="why.p1">لأن مريض الأسنان والتجميل له أسئلة نعرفها زين: كم السعر؟ يوجع؟ كم جلسة؟ وش الفرق بينكم وبين غيركم؟</p>
@@ -228,7 +233,7 @@
 
 <!-- 9. FINAL CTA -->
 <section class="final dark">
-  <div class="bleed"><img class="flipable parallax" src="img/smile.webp" alt="" loading="lazy" width="2000" height="1125"></div>
+  <div class="bleed"><img class="flipable parallax" src="img/smile.webp" srcset="img/smile-m.webp 1200w, img/smile.webp 2400w" sizes="100vw" alt="" loading="lazy" width="2000" height="1125"></div>
   <div class="final-glow" aria-hidden="true"></div>
   <div class="wrap final-copy">
     <h2 class="h2 reveal" data-i18n="fin.h">الكرسي الفاضي اليوم،<br>خلّه محجوز الأسبوع الجاي.</h2>

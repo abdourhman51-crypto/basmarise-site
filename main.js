@@ -216,7 +216,7 @@ const WHATSAPP_NUMBER = '';
   const jImg = journey && journey.querySelector('.cam img');
   const jSteps = journey ? [...journey.querySelectorAll('.j-step')] : [];
   const rise = document.querySelector('.rise');
-  const parallax = [...document.querySelectorAll('.parallax')];
+  const parallax = fine ? [...document.querySelectorAll('.parallax')] : []; // phones: no per-frame parallax work
   let vh = innerHeight, vw = innerWidth;
 
   function measure() { vh = innerHeight; vw = document.documentElement.clientWidth; frame(); }
