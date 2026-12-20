@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@theme {
+  --font-sans: "Tajawal", system-ui, sans-serif;
+  --color-navy: #0B1A2A;
+  --color-navy-2: #0F2438;
+  --color-teal: #22D3C5;
+  --color-brand: #0E9F94;
+  --color-blue: #2F80D8;
+  --color-violet: #7C3AED;
+  --color-paper: #F5F8F8;
+  --color-sand: #EAF0EF;
+  --color-muted: #4A5B6B;
+  --shadow-soft: 0 1px 2px rgba(11,26,42,.05), 0 6px 20px rgba(11,26,42,.06);
+}
+html, body, #root { min-height: 100%; }
+body { background: var(--color-paper); color: var(--color-navy); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+button, input, select, textarea { font-family: inherit; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes slideIn { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }

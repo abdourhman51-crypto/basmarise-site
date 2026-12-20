@@ -11,7 +11,7 @@
       ]
     },
     {
-      "source": "/(crm|portal)/(.*)",
+      "source": "/(crm|crm-classic|portal)/(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

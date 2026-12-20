@@ -1,0 +1,68 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { list, save } from './api.js';
+import { dueToday, toSort, parseAI } from './lib.js';
+
+const Ctx = createContext(null);
+export const useStore = () => useContext(Ctx);
+
+export function StoreProvider({ children }) {
+  const [leads, setLeads] = useState([]);
+  const [settings, setSettings] = useState({});
+  const [outreach, setOutreach] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const pending = useRef({}); // leadId -> { since, before } for aiPending
+
+  const refresh = useCallback(async () => {
+    try {
+      const [l, s, o] = await Promise.all([list('leads'), list('settings'), list('outreach')]);
+      setLeads(l); setSettings(s.find(x => x.id === 'main') || s[0] || {}); setOutreach(o); setError('');
+    } catch (e) { setError(e.message); } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  // optimistic upsert: updates UI at once, persists, then swaps in server row
+  const updateLead = useCallback(async row => {
+    setLeads(ls => ls.some(x => x.id === row.id) ? ls.map(x => x.id === row.id ? { ...x, ...row } : x) : [...ls, row]);
+    try {
+      const saved = await save('leads', row);
+      setLeads(ls => ls.map(x => x.id === saved.id ? { ...x, ...saved } : x));
+      return saved;
+    } catch (e) { refresh(); throw e; }
+  }, [refresh]);
+
+  const saveSettings = useCallback(async row => {
+    const saved = await save('settings', { id: 'main', ...settings, ...row });
+    setSettings(saved); return saved;
+  }, [settings]);
+
+  // mark a lead as waiting for an AI result (cleared when lead.ai/aiReply gets a newer `at`)
+  const setAiPending = useCallback((id, field = 'ai') => {
+    const cur = leads.find(x => x.id === id);
+    pending.current[id] = { field, before: parseAI({ ai: cur?.[field] })?.at || '', since: Date.now() };
+    setLeads(ls => ls.map(x => x.id === id ? { ...x, aiPending: true } : x));
+  }, [leads]);
+
+  const anyPending = leads.some(l => l.aiPending);
+  useEffect(() => {
+    if (!anyPending) return;
+    const t = setInterval(async () => {
+      try {
+        const fresh = await list('leads');
+        setLeads(old => fresh.map(f => {
+          const p = pending.current[f.id], o = old.find(x => x.id === f.id);
+          if (!p || !o?.aiPending) return f;
+          const at = parseAI({ ai: f[p.field] })?.at || '';
+          if (at > p.before || Date.now() - p.since > 6 * 60e3) { delete pending.current[f.id]; return f; }
+          return { ...f, aiPending: true };
+        }));
+      } catch { /* keep polling */ }
+    }, 20000);
+    return () => clearInterval(t);
+  }, [anyPending]);
+
+  const due = useMemo(() => dueToday(leads), [leads]);
+  const sortList = useMemo(() => toSort(leads), [leads]);
+  const value = { leads, settings, outreach, loading, error, refresh, updateLead, saveSettings, setAiPending, due, sortList };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
