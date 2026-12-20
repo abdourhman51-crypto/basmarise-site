@@ -16,7 +16,9 @@ const FIELDS = {
     // course checks: q1 active, q2 decision-maker reachable, q3 can pay; warm = followed + genuine comment before the IG message
     'q1', 'q2', 'q3', 'warm', 'lineSrc', 'ai', 'aiReply', 'replyText', 'replyType', 'replyDraft', 'replyAt', 'answered', 'later', 'dm',
     // Algeria market: market = الخليج|الجزائر; audit = JSON from the lead finder (ads, site checks, gap, estimate)
-    'market', 'whatsapp', 'facebook', 'audit', 'gap', 'score', 'lastActive'],
+    'market', 'whatsapp', 'facebook', 'audit', 'gap', 'score', 'lastActive',
+    // Meta Ad Library proof (n8n ad check): ads = active ads count ('0' = none), adsSince = oldest start, adsAt = check date, adText = sample
+    'ads', 'adsSince', 'adsAt', 'adText'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
@@ -26,7 +28,7 @@ const FIELDS = {
   settings: ['name', 'start', 'meet', 'goal', 'market'],
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
-const LONG = { audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
+const LONG = { adText: 1500, audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
 
 function body(req) {
   let b = req.body;
@@ -61,6 +63,19 @@ async function startFind(b) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ ...job, known }) });
   if (!r.ok) throw new Error('n8n ما ردّ (' + r.status + ')');
   return { started: true, ...job };
+}
+
+// Asks n8n to check Meta Ad Library for these leads (writes ads/adsSince/adsAt/adText back with x-crm-key).
+async function startAdCheck(ids) {
+  const secret = process.env.N8N_SECRET;
+  const url = process.env.N8N_ADCHECK_URL || String(process.env.N8N_AI_URL || '').replace('basmarise-ai', 'basmarise-adcheck');
+  if (!url || !secret) throw new Error('فحص الإعلانات مو مربوط');
+  const want = new Set(ids.map(String).slice(0, 200));
+  const leads = (await read('leads')).rows.filter(r => want.has(r.id)).map(r => ({ id: r.id, business: r.business, facebook: r.facebook || '', city: r.city || '', market: r.market || '' }));
+  if (!leads.length) throw new Error('ما فيه عيادات');
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ leads }) });
+  if (!r.ok) throw new Error('n8n ما ردّ (' + r.status + ')');
+  return { started: true, count: leads.length };
 }
 
 // One email to one lead, written and checked by hand in the CRM. Daily cap protects the domain's reputation.
@@ -114,6 +129,7 @@ module.exports = async (req, res) => {
     }
     // lead finder: hand the search to n8n (it imports results back with x-crm-key and pings Telegram)
     if (a === 'find' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startFind(body(req))) });
+    if (a === 'adcheck' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startAdCheck(body(req).ids || [])) });
     if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads') && a !== 'import') return res.status(403).json({ ok: false });
     if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
