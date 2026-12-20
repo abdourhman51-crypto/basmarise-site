@@ -40,19 +40,27 @@ async function mapsRun(runId) {
   return { status: run.status, items: await r.json() };
 }
 
+const IG_JUNK = /^(p|reel|reels|explore|stories|accounts|googleworkspace|wix|wixstudio|squarespace|shopify|wordpress|instagram|meta|facebook|elementor|hostinger|godaddy|salla|zid)$/i;
 const igHandle = v => {
   const m = String(v || '').match(/instagram\.com\/([A-Za-z0-9_.]{2,30})/i);
-  return m && !/^(p|reel|explore|stories|accounts)$/i.test(m[1]) ? m[1].toLowerCase() : '';
+  return m && !IG_JUNK.test(m[1]) ? m[1].toLowerCase().replace(/\.$/, '') : '';
 };
+// Only dental, aesthetic and dermatology clinics (no labs, pharmacies or hospitals).
+const FIT = /أسنان|اسنان|تقويم|تجميل|جلدية|ليزر|بشرة|dental|dent|ortho|aesthetic|cosmetic|derma|skin|laser/i;
+const NOT_FIT = /مختبر|صيدلية|صيدليه|مستشفى|مستوصف|laborator|pharmacy|hospital|مركز صحي|بيطري/i;
 const digits = v => String(v || '').replace(/\D/g, '').replace(/^00/, '');
 
 // Apify place → CRM lead. Returns { lead } or { skip: reason }.
-function fromPlace(p, chainCount) {
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+// Clinics sharing a website, Instagram or phone with 3+ branches are chains with their own marketing team.
+const chainKeys = p => [String(p.title || '').split(/[-|،,(]/)[0].trim(), host(p.website), igHandle([...(p.instagrams || [])].find(x => igHandle(x))), digits(p.phoneUnformatted || p.phone)].filter(Boolean);
+function fromPlace(p, chainCount, cityOnly) {
   if (p.permanentlyClosed || p.temporarilyClosed) return { skip: 'مسكّرة' };
+  if (cityOnly && !cityOnly.test(`${p.city || ''} ${p.address || ''}`)) return { skip: 'خارج المدينة' };
+  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'مو عيادة أسنان أو تجميل' };
   const reviews = Number(p.reviewsCount) || 0;
   if (reviews < 10) return { skip: 'مراجعات قليلة (مو شغّالة كفاية)' };
-  const brand = String(p.title || '').split(/[-|،,(]/)[0].trim();
-  if (chainCount[brand] >= 3) return { skip: 'سلسلة كبيرة (فيها إدارة تسويق)' };
+  if (chainKeys(p).some(k => chainCount[k] >= 3)) return { skip: 'سلسلة كبيرة (فيها إدارة تسويق)' };
   const instagram = igHandle([...(p.instagrams || []), p.website].find(x => igHandle(x)));
   const email = (p.emails || []).find(e => !/(example|sentry|wixpress|godaddy)\./i.test(e)) || '';
   const phone = digits(p.phoneUnformatted || p.phone);
@@ -65,16 +73,17 @@ function fromPlace(p, chainCount) {
   } };
 }
 
-function normalisePlaces(items) {
+function normalisePlaces(items, cityOnly) {
   const chainCount = {};
-  for (const p of items) { const b = String(p.title || '').split(/[-|،,(]/)[0].trim(); chainCount[b] = (chainCount[b] || 0) + 1; }
+  for (const p of items) for (const k of new Set(chainKeys(p))) chainCount[k] = (chainCount[k] || 0) + 1;
   const leads = [], skipped = {};
-  for (const p of items) { const r = fromPlace(p, chainCount); if (r.lead) leads.push(r.lead); else skipped[r.skip] = (skipped[r.skip] || 0) + 1; }
+  for (const p of items) { const r = fromPlace(p, chainCount, cityOnly); if (r.lead) leads.push(r.lead); else skipped[r.skip] = (skipped[r.skip] || 0) + 1; }
   return { leads, skipped };
 }
 
 // Keys that identify the same clinic across imports (maps link, phone, instagram, email).
-const keysOf = l => [l.maps && 'm:' + l.maps.split('?')[0], digits(l.phone).length >= 8 && 'p:' + digits(l.phone).slice(-9),
+const placeKey = u => { const m = String(u || '').match(/query_place_id=([^&]+)|place_id[=:]([^&]+)|cid=(\d+)/); return m ? m[1] || m[2] || m[3] : String(u || ''); };
+const keysOf = l => [l.maps && 'm:' + placeKey(l.maps), digits(l.phone).length >= 8 && 'p:' + digits(l.phone).slice(-9),
   l.instagram && 'i:' + String(l.instagram).toLowerCase(), l.email && 'e:' + String(l.email).toLowerCase()].filter(Boolean);
 
 async function sendEmail({ to, subject, text }) {
@@ -88,4 +97,4 @@ async function sendEmail({ to, subject, text }) {
   return info.messageId;
 }
 
-module.exports = { startMaps, mapsRun, normalisePlaces, keysOf, sendEmail, digits };
+module.exports = { igHandle, startMaps, mapsRun, normalisePlaces, keysOf, sendEmail, digits };

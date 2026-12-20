@@ -197,7 +197,7 @@ async function importPage() {
       const st = $('#st');
       const poll = async runId => {
         for (let i = 0; i < 90; i++) {
-          const r = await api('mapsrun', { q: { run: runId } }).catch(e => ({ error: e.message }));
+          const r = await api('mapsrun', { q: { run: runId, city: set.city || '' } }).catch(e => ({ error: e.message }));
           if (r.error) { st.textContent = r.error; return; }
           if (r.added !== undefined) { delete set.run; saveSet(); st.innerHTML = `تم: لقينا ${r.found}، أضفنا <b>${r.added}</b> عيادة جديدة، مكررة ${r.dup}. متخطاة: ${Object.entries(r.skipped || {}).map(([k, v]) => `${k} ${v}`).join('، ') || 'لا شيء'}. <a href="#/outreach">روح للتواصل</a>`; return; }
           if (/FAILED|ABORTED|TIMED-OUT/.test(r.status)) { st.textContent = 'الجلب ما نجح في Apify: ' + r.status; delete set.run; saveSet(); return; }

@@ -91,7 +91,8 @@ module.exports = async (req, res) => {
     if (a === 'mapsrun') {
       const r = await out.mapsRun(String(req.query.run || ''));
       if (!r.items) return res.json({ ok: true, status: r.status });
-      const { leads, skipped } = out.normalisePlaces(r.items);
+      const city = String(req.query.city || '').split(',')[0].trim();
+      const { leads, skipped } = out.normalisePlaces(r.items, city ? new RegExp(city === 'Riyadh' ? 'Riyadh|الرياض' : city, 'i') : null);
       return res.json({ ok: true, status: r.status, found: r.items.length, skipped, ...(await importLeads(leads)) });
     }
     if (a === 'email' && req.method === 'POST') return res.json({ ok: true, ...(await emailLead(body(req))) });
