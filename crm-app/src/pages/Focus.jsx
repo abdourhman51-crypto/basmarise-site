@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { X, SkipForward, MessageCircle, Instagram, Copy, Check, Sparkles, ThumbsDown, Pencil, PartyPopper, ArrowLeft, CalendarCheck, Clock, Ban } from 'lucide-react';
+import { X, SkipForward, MessageCircle, Instagram, Copy, Check, Sparkles, ThumbsDown, Undo2, Pencil, PartyPopper, ArrowLeft, CalendarCheck, Clock, Ban } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { ai as askAI, save } from '../api.js';
 import {
   buildMessage, buildFollowup, pickVersion, markSent, markFollow, bump, parseAI, parseReply, parseJSON, hasDrafts,
-  waHref, igUrl, isDZ, today, addDays, num, FU_DAYS,
+  waHref, igUrl, isDZ, today, addDays, num, FU_DAYS, restoreRow,
 } from '../lib.js';
+import { AdsBadge, AdText } from '../ads.jsx';
 import { Card, Badge, Chip, Button, ProgressBar, Textarea, Input, Spinner, useToast } from '../ui.jsx';
 
 const MODES = {
@@ -36,9 +37,10 @@ function ClinicCard({ lead, extra }) {
         </div>
         {score > 0 && <Badge tone={scoreTone(score)} className="shrink-0 text-sm">{score}%</Badge>}
       </div>
+      {lead.business && <div className="flex flex-col gap-2"><div><AdsBadge lead={lead} /></div><AdText lead={lead} /></div>}
       {lead.gap && (
         <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm">
-          <span className="font-bold text-amber-700">المشكل اللي نحلّوه: </span>{lead.gap}
+          <span className="font-bold text-amber-700">وين راهي تخسر حجوزات: </span>{lead.gap}
         </div>
       )}
       {(audit.size || audit.why) && (
@@ -212,8 +214,8 @@ function SendItem({ lead, onDone }) {
       </div>
       <SendArea lead={lead} text={text} disabled={!name}
         onConfirm={async channel => {
-          await markSent(lead, { line, version, channel, lineSrc: lines[li]?.source || '' });
-          toast('تم تسجيل الرسالة'); onDone('done');
+          const after = await markSent(lead, { line, version, channel, lineSrc: lines[li]?.source || '' });
+          toast('تم تسجيل الرسالة'); onDone('done', { before: lead, after, field: 'count', what: 'بعثنا' });
         }} />
     </>
   );
@@ -244,7 +246,7 @@ function FollowItem({ lead, onDone }) {
         <Preview text={text} onEdit={setEdited} />
       </div>
       <SendArea lead={lead} text={text} disabled={!name} yesLabel="إيه، اللي بعدها"
-        onConfirm={async () => { await markFollow(lead); toast('تم تسجيل المتابعة'); onDone('done'); }} />
+        onConfirm={async () => { const after = await markFollow(lead); toast('تم تسجيل المتابعة'); onDone('done', { before: lead, after, field: 'followups', what: 'متابعة' }); }} />
     </>
   );
 }
@@ -258,9 +260,9 @@ function ReplyItem({ lead, onDone }) {
   const [text, setText] = useState(r.draft || '');
   const [phase, setPhase] = useState('reply'); // reply | outcome
   const [busy, setBusy] = useState(false);
-  const patch = async (p, msg, after) => {
+  const patch = async (p, msg, after, field) => {
     setBusy(true);
-    try { await save('leads', { ...lead, answered: '1', lastTouch: today(), ...p }); if (after) await after(); toast(msg); onDone('done'); }
+    try { const row = await save('leads', { ...lead, answered: '1', lastTouch: today(), ...p }); if (after) await after(); toast(msg); onDone('done', { before: lead, after: row, field, what: 'رد' }); }
     catch (e) { toast(e.message, 'error'); setBusy(false); }
   };
   const ask = async () => {
@@ -280,10 +282,10 @@ function ReplyItem({ lead, onDone }) {
     return (
       <div className="flex flex-col gap-3">
         <Card className="text-center"><div className="text-lg font-extrabold">وش صار؟</div><div className="text-sm text-muted">{lead.business}</div></Card>
-        <Button size="lg" variant="brand" loading={busy} onClick={() => patch({ stage: 'مكالمة محجوزة' }, 'تم تسجيل الموعد', () => bump('calls'))}><CalendarCheck className="size-5" />حجز مكالمة</Button>
-        <Button size="lg" variant="ghost" disabled={busy} onClick={() => patch({ later, next: later }, `نرجع له يوم ${later}`, () => bump('later'))}><Clock className="size-5" />قال بعدين</Button>
+        <Button size="lg" variant="brand" loading={busy} onClick={() => patch({ stage: 'مكالمة محجوزة' }, 'تم تسجيل الموعد', () => bump('calls'), 'calls')}><CalendarCheck className="size-5" />حجز مكالمة</Button>
+        <Button size="lg" variant="ghost" disabled={busy} onClick={() => patch({ later, next: later }, `نرجع له يوم ${later}`, () => bump('later'), 'later')}><Clock className="size-5" />قال بعدين</Button>
         <Button size="lg" variant="danger" disabled={busy} onClick={() => patch({ stage: 'ما زبط' }, 'تمام، شلناها')}><Ban className="size-5" />ما يحبش</Button>
-        <button disabled={busy} onClick={() => onDone('done')} className="min-h-11 text-sm font-bold text-muted">نكمل، نقرر بعدين</button>
+        <button disabled={busy} onClick={() => onDone('done', { before: lead, after: { ...lead, answered: '1' }, what: 'رد' })} className="min-h-11 text-sm font-bold text-muted">نكمل، نقرر بعدين</button>
       </div>
     );
   }
@@ -345,6 +347,9 @@ export default function Focus() {
   const [idx, setIdx] = useState(0);
   const [tally, setTally] = useState({ done: 0, skip: 0 });
   const modeRef = useRef(mode);
+  const [hist, setHist] = useState([]); // [{ idx, before, after, field, what }]
+  const [undoing, setUndoing] = useState(false);
+  const toast = useToast();
 
   // freeze the queue once (so items don't vanish while we work)
   useEffect(() => {
@@ -357,7 +362,23 @@ export default function Focus() {
   if (loading || ids === null) return <div className="grid min-h-dvh place-items-center text-brand"><Spinner className="size-8" /></div>;
   const total = ids.length, finished = idx >= total;
   const lead = !finished && store.leads.find(l => l.id === ids[idx]);
-  const advance = kind => { setTally(t => ({ ...t, [kind === 'done' ? 'done' : 'skip']: t[kind === 'done' ? 'done' : 'skip'] + 1 })); setIdx(i => i + 1); };
+  const advance = (kind, undo) => {
+    setTally(t => ({ ...t, [kind === 'done' ? 'done' : 'skip']: t[kind === 'done' ? 'done' : 'skip'] + 1 }));
+    if (kind === 'done' && undo) setHist(h => [...h, { ...undo, idx }]);
+    setIdx(i => i + 1);
+  };
+  const last = hist[hist.length - 1];
+  const undo = async () => {
+    if (!last || undoing) return;
+    setUndoing(true);
+    try {
+      await store.updateLead(restoreRow(last.before, last.after || last.before));
+      if (last.field) await bump(last.field, -1);
+      setHist(h => h.slice(0, -1)); setTally(t => ({ ...t, done: Math.max(0, t.done - 1) })); setIdx(last.idx);
+      toast('رجّعناها');
+    } catch (e) { toast(e.message || 'صار خطأ', 'error'); }
+    finally { setUndoing(false); }
+  };
   const goal = num(store.settings.goal) || 10;
   void goal;
   const Item = mode === 'follow' ? FollowItem : mode === 'reply' ? ReplyItem : SendItem;
@@ -375,6 +396,12 @@ export default function Focus() {
         </div>
       </header>
       <main className="mx-auto max-w-2xl px-4 pt-4 pb-44">
+        {last && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-navy px-4 py-2 text-sm font-bold text-white">
+            <span className="truncate">✓ {last.before.business}: {last.what}</span>
+            <button onClick={undo} disabled={undoing} className="inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-teal underline"><Undo2 className="size-4" />تراجع</button>
+          </div>
+        )}
         {finished || !lead
           ? <Finish mode={mode} done={tally.done} skipped={tally.skip} total={total} />
           : <Item key={lead.id} lead={lead} onDone={advance} />}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { list, save } from './api.js';
+import { list, save, adcheck } from './api.js';
 import { dueToday, toSort, parseAI } from './lib.js';
 
 const Ctx = createContext(null);
@@ -51,7 +51,7 @@ export function StoreProvider({ children }) {
         const fresh = await list('leads');
         setLeads(old => fresh.map(f => {
           const p = pending.current[f.id], o = old.find(x => x.id === f.id);
-          if (!p || !o?.aiPending) return f;
+          if (!p || !o?.aiPending) return o?.adsPending ? { ...f, adsPending: true } : f;
           const at = parseAI({ ai: f[p.field] })?.at || '';
           if (at > p.before || Date.now() - p.since > 6 * 60e3) { delete pending.current[f.id]; return f; }
           return { ...f, aiPending: true };
@@ -61,8 +61,36 @@ export function StoreProvider({ children }) {
     return () => clearInterval(t);
   }, [anyPending]);
 
+  // ads check: async on the server, results land on leads in 1-3 minutes
+  const adPend = useRef({}); // id -> { before: adsAt, since }
+  const checkAds = useCallback(async ids => {
+    ids = [...new Set(ids)];
+    if (!ids.length) return;
+    await adcheck(ids);
+    const set = new Set(ids);
+    ids.forEach(id => { adPend.current[id] = { before: leads.find(x => x.id === id)?.adsAt || '', since: Date.now() }; });
+    setLeads(ls => ls.map(x => set.has(x.id) ? { ...x, adsPending: true } : x));
+  }, [leads]);
+  const anyAdPending = leads.some(l => l.adsPending);
+  useEffect(() => {
+    if (!anyAdPending) return;
+    const t = setInterval(async () => {
+      try {
+        const fresh = await list('leads');
+        setLeads(old => fresh.map(f => {
+          const p = adPend.current[f.id], o = old.find(x => x.id === f.id);
+          const keep = o?.aiPending ? { aiPending: true } : {};
+          if (!p || !o?.adsPending) return { ...f, ...keep };
+          if ((f.adsAt || '') !== p.before || Date.now() - p.since > 6 * 60e3) { delete adPend.current[f.id]; return { ...f, ...keep }; }
+          return { ...f, ...keep, adsPending: true };
+        }));
+      } catch { /* keep polling */ }
+    }, 15000);
+    return () => clearInterval(t);
+  }, [anyAdPending]);
+
   const due = useMemo(() => dueToday(leads), [leads]);
   const sortList = useMemo(() => toSort(leads), [leads]);
-  const value = { leads, settings, outreach, loading, error, refresh, updateLead, saveSettings, setAiPending, due, sortList };
+  const value = { leads, settings, outreach, loading, error, refresh, updateLead, saveSettings, setAiPending, checkAds, due, sortList };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

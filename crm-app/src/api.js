@@ -14,3 +14,4 @@ export const save = async (c, row) => (await api('save', { c, body: { row } })).
 export const del = (c, id) => api('del', { c, body: { id } });
 export const ai = (id, task, text) => api('ai', { body: { id, task, ...(text ? { text } : {}) } });
 export const find = params => api('find', { body: params });
+export const adcheck = ids => api('adcheck', { body: { ids } });

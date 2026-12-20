@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, List, Columns3, CalendarClock, Building2 } from 'lucide-react';
+import { Plus, Search, List, Columns3, CalendarClock, Building2, Megaphone } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { Button, Badge, Chip, Empty, Field, Input, Select, Sheet, Spinner, useToast } from '../ui.jsx';
 import { save } from '../api.js';
-import { LEAD_STAGES, STAGE_LABEL, stageLabel, today } from '../lib.js';
+import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, adsState, adsStale } from '../lib.js';
 
 const TONE = { 'عميل محتمل': 'gray', 'تواصلنا': 'blue', 'رد علينا': 'violet', 'مكالمة محجوزة': 'amber', 'عرض مرسل': 'amber', 'عميل': 'green', 'ما زبط': 'red' };
 const MARKETS = [['', 'الكل'], ['الجزائر', 'الجزائر'], ['الخليج', 'الخليج']];
@@ -19,30 +19,38 @@ function Meta({ l }) {
       {l.city && <span>{l.city}</span>}
       {showNext(l) && <span className={'inline-flex items-center gap-1 ' + (l.next <= today() ? 'font-bold text-amber-700' : '')}><CalendarClock className="size-4" />{fmt(l.next)}</span>}
       {l.score && <span>تقييم {l.score}</span>}
+      {adsState(l) !== 'unknown' && <span className={adsState(l) === 'yes' ? 'font-bold text-emerald-700' : 'text-red-700'}>{adsState(l) === 'yes' ? 'تدير إعلانات' : 'بلا إعلانات'}</span>}
     </div>
   );
 }
 
 export default function Clinics() {
-  const { leads, loading, updateLead } = useStore();
+  const { leads, loading, updateLead, checkAds } = useStore();
   const nav = useNavigate(), toast = useToast();
   const [q, setQ] = useState('');
   const [market, setMarketState] = useState(() => ls.get('crm.market', ''));
   const [stage, setStage] = useState('');
   const [view, setView] = useState(() => (window.innerWidth >= 768 ? 'board' : 'list'));
+  const [onlyAds, setOnlyAds] = useState(false);
   const [add, setAdd] = useState(false);
   const [over, setOver] = useState('');
   const setMarket = m => { setMarketState(m); ls.set('crm.market', m); };
 
   const base = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return leads.filter(l => (!market || l.market === market) &&
+    return leads.filter(l => (!market || l.market === market) && (!onlyAds || adsState(l) === 'yes') &&
       (!s || [l.business, l.owner, l.city, l.phone, l.whatsapp].some(v => String(v || '').toLowerCase().includes(s))));
-  }, [leads, q, market]);
+  }, [leads, q, market, onlyAds]);
   const counts = useMemo(() => Object.fromEntries(LEAD_STAGES.map(s => [s, base.filter(l => l.stage === s).length])), [base]);
   const rows = useMemo(() => (stage ? base.filter(l => l.stage === stage) : base)
     .slice().sort((a, b) => (b.updated || b.created || '').localeCompare(a.updated || a.created || '')), [base, stage]);
 
+  const checkAll = async () => {
+    const ids = rows.filter(l => adsStale(l) && !l.adsPending).map(l => l.id);
+    if (!ids.length) return toast('كل العيادات تفحصت');
+    if (!window.confirm(`هذا يفحص ${ids.length} عيادة، تكمل؟`)) return;
+    try { await checkAds(ids); toast('الفحص بدا، يوصلك إشعار'); } catch (e) { toast(e.message, 'error'); }
+  };
   const move = async (id, st) => {
     const l = leads.find(x => x.id === id);
     if (!l || l.stage === st) return;
@@ -71,6 +79,8 @@ export default function Clinics() {
 
       <div className="flex flex-wrap gap-2">
         {MARKETS.map(([v, t]) => <Chip key={v} selected={market === v} onClick={() => setMarket(v)}>{t}</Chip>)}
+        <Chip selected={onlyAds} onClick={() => setOnlyAds(o => !o)}>تدير إعلانات</Chip>
+        <Button variant="ghost" onClick={checkAll} className="ms-auto"><Megaphone className="size-5" />افحص الإعلانات للكل</Button>
       </div>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
         <Chip selected={!stage} onClick={() => setStage('')} className="shrink-0">الكل {base.length}</Chip>

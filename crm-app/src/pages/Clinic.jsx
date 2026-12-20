@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowRight, MessageCircle, Instagram, Facebook, Globe, Phone, Pencil, Trash2, Sparkles, Copy, ChevronDown, ChevronUp, Footprints, Target, MessageSquareText, History, Info } from 'lucide-react';
+import { ArrowRight, MessageCircle, Instagram, Facebook, Globe, Phone, Pencil, Trash2, Sparkles, Copy, ChevronDown, ChevronUp, Footprints, Target, MessageSquareText, History, Info, Megaphone, ExternalLink, RotateCcw } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
 import { ai, del } from '../api.js';
-import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS } from '../lib.js';
+import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl } from '../lib.js';
+import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
 
 const FIELDS = [
   ['business', 'اسم العيادة'], ['owner', 'اسم الدكتور / صاحب العيادة'], ['market', 'السوق', 'select', ['', 'الجزائر', 'الخليج']],
@@ -13,7 +14,7 @@ const FIELDS = [
   ['stage', 'المرحلة', 'stage'], ['next', 'المتابعة الجاية', 'date'], ['later', 'نرجع له بتاريخ', 'date'],
   ['line', 'السطر الشخصي'], ['line2', 'ملاحظة ثانية (للمتابعة)'], ['lineSrc', 'مصدر السطر'],
   ['channel', 'القناة', 'select', ['', ...CHANNELS]], ['version', 'نسخة الرسالة', 'select', ['', 'أ', 'ب', 'ج']],
-  ['source', 'من وين جات', 'text'], ['gap', 'المشكل اللي نحلّوه', 'area'], ['replyText', 'ردهم', 'area'], ['notes', 'ملاحظات', 'area'],
+  ['source', 'من وين جات', 'text'], ['gap', 'وين راهي تخسر حجوزات', 'area'], ['replyText', 'ردهم', 'area'], ['notes', 'ملاحظات', 'area'],
 ];
 const TONE = { 'عميل محتمل': 'gray', 'تواصلنا': 'blue', 'رد علينا': 'violet', 'مكالمة محجوزة': 'amber', 'عرض مرسل': 'amber', 'عميل': 'green', 'ما زبط': 'red' };
 const AUDIT = [['site', 'الموقع'], ['ads', 'الإعلانات'], ['offer', 'العرض'], ['size', 'الحجم'], ['why', 'ليش مناسبة']];
@@ -84,6 +85,7 @@ export default function Clinic() {
   ].filter(a => a[0]);
 
   const setStage = async st => { try { await updateLead({ id: l.id, stage: st }); toast('المرحلة: ' + stageLabel(st)); } catch (e) { toast(e.message, 'error'); } };
+  const revive = async () => { try { await updateLead({ id: l.id, stage: 'عميل محتمل', q1: '', q2: '', q3: '' }); toast('رجعت للفرز'); } catch (e) { toast(e.message, 'error'); } };
   const rewrite = async () => {
     setBusy(true);
     try { await ai(l.id, 'analyze'); setAiPending(l.id); toast('جاري الكتابة، ننتظر دقائق'); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
@@ -121,6 +123,22 @@ export default function Clinic() {
 
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <div className="space-y-4">
+          {l.stage === 'ما زبط' && (
+            <Card className="flex flex-wrap items-center gap-3 border-red-200 bg-red-50">
+              <span className="flex-1 font-bold text-red-700">هذي العيادة مشطوبة</span>
+              <Button variant="brand" onClick={revive}><RotateCcw className="size-5" />رجّعها</Button>
+            </Card>
+          )}
+          <Section icon={Megaphone} title="الإعلانات">
+            <div className="space-y-3">
+              <AdsBadge lead={l} />
+              <AdText lead={l} />
+              <div className="flex flex-wrap items-center gap-2">
+                <a href={adsLibUrl(l)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-bold text-brand"><ExternalLink className="size-4" />شوف في مكتبة الإعلانات</a>
+                <CheckAdsButton lead={l} label="عاود افحص" className="ms-auto" />
+              </div>
+            </div>
+          </Section>
           <Section icon={Footprints} title="الخطوة الجاية">
             <p className="text-lg font-bold">{step.text}</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -132,7 +150,7 @@ export default function Clinic() {
           <Section icon={Target} title="علاش مناسبة">
             <div className="space-y-2 text-base">
               {l.score && <div className="flex items-center gap-2"><Badge tone="teal">{l.score} من 100</Badge><span className="text-sm text-muted">درجة المناسبة</span></div>}
-              {l.gap && <p><b>المشكل:</b> {l.gap}</p>}
+              {l.gap && <p><b>وين تخسر حجوزات:</b> {l.gap}</p>}
               {audit && AUDIT.filter(([k]) => audit[k]).map(([k, t]) => <p key={k}><b>{t}:</b> {txt(audit[k])}</p>)}
               {audit?.est && <p className="rounded-xl bg-sand p-2 text-sm"><b>تقدير داخلي:</b> {txt(audit.est)}</p>}
               {l.lastActive && <p><b>آخر نشاط:</b> {l.lastActive}</p>}
