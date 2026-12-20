@@ -20,5 +20,10 @@ function login(req, res, password) {
   res.setHeader('Set-Cookie', `br_crm=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * DAY}${secure}`);
   return true;
 }
+// Machine access for n8n: header x-crm-key must equal CRM_API_KEY (at least 24 characters).
+function isMachine(req) {
+  const want = process.env.CRM_API_KEY || '';
+  return want.length >= 24 && safeEq(req.headers['x-crm-key'] || '', want);
+}
 function logout(res) { res.setHeader('Set-Cookie', 'br_crm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'); }
-module.exports = { isAuthed, login, logout };
+module.exports = { isAuthed, isMachine, login, logout };

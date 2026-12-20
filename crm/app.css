@@ -99,3 +99,23 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#FAFCFC}
 .rr p{font-size:14px}
 .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;display:grid;gap:12px;max-width:760px}
 .box h3{font-size:17px;font-weight:800}
+
+/* outreach: course flow */
+.qs{display:grid;gap:6px;background:#FAFCFC;border-radius:10px;padding:10px 12px}
+.ck{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.chkl .ck{padding:6px 0}
+.aip{background:#F4FAF9;border:1px solid #CFEAE6;border-radius:12px;padding:12px;display:grid;gap:10px}
+.vds{display:grid;gap:4px}
+.vd{font-size:14px}.vd.y{color:#1B7F6B}.vd.n{color:#B3402F}
+.prb{margin:0;padding-inline-start:20px;font-size:14px}
+.ln{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.ln small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.ln small.wn,.aiw{color:#B3402F}
+.aiw{margin:0;padding-inline-start:20px;font-size:13px}
+.wc.bad{color:#C0392B;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+button.chip{cursor:pointer;border:1px solid var(--line);background:#fff;font:inherit}
+.rc{display:grid;gap:10px;margin-bottom:14px}
+.tb{background:#24515A;color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.urgent{background:#C0392B;color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;text-align:center}
+.big-line{font-size:26px;font-weight:800;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 16px}

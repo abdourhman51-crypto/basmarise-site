@@ -12,7 +12,30 @@ const DAILY_NEW = 12;
 const set = JSON.parse(localStorage.getItem('br-outreach') || '{}');
 const saveSet = () => localStorage.setItem('br-outreach', JSON.stringify(set));
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
-const me = () => set.name || '[اسمك]';
+const DEFAULT_MEET = 'https://basmarise.com/booking.html';
+let cfg = {}; // settings row (server)
+const me = () => cfg.name || set.name || '[اسمك]';
+const meet = () => cfg.meet || DEFAULT_MEET;
+const parseAI = s => { if (!s) return null; try { const o = typeof s === 'object' ? s : JSON.parse(s); return o && typeof o === 'object' ? o : null; } catch { return null; } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const loadCfg = async () => { try { await load('settings'); } catch { db.settings = db.settings || []; } cfg = (db.settings && db.settings[0]) || {}; };
+const CHECKLIST = ['مجال واحد وخدمة وحدة بجملة', 'واتساب البزنس جاهز', 'إنستغرام الوكالة: بايو وست بوستات', 'رابط الحجز شغّال، ورابط الاجتماع جاهز، والرد سريع', 'جملتك بسطر: نساعد عيادات الأسنان والتجميل على إن رسائل الإعلانات تصير مواعيد مؤكدة'];
+const getChecks = () => { try { return JSON.parse(localStorage.getItem('br-checklist') || '[]'); } catch { return []; } };
+const REPLY_TYPES_MEET = ['ايه ابعت', 'اختار وقت', 'ابعت التفاصيل'];
+
+// Poll a lead field (ai / aiReply) until its JSON has a newer `at` (n8n writes it back in 1-4 min). Max 6 minutes.
+async function pollAI(id, field, beforeAt, onTick) {
+  const hash = location.hash;
+  for (let i = 0; i < 45; i++) {
+    await sleep(8000);
+    if (location.hash !== hash) return false;
+    onTick && onTick(i);
+    await load('leads');
+    const p = parseAI((db.leads.find(x => x.id === id) || {})[field]);
+    if (p && String(p.at || '') > String(beforeAt || '')) return true;
+  }
+  return false;
+}
 const hi = l => { const o = String(l.owner || '').trim(); return o ? `هلا ${/^(د\.|د |دكتور|دكتورة)/.test(o) ? o : 'د. ' + o}` : 'هلا'; };
 const dot = s => { s = String(s || '').trim(); return s && !/[.!؟?]$/.test(s) ? s + '.' : s; };
 
@@ -38,7 +61,14 @@ const REPLIES = [
 ];
 const emailSubject = l => `سؤال سريع عن ${l.business}`;
 const emailBody = (l, text) => `${text}\n\n${me()}\nبسمة رايز · basmarise.com\n\nإذا ما يناسبك هالنوع من الرسائل، رد بكلمة "لا" وما راح أرسل لك مرة ثانية.`;
-const firstMsg = l => MSG[l.version || 'أ'](l);
+const firstMsg = l => {
+  const d = (parseAI(l.ai)?.result?.drafts || {})[l.version || 'أ'];
+  return d ? String(d).replace(/«سطر»/g, dot(l.line) || '[السطر الشخصي]') : MSG[l.version || 'أ'](l);
+};
+const fuText = l => {
+  const n = Math.min(num(l.fu), 2), f = (parseAI(l.ai)?.result?.followups || [])[n];
+  return f ? String(f).replace(/«سطر2»/g, l.line2 ? dot(l.line2) : '[ملاحظة ثانية]') : FU[n](l);
+};
 const isIG = ch => /إنستغرام/.test(ch || '');
 const igUrl = h => h ? `https://ig.me/m/${encodeURIComponent(h)}` : '';
 const igProfile = h => h ? `https://www.instagram.com/${encodeURIComponent(h)}/` : '';
@@ -67,22 +97,57 @@ async function markFollow(l) {
   await bump('followups');
 }
 async function markReplied(l) {
-  await save('leads', { ...l, stage: 'رد علينا', next: today(), lastTouch: today() });
+  await save('leads', { ...l, stage: 'رد علينا', next: today(), lastTouch: today(), answered: '' });
   await bump('replies');
+}
+
+async function applyReply(l, r) {
+  const t = today(), type = (r && r.type) || '', patch = { answered: '1', lastTouch: t };
+  if (type === 'مش مهتم') patch.stage = 'ما زبط';
+  else if (type === 'عندنا وكالة') { patch.stage = 'ما زبط'; patch.next = addDays(t, 90); }
+  else if (type === 'بعدين') {
+    const d = (r && r.laterDate) || l.later || prompt('متى نرجع له؟ (التاريخ بصيغة 2026-01-31)', addDays(t, 14));
+    if (!d) return false;
+    patch.later = d; patch.next = d;
+  } else if (type === 'اختار وقت') patch.stage = 'مكالمة محجوزة';
+  await save('leads', { ...l, ...patch });
+  if (type === 'اختار وقت') await bump('calls');
+  if (type === 'السعر') await bump('price');
+  if (type === 'بعدين') await bump('later');
+  return true;
 }
 
 /* ---------- page: today's outreach ---------- */
 async function outreachPage() {
-  await Promise.all([load('leads'), load('outreach')]);
+  await Promise.all([load('leads'), load('outreach'), loadCfg()]);
   const t = today();
   const o = db.outreach.find(x => x.date === t) || {};
   const totalSent = db.leads.filter(l => l.sent).length;
-  const replied = db.leads.filter(l => l.stage === 'رد علينا' && !['عميل', 'ما زبط'].includes(l.stage));
+  const replied = db.leads.filter(l => l.stage === 'رد علينا' && l.answered !== '1');
   const fus = db.leads.filter(l => l.stage === 'تواصلنا' && l.next && l.next <= t).sort((a, b) => a.next.localeCompare(b.next));
   const queue = db.leads.filter(l => l.stage === 'عميل محتمل' && (l.instagram || l.email))
     .sort((a, b) => (!!b.line - !!a.line) || num(b.reviews) - num(a.reviews)).slice(0, Math.max(0, DAILY_NEW - num(o.count)) + 3);
   const waiting = db.leads.filter(l => l.stage === 'عميل محتمل').length;
 
+  const QUAL = [['q1', 'شغّالة: مراجعات أو إعلانات بآخر شهرين'], ['q2', 'نوصل لصاحب القرار، مو سلسلة كبيرة'], ['q3', 'تقدر تدفع']];
+  const verdict = (label, v) => {
+    const ok = v && typeof v === 'object' ? (v.ok ?? v.value) : v, why = v && typeof v === 'object' ? (v.why || '') : (typeof v === 'string' && !/^(true|false|1|0)$/.test(v) ? v : '');
+    const yes = ok === true || ok === '1' || ok === 1 || /^(true|نعم|ايه|إيه|yes)/i.test(String(ok));
+    return `<div class="vd ${yes ? 'y' : 'n'}">${yes ? '✓' : '✗'} <b>${label}</b>${why ? ` · ${esc(why)}` : ''}</div>`;
+  };
+  const aiPanel = l => {
+    const a = parseAI(l.ai); if (!a) return '';
+    const r = a.result, issues = Array.isArray(a.issues) ? a.issues.filter(Boolean) : [];
+    const warn = issues.length ? `<ul class="aiw">${issues.map(x => `<li>⚠️ ${esc(typeof x === 'string' ? x : x.issue || x.why || JSON.stringify(x))}</li>`).join('')}</ul>` : '';
+    if (!r) return `<div class="aip">${a.ok === false ? '<div class="s">التحليل ما نجح، جرّب مرة ثانية</div>' : ''}${warn}</div>`;
+    const q = r.qualify || {};
+    return `<div class="aip"><b>تحليل الذكاء الاصطناعي</b>
+      <div class="vds">${verdict('شغّالة', q.active)}${verdict('القرار', q.decision)}${verdict('الدفع', q.pay)}</div>
+      ${(r.problems || []).length ? `<ul class="prb">${r.problems.map(p => `<li>${esc(p.problem)}${p.quote ? ` — <q>${esc(p.quote)}</q>` : ''}</li>`).join('')}</ul>` : ''}
+      ${(r.lines || []).length ? `<div class="lns"><div class="s">اختر السطر الشخصي</div>${r.lines.map((x, i) => `<label class="ln"><input type="radio" name="ln_${l.id}" data-i="${i}"${l.line && l.line === x.line ? ' checked' : ''}><span>${esc(x.line)}<small>${x.source ? 'المصدر: ' + esc(x.source) : ''}</small>${x.verified === false ? '<small class="wn">⚠️ ما لقينا المصدر حرفياً</small>' : ''}</span></label>`).join('')}</div>
+        <label class="ck cfw"><input type="checkbox" class="cfm"> تأكدت إن السطر صحيح وأقدر أقوله بصدق</label>` : ''}
+      ${warn}</div>`;
+  };
   const card = (l, i) => {
     const ch = l.channel || defaultChannel(l, totalSent + i), ver = l.version || nextVersion();
     const x = { ...l, channel: ch, version: ver };
@@ -90,6 +155,11 @@ async function outreachPage() {
       <div class="oh"><div><b>${esc(l.business)}</b><div class="s">${esc([l.district, l.category].filter(Boolean).join(' · '))}${l.rating ? ` · ⭐ ${esc(l.rating)} (${esc(l.reviews)})` : ''}</div></div>
         <div class="links">${l.maps ? `<a href="${esc(l.maps)}" target="_blank" rel="noopener">الخريطة</a>` : ''}${l.website ? `<a href="${esc(l.website)}" target="_blank" rel="noopener">الموقع</a>` : ''}${l.instagram ? `<a href="${igProfile(l.instagram)}" target="_blank" rel="noopener">@${esc(l.instagram)}</a>` : ''}${l.email ? `<span dir="ltr">${esc(l.email)}</span>` : ''}</div></div>
       ${l.peek ? `<div class="peek"><b>آخر المراجعات:</b> ${esc(l.peek)}</div>` : ''}
+      <div class="qs"><b>أسئلة التأهيل</b>${QUAL.map(([k, t]) => `<label class="ck"><input type="checkbox" data-q="${k}"${l[k] === '1' ? ' checked' : ''}> ${t}</label>`).join('')}
+        ${l.instagram ? `<label class="ck"><input type="checkbox" data-q="warm"${l.warm === '1' ? ' checked' : ''}> تابعت الحساب وعلّقت تعليق صادق أو رديت على ستوري</label>` : ''}</div>
+      <div class="acts"><button class="btn ghost sm" data-do="ai">حلّل بالذكاء الاصطناعي</button><span class="s aist"></span></div>
+      ${aiPanel(l)}
+      <input type="hidden" name="lineSrc" value="${esc(l.lineSrc || '')}">
       <div class="og">
         <label>السطر الشخصي (ملاحظة حقيقية شفتها بنفسك)<input class="in" name="line" value="${esc(l.line || '')}" placeholder="مثال: شفت إن أغلب مراجعاتكم تمدح تعامل الاستقبال"></label>
         <label>اسم الدكتور (إذا لقيته)<input class="in" name="owner" value="${esc(l.owner || '')}"></label>
@@ -107,46 +177,101 @@ async function outreachPage() {
       </div></div>`;
   };
 
-  const fuRow = l => { const n = num(l.fu), txt = FU[Math.min(n, 2)](l); return `<div class="oc fu" data-id="${l.id}">
+  const fuRow = l => { const n = num(l.fu), txt = fuText(l), a2 = n === 1 ? (parseAI(l.ai)?.result?.line2 || []) : []; return `<div class="oc fu" data-id="${l.id}">
     <div class="oh"><div><b>${esc(l.business)}</b><div class="s">متابعة ${n + 1} من 3 · ${esc(l.channel || '')} · أرسلنا ${esc(l.sent || '')}</div></div>
       <div class="links">${l.instagram ? `<a href="${igProfile(l.instagram)}" target="_blank" rel="noopener">@${esc(l.instagram)}</a>` : ''}${l.email ? `<span dir="ltr">${esc(l.email)}</span>` : ''}</div></div>
-    ${n === 1 ? `<label class="s">ملاحظة ثانية عن العيادة (للمتابعة الثانية)<input class="in" name="line2" value="${esc(l.line2 || '')}"></label>` : ''}
+    ${n === 1 ? `<label class="s">ملاحظة ثانية عن العيادة (للمتابعة الثانية)<input class="in" name="line2" value="${esc(l.line2 || '')}"></label>${a2.length ? `<div class="chips">${a2.map((x, i) => `<button type="button" class="chip" data-l2="${i}" title="${esc(x.source || '')}">${esc(x.line)}${x.verified === false ? ' ⚠️' : ''}</button>`).join('')}</div>` : ''}` : ''}
     <textarea class="in msg" rows="3">${esc(txt)}</textarea>
     <div class="acts"><button class="btn teal sm" data-do="fuig">${isIG(l.channel) ? 'نسخ وفتح إنستغرام' : 'إرسال الإيميل'}</button>
       <button class="btn ghost sm" data-do="fudone">تم إرسال المتابعة</button><button class="btn ghost sm" data-do="replied">رد علينا</button></div></div>`; };
 
+  const replyCard = l => {
+    const a = parseAI(l.aiReply), r = a && a.result;
+    return `<div class="box rc" data-id="${l.id}"><div class="oh"><b>${esc(l.business)}</b><a href="#/leads" data-open="${l.id}" class="s">فتح البطاقة</a></div>
+      <label class="s">ردهم (الصقه أو عدّله)<textarea class="in rtxt" rows="3">${esc(l.replyText || '')}</textarea></label>
+      <div class="acts"><button class="btn teal sm" data-r="cls">صنّف واكتب الرد</button><span class="s aist"></span></div>
+      ${r ? `${r.type === 'اتصال أو صوتية' || r.urgent === true || r.urgent === 'true' ? '<div class="urgent">اتصل فيه الحين، خلال ساعة</div>' : ''}
+        <div><span class="tb">${esc(r.type)}</span> <span class="s">${esc(r.meaning || '')}</span></div>
+        <textarea class="in rdraft" rows="4">${esc(r.draft || '')}</textarea>
+        ${r.next ? `<div class="s">الخطوة الجاية: ${esc(r.next)}</div>` : ''}
+        <div class="acts">${REPLY_TYPES_MEET.includes(r.type) ? '<button class="btn ghost sm" data-r="meet">نسخ رابط الحجز</button>' : ''}<button class="btn ghost sm" data-r="copy">نسخ الرد</button><button class="btn teal sm" data-r="done">رديت عليه</button></div>` : ''}</div>`;
+  };
+
   return { title: 'التواصل اليومي',
-    tools: `<button class="btn ghost" id="setme">اسمي في الرسائل: ${esc(set.name || 'مو محدد')}</button><a class="btn ghost" href="#/import">+ جلب عيادات</a>`,
+    tools: `<button class="btn ghost" id="setcfg">الإعدادات</button><a class="btn ghost" href="#/import">+ جلب عيادات</a>`,
     html: `<div class="stats">
       <div class="stat"><div class="k">رسائل أولى اليوم</div><div class="v">${num(o.count)} / ${DAILY_NEW}</div><div class="meter"><i style="width:${Math.min(100, num(o.count) / DAILY_NEW * 100)}%"></i></div></div>
       <div class="stat"><div class="k">المجموع من 100</div><div class="v">${totalSent} / 100</div><div class="meter"><i style="width:${Math.min(100, totalSent)}%"></i></div></div>
       <div class="stat"><div class="k">متابعات اليوم</div><div class="v">${fus.length}</div></div>
       <div class="stat"><div class="k">عيادات جاهزة في القائمة</div><div class="v">${waiting}</div></div></div>
+      <details class="rt chkl"><summary>قبل ما ترسل (${getChecks().filter(Boolean).length}/${CHECKLIST.length})</summary>${CHECKLIST.map((t, i) => `<label class="ck"><input type="checkbox" data-chk="${i}"${getChecks()[i] ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</details>
       <div class="tip">ترتيب الساعة: 1) رد على اللي ردوا  2) المتابعات  3) ${DAILY_NEW} رسالة جديدة موزّعة على ساعة أو ساعتين  4) سجّل أرقامك. قبل رسالة إنستغرام: تابع الحساب وعلّق تعليق صادق على بوست. وما ترسل لنفس العيادة على قناتين في نفس اليوم.</div>
-      ${replied.length ? `<h3 class="sec">ردوا عليك، رد عليهم أول (${replied.length})</h3><div class="replies">${replied.map(l => `<a class="chip" href="#/leads" data-open="${l.id}">${esc(l.business)}</a>`).join('')}</div>
-        <details class="rt"><summary>جدول الردود الجاهزة</summary>${[['قال: إيه أرسل / تفضل', YES], ...REPLIES].map(([k, v]) => `<div class="rr"><b>${esc(k)}</b><p>${esc(v.replace('{me}', me()))}</p><button class="btn ghost sm" data-copy="${esc(v.replace('{me}', me()))}">نسخ</button></div>`).join('')}</details>` : ''}
+      ${replied.length ? `<h3 class="sec">ردوا عليك، رد عليهم أول (${replied.length})</h3>${replied.map(replyCard).join('')}` : ''}
+      <details class="rt"><summary>جدول الردود الجاهزة</summary>${[['قال: إيه أرسل / تفضل', YES], ...REPLIES].map(([k, v]) => `<div class="rr"><b>${esc(k)}</b><p>${esc(v.replace('{me}', me()))}</p><button class="btn ghost sm" data-copy="${esc(v.replace('{me}', me()))}">نسخ</button></div>`).join('')}</details>
       <h3 class="sec">المتابعات (${fus.length})</h3>${fus.length ? fus.map(fuRow).join('') : '<div class="empty sm">ما فيه متابعات اليوم</div>'}
       <h3 class="sec">رسائل جديدة</h3>${queue.length ? queue.map(card).join('') : `<div class="empty sm">القائمة فاضية. <a href="#/import">اجلب عيادات</a></div>`}`,
     after() {
-      $('#setme').onclick = () => { const n = prompt('اسمك كما يظهر في الرسائل (مثال: عبدالرحمن)', set.name || ''); if (n !== null) { set.name = n.trim(); saveSet(); render(); } };
+      $('#setcfg').onclick = () => form('الإعدادات', [['name', 'اسمك في الرسائل'], ['start', 'يوم 1 من التحدي', 'date'], ['meet', 'رابط الحجز']], { ...cfg, name: cfg.name || set.name || '', meet: meet() }, r => save('settings', r));
+      document.querySelectorAll('[data-chk]').forEach(c => c.onchange = () => { const arr = CHECKLIST.map((_, i) => !!getChecks()[i]); arr[+c.dataset.chk] = c.checked; localStorage.setItem('br-checklist', JSON.stringify(arr)); c.closest('details').querySelector('summary').textContent = `قبل ما ترسل (${arr.filter(Boolean).length}/${CHECKLIST.length})`; });
+      document.querySelectorAll('.rc').forEach(el => {
+        const l = db.leads.find(x => x.id === el.dataset.id); if (!l) return;
+        const st = el.querySelector('.aist'), a = parseAI(l.aiReply), r = a && a.result;
+        el.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+          const d = b.dataset.r;
+          try {
+            if (d === 'cls') {
+              const text = el.querySelector('.rtxt').value.trim(); if (!text) return alert('الصق رد العيادة أول');
+              const before = a && a.at; b.disabled = true; st.textContent = 'يحلل... (دقيقة إلى ٤)';
+              await save('leads', { ...l, replyText: text }); await api('ai', { body: { id: l.id, task: 'reply', text } });
+              const ok = await pollAI(l.id, 'aiReply', before, i => { st.textContent = `يحلل... (دقيقة إلى ٤) · ${(i + 1) * 8} ث`; });
+              if (ok) return render(); st.textContent = 'ما وصل الرد للحين، حدّث الصفحة بعد شوي'; b.disabled = false; return;
+            }
+            if (d === 'meet') { copy(meet()); b.textContent = 'تم النسخ'; return; }
+            if (d === 'copy') { copy(el.querySelector('.rdraft').value); b.textContent = 'تم النسخ'; return; }
+            if (d === 'done') { if (await applyReply(l, r)) render(); }
+          } catch (err) { alert(err.message); b.disabled = false; }
+        });
+      });
       document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { copy(b.dataset.copy); b.textContent = 'تم النسخ'; });
       document.querySelectorAll('[data-open]').forEach(a => a.onclick = e => { e.preventDefault(); C.editLead(db.leads.find(x => x.id === a.dataset.open)); });
       document.querySelectorAll('.oc').forEach(el => {
         const l = db.leads.find(x => x.id === el.dataset.id); if (!l) return;
         const ta = el.querySelector('.msg'), wc = el.querySelector('.wc');
-        const val = () => Object.fromEntries([...el.querySelectorAll('input[name],select[name]')].map(i => [i.name, i.value.trim()]));
-        const refresh = () => { if (!el.classList.contains('fu')) ta.value = firstMsg({ ...l, ...val() }); if (wc) wc.textContent = `${words(ta.value)} كلمة${words(ta.value) > 40 ? ' · طويلة، اختصر' : ''}`; };
-        el.querySelectorAll('input[name],select[name]').forEach(i => i.oninput = refresh);
-        ta.oninput = () => wc && (wc.textContent = `${words(ta.value)} كلمة`); refresh();
-        const need = () => { const v = val(); if (!el.classList.contains('fu') && v.line.length < 8) { alert('اكتب السطر الشخصي أول: ملاحظة حقيقية عن العيادة'); return null; } if (/\[اسمك\]/.test(ta.value)) { alert('حدد اسمك من زر "اسمي في الرسائل"'); return null; } return v; };
+        const isFu = el.classList.contains('fu'), st = el.querySelector('.aist');
+        const SEL = 'input[name]:not([type=radio]):not([type=checkbox]),select[name]';
+        const val = () => Object.fromEntries([...el.querySelectorAll(SEL)].map(i => [i.name, i.value.trim()]));
+        const count = () => { if (!wc) return; const w = words(ta.value); wc.textContent = `${w} كلمة${w >= 40 ? ' · طويلة، اختصر' : ''}`; wc.classList.toggle('bad', w >= 40); };
+        const refresh = () => { ta.value = isFu ? fuText({ ...l, ...val() }) : firstMsg({ ...l, ...val() }); count(); };
+        el.querySelectorAll(SEL).forEach(i => i.oninput = refresh);
+        ta.oninput = count; refresh();
+        el.querySelectorAll('[data-q]').forEach(c => c.onchange = async () => { const patch = { [c.dataset.q]: c.checked ? '1' : '' }; Object.assign(l, patch); try { await save('leads', { ...l, ...patch }); } catch (err) { alert(err.message); } });
+        el.querySelectorAll('input[type=radio][data-i]').forEach(rd => rd.onchange = () => {
+          const x = (parseAI(l.ai)?.result?.lines || [])[+rd.dataset.i]; if (!x) return;
+          el.querySelector('input[name=line]').value = x.line || ''; el.querySelector('input[name=lineSrc]').value = x.source || ''; refresh();
+        });
+        el.querySelectorAll('[data-l2]').forEach(ch => ch.onclick = () => { const x = (parseAI(l.ai)?.result?.line2 || [])[+ch.dataset.l2]; if (!x) return; el.querySelector('input[name=line2]').value = x.line || ''; refresh(); });
+        const gate = ig => {
+          if (![...el.querySelectorAll('[data-q=q1],[data-q=q2],[data-q=q3]')].every(c => c.checked)) { alert('كمّل أسئلة التأهيل الثلاثة'); return false; }
+          if (ig) { const w = el.querySelector('[data-q=warm]'); if (!w || !w.checked) { alert('سوّ الإحماء أول: تابع الحساب وعلّق تعليق صادق أو رد على ستوري'); return false; } }
+          const cf = el.querySelector('.cfm'); if (cf && !cf.checked) { alert('أكّد إن السطر صحيح وتقدر تقوله بصدق'); return false; }
+          return true;
+        };
+        const need = () => { const v = val(); if (!el.classList.contains('fu') && v.line.length < 8) { alert('اكتب السطر الشخصي أول: ملاحظة حقيقية عن العيادة'); return null; } if (/\[اسمك\]/.test(ta.value)) { alert('حدد اسمك من زر "الإعدادات"'); return null; } return v; };
         el.querySelectorAll('[data-do]').forEach(b => b.onclick = async () => {
           const d = b.dataset.do;
           try {
+            if (d === 'ai') {
+              const before = (parseAI(l.ai) || {}).at; b.disabled = true; st.textContent = 'يحلل... (دقيقة إلى ٤)';
+              await api('ai', { body: { id: l.id, task: 'analyze' } });
+              const ok = await pollAI(l.id, 'ai', before, i => { st.textContent = `يحلل... (دقيقة إلى ٤) · ${(i + 1) * 8} ث`; });
+              if (ok) return render(); st.textContent = 'ما وصل التحليل للحين، حدّث الصفحة بعد شوي'; b.disabled = false; return;
+            }
             if (d === 'save') { await save('leads', { ...l, ...val() }); b.textContent = 'تم'; return; }
             if (d === 'skip') { const why = prompt('ليش نتخطاها؟ (سلسلة، مسكّرة، ما فيه تواصل...)', ''); if (why === null) return; await save('leads', { ...l, stage: 'ما زبط', notes: [l.notes, `${today()}: تخطّي: ${why}`].filter(Boolean).join('\n') }); return render(); }
             if (d === 'replied') { await markReplied(l); return render(); }
             if (l.lastTouch === today() && !el.classList.contains('fu')) { alert('تواصلت مع هالعيادة اليوم. خلّها لبكرة'); return; }
             const v = need(); if (!v) return;
+            if (!isFu && ['ig', 'mail', 'sent'].includes(d) && !gate(d === 'ig')) return;
             if (d === 'ig') { if (!l.instagram) return alert('ما عندها حساب إنستغرام'); copy(ta.value); window.open(igUrl(l.instagram), '_blank', 'noopener'); if (confirm('الرسالة منسوخة. الصقها في المحادثة وأرسلها. أرسلتها؟')) { await markSent(l, { ...v, channel: isIG(v.channel) ? v.channel : CHANNELS[0] }); render(); } return; }
             if (d === 'mail') { if (!l.email) return alert('ما عندها إيميل'); const subject = prompt('موضوع الإيميل', emailSubject(l)); if (!subject) return; b.disabled = true; b.textContent = 'يرسل...'; await api('email', { body: { id: l.id, subject, text: emailBody(l, ta.value) } }); await markSent(l, { ...v, channel: 'إيميل' }); return render(); }
             if (d === 'sent') { await markSent(l, v); return render(); }
@@ -164,7 +289,14 @@ async function outreachPage() {
 
 /* ---------- page: numbers ---------- */
 async function numbersPage() {
-  await Promise.all([load('outreach'), load('leads')]);
+  await Promise.all([load('outreach'), load('leads'), loadCfg()]);
+  const b = await api('brief').catch(() => null);
+  const start = cfg.start, dayN = start ? Math.round((Date.parse(today() + 'T12:00:00') - Date.parse(start + 'T12:00:00')) / 864e5) + 1 : 0;
+  const bigLine = `يوم ${dayN}: ${db.leads.filter(l => l.sent).length} من 100`;
+  const CF = [['count', 'رسائل جديدة'], ['followups', 'متابعات'], ['replies', 'ردود'], ['price', 'سأل عن السعر'], ['later', 'قال بعدين'], ['calls', 'مكالمات محجوزة']];
+  const chRow = day => { const date = addDays(start, day - 1), r = db.outreach.find(x => x.date === date) || {}; const tot = db.outreach.filter(x => x.date >= start && x.date <= date).reduce((a, x) => a + num(x.count), 0); return `<tr><td>يوم ${day} · ${esc(date)}</td>${CF.map(([k]) => `<td>${num(r[k])}</td>`).join('')}<td><b>${tot}</b></td></tr>`; };
+  const challenge = start ? `<div class="big-line">${esc(bigLine)}<button class="btn ghost sm" id="cpbig">نسخ</button></div>
+      <h3 class="sec">تحدي 14 يوم</h3><div class="wrap-t"><table><thead><tr><th>اليوم</th>${CF.map(([, t]) => `<th>${t}</th>`).join('')}<th>المجموع لهلأ</th></tr></thead><tbody>${[6, 7, 8, 9, 10, 11, 12, 13, 14].map(chRow).join('')}</tbody></table></div>` : '<div class="tip">حدد يوم 1 من التحدي من زر الإعدادات في صفحة التواصل اليومي عشان يظهر جدول تحدي 14 يوم</div>';
   const days = [...db.outreach].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 21);
   const o = db.outreach.find(x => x.date === today()) || {};
   const F = [['count', 'رسائل جديدة'], ['followups', 'متابعات'], ['replies', 'ردود'], ['price', 'سأل عن السعر'], ['later', 'قال بعدين'], ['calls', 'مكالمات محجوزة'], ['emails', 'منها إيميل']];
@@ -172,11 +304,11 @@ async function numbersPage() {
   const byV = v => { const s = sent.filter(l => l.version === v); const r = s.filter(l => ['رد علينا', 'مكالمة محجوزة', 'عرض مرسل', 'عميل'].includes(l.stage)); return `${r.length} رد من ${s.length}`; };
   const byC = c => { const s = sent.filter(l => l.channel === c); const r = s.filter(l => ['رد علينا', 'مكالمة محجوزة', 'عرض مرسل', 'عميل'].includes(l.stage)); return `${r.length} رد من ${s.length}`; };
   return { title: 'أرقامي', tools: '',
-    html: `<div class="stats">${F.slice(2, 6).map(([k, t]) => `<div class="stat"><div class="k">${t} اليوم</div><div class="v">${num(o[k])}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn teal sm" data-b="${k}" data-d="1">+1</button><button class="btn ghost sm" data-b="${k}" data-d="-1">−1</button></div></div>`).join('')}</div>
+    html: `${challenge}${b && Array.isArray(b.insights) ? b.insights.map(x => `<div class="tip">${esc(x)}</div>`).join('') : ''}<div class="stats">${F.slice(2, 6).map(([k, t]) => `<div class="stat"><div class="k">${t} اليوم</div><div class="v">${num(o[k])}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn teal sm" data-b="${k}" data-d="1">+1</button><button class="btn ghost sm" data-b="${k}" data-d="-1">−1</button></div></div>`).join('')}</div>
       <div class="stats">${Object.keys(MSG).map(v => `<div class="stat"><div class="k">النسخة ${v}</div><div class="v" style="font-size:20px">${byV(v)}</div></div>`).join('')}${CHANNELS.map(c => `<div class="stat"><div class="k">${c}</div><div class="v" style="font-size:20px">${byC(c)}</div></div>`).join('')}</div>
       <div class="wrap-t"><table><thead><tr><th>اليوم</th>${F.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${days.map(d => `<tr><td>${esc(d.date)}</td>${F.map(([k]) => `<td>${num(d[k])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="8" class="empty">ما فيه أرقام للحين</td></tr>`}</tbody></table></div>
       <p class="tip">قارن نفسك بنفسك. 50 رسالة بلا ولا رد؟ قصّر الرسالة أو بدّل السؤال الأخير أو القناة، مو المجال.</p>`,
-    after() { document.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => { await bump(b.dataset.b, +b.dataset.d); render(); }); } };
+    after() { const cb = $('#cpbig'); if (cb) cb.onclick = () => { copy(bigLine); cb.textContent = 'تم النسخ'; }; document.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => { await bump(b.dataset.b, +b.dataset.d); render(); }); } };
 }
 
 /* ---------- page: import ---------- */

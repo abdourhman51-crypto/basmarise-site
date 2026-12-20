@@ -2,22 +2,29 @@
 //   GET  ?a=me | ?a=list&c=<collection> | ?a=portal&t=<token>
 //   POST ?a=login {password} | ?a=logout | ?a=save&c=<collection> {row} | ?a=del&c=<collection> {id}
 //   Outreach: POST ?a=import {rows} | POST ?a=maps {queries,city,max} | GET ?a=mapsrun&run=<id> | POST ?a=email {id,subject,text}
+//   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email,text,channel,conversationId}
+//   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
 const crypto = require('crypto');
 const { read, update, id } = require('./_lib/store');
 const out = require('./_lib/outreach');
 const auth = require('./_lib/auth');
+const course = require('./_lib/course');
 
 const FIELDS = {
   leads: ['business', 'owner', 'phone', 'city', 'source', 'stage', 'notes', 'next', 'instagram', 'email', 'website', 'maps', 'rating', 'reviews',
-    'district', 'category', 'peek', 'line', 'line2', 'channel', 'version', 'sent', 'fu', 'lastTouch'],
+    'district', 'category', 'peek', 'line', 'line2', 'channel', 'version', 'sent', 'fu', 'lastTouch',
+    // course checks: q1 active, q2 decision-maker reachable, q3 can pay; warm = followed + genuine comment before the IG message
+    'q1', 'q2', 'q3', 'warm', 'lineSrc', 'ai', 'aiReply', 'replyText', 'replyType', 'replyDraft', 'replyAt', 'answered', 'later', 'dm'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
   payments: ['client', 'month', 'paid'],
   patients: ['client', 'name', 'phone', 'service', 'source', 'stage', 'appt', 'notes'],
   outreach: ['date', 'count', 'followups', 'replies', 'price', 'later', 'calls', 'emails'],
+  settings: ['name', 'start', 'meet'],
 };
-const clean = v => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 2000);
+const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
+const LONG = { ai: 16000, aiReply: 6000, notes: 4000 };
 
 function body(req) {
   let b = req.body;
@@ -80,7 +87,12 @@ module.exports = async (req, res) => {
       return auth.login(req, res, body(req).password) ? res.json({ ok: true }) : res.status(401).json({ ok: false });
     }
     if (a === 'logout') { auth.logout(res); return res.json({ ok: true }); }
-    if (!auth.isAuthed(req)) return res.status(401).json({ ok: false, auth: false });
+    const machine = auth.isMachine(req);
+    if (!machine && !auth.isAuthed(req)) return res.status(401).json({ ok: false, auth: false });
+    if (a === 'brief') { const b = await course.brief(); return res.json({ ok: true, ...b, text: course.briefText(b, req.query.kind === 'evening' ? 'evening' : 'morning') }); }
+    if (a === 'inbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.inbound(body(req))) });
+    if (a === 'ai' && req.method === 'POST') return res.json({ ok: true, ...(await course.ai(body(req))) });
+    if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads')) return res.status(403).json({ ok: false });
     if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
     if (a === 'maps' && req.method === 'POST') {
@@ -107,7 +119,7 @@ module.exports = async (req, res) => {
         const now = new Date().toISOString();
         let r = inRow.id && rows.find(x => x.id === inRow.id);
         if (!r) { r = { id: id(), created: now }; if (c === 'clients') r.token = crypto.randomBytes(18).toString('base64url'); rows.push(r); }
-        for (const k of FIELDS[c]) if (k in inRow) r[k] = clean(inRow[k]);
+        for (const k of FIELDS[c]) if (k in inRow) r[k] = clean(inRow[k], LONG[k]);
         r.updated = now;
         return { rows, result: r };
       });
@@ -121,6 +133,6 @@ module.exports = async (req, res) => {
     return res.status(400).json({ ok: false });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مو مربوط للحين' : /[\u0600-\u06FF]|Apify/.test(e.message) ? e.message : 'خطأ في السيرفر' });
+    return res.status(500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مو مربوط للحين' : /[\u0600-\u06FF]|Apify|n8n/.test(e.message) ? e.message : 'خطأ في السيرفر' });
   }
 };
