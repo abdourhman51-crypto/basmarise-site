@@ -1,11 +1,11 @@
 // Data layer. Each collection is one private JSON file in the Vercel Blob store (crm/<name>.json).
 // Writes use the blob ETag (ifMatch) so two saves at the same moment can't silently overwrite each other.
-// Without BLOB_READ_WRITE_TOKEN (local dev) it falls back to JSON files in CRM_LOCAL_DIR or /tmp/basmarise-crm.
+// Auth: BLOB_STORE_ID + Vercel OIDC (new stores) or BLOB_READ_WRITE_TOKEN. Without either (local dev) it falls back to JSON files in CRM_LOCAL_DIR or /tmp/basmarise-crm.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const COLLECTIONS = ['leads', 'clients', 'freelancers', 'tasks', 'payments', 'patients', 'outreach'];
 const useBlob = () => {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return true;
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return true;
   if (process.env.VERCEL) throw new Error('CRM storage is not connected: create a private Blob store in Vercel and connect it to this project');
   return false;
 };

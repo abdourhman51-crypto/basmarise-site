@@ -81,7 +81,7 @@ module.exports = async (req, res) => {
     }
     if (a === 'logout') { auth.logout(res); return res.json({ ok: true }); }
     if (!auth.isAuthed(req)) return res.status(401).json({ ok: false, auth: false });
-    if (a === 'me') return res.json({ ok: true, store: process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
+    if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
     if (a === 'maps' && req.method === 'POST') {
       const b = body(req), queries = (b.queries || []).map(q => String(q).trim()).filter(Boolean);
