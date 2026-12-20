@@ -113,7 +113,7 @@ async function inbound({ instagram, email, text, channel, conversationId }) {
 
 // What the AI is allowed to see: only facts collected about the clinic, never contact details beyond the name.
 function leadForAI(l) {
-  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType'];
+  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'gap', 'lastActive'];
   return Object.fromEntries(keep.filter(k => l[k]).map(k => [k, String(l[k]).slice(0, 3000)]));
 }
 

@@ -6,7 +6,7 @@
 const C = window.CRM;
 const { $, esc, today, num, api, load, save, db, render, form, close } = C;
 
-const CHANNELS = ['إنستغرام (حسابي)', 'إنستغرام (الوكالة)', 'إيميل'];
+const CHANNELS = ['إنستغرام (حسابي)', 'إنستغرام (الوكالة)', 'إيميل', 'واتساب', 'مكالمة'];
 const FU_DAYS = [2, 5, 9];
 const DAILY_NEW = 12;
 const set = JSON.parse(localStorage.getItem('br-outreach') || '{}');
@@ -76,7 +76,11 @@ const words = t => String(t).trim().split(/\s+/).length;
 
 // The 50-50 split of the course: first 50 clinics get version أ, the next 50 version ب.
 const nextVersion = () => (db.leads.filter(l => l.sent).length < 50 ? 'أ' : 'ب');
-const defaultChannel = (l, i) => l.instagram ? CHANNELS[i % 2] : l.email ? 'إيميل' : '';
+const mkt = l => l.market || 'الخليج';
+const isDZ = l => l.market === 'الجزائر' || !!l.whatsapp;
+const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '213' + d.slice(1); else if (d.length === 9) d = '213' + d; return d; };
+const waHref = (l, text) => { const n = waNum(l.whatsapp || l.phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text || '')}` : ''; };
+const defaultChannel = (l, i) => isDZ(l) && l.whatsapp ? 'واتساب' : l.instagram ? (i % 2 ? CHANNELS[1] : CHANNELS[0]) : l.email ? 'إيميل' : '';
 
 async function bump(field, d = 1) {
   await load('outreach');
@@ -87,7 +91,7 @@ const copy = t => navigator.clipboard.writeText(t).catch(() => {});
 
 async function markSent(l, patch) {
   const t = today();
-  await save('leads', { ...l, ...patch, stage: 'تواصلنا', sent: t, fu: '0', next: addDays(t, FU_DAYS[0]), lastTouch: t, source: l.source || (isIG(patch.channel) ? 'إنستغرام' : 'إيميل') });
+  await save('leads', { ...l, ...patch, stage: 'تواصلنا', sent: t, fu: '0', next: addDays(t, FU_DAYS[0]), lastTouch: t, source: l.source || (isIG(patch.channel) ? 'إنستغرام' : patch.channel === 'واتساب' ? 'واتساب' : 'إيميل') });
   await bump('count');
 }
 async function markFollow(l) {
@@ -123,11 +127,13 @@ async function outreachPage() {
   const t = today();
   const o = db.outreach.find(x => x.date === t) || {};
   const totalSent = db.leads.filter(l => l.sent).length;
-  const replied = db.leads.filter(l => l.stage === 'رد علينا' && l.answered !== '1');
-  const fus = db.leads.filter(l => l.stage === 'تواصلنا' && l.next && l.next <= t).sort((a, b) => a.next.localeCompare(b.next));
-  const queue = db.leads.filter(l => l.stage === 'عميل محتمل' && (l.instagram || l.email))
+  const replied = db.leads.filter(l => l.stage === 'رد علينا' && l.answered !== '1' && (!set.market || mkt(l) === set.market));
+  const MK = set.market || '';
+  const inMk = l => !MK || mkt(l) === MK;
+  const fus = db.leads.filter(l => l.stage === 'تواصلنا' && l.next && l.next <= t && inMk(l)).sort((a, b) => a.next.localeCompare(b.next));
+  const queue = db.leads.filter(l => l.stage === 'عميل محتمل' && (l.instagram || l.email || l.whatsapp) && inMk(l))
     .sort((a, b) => (!!b.line - !!a.line) || num(b.reviews) - num(a.reviews)).slice(0, Math.max(0, DAILY_NEW - num(o.count)) + 3);
-  const waiting = db.leads.filter(l => l.stage === 'عميل محتمل').length;
+  const waiting = db.leads.filter(l => l.stage === 'عميل محتمل' && inMk(l)).length;
 
   const QUAL = [['q1', 'شغّالة: مراجعات أو إعلانات بآخر شهرين'], ['q2', 'نوصل لصاحب القرار، مو سلسلة كبيرة'], ['q3', 'تقدر تدفع']];
   const verdict = (label, v) => {
@@ -148,27 +154,44 @@ async function outreachPage() {
         <label class="ck cfw"><input type="checkbox" class="cfm"> تأكدت إن السطر صحيح وأقدر أقوله بصدق</label>` : ''}
       ${warn}</div>`;
   };
+  const auditBox = l => {
+    const au = parseAI(l.audit) || {}, ads = au.ads || {}, site = au.site || {}, gp = au.gap || {}, est = au.estimate || {};
+    const gapType = gp.type || '', gapWhy = gp.why || l.gap || '';
+    if (!parseAI(l.audit) && !l.score && !l.gap) return '';
+    const adsLine = au.ads ? (ads.active ? `إعلانات شغّالة: ${esc(num(ads.count))}${ads.oldestDays != null && ads.oldestDays !== '' ? ` · أقدم إعلان عمره ${esc(num(ads.oldestDays))} يوم` : ''}` : 'ما عندهمش إعلانات شغّالة') + (ads.sample ? `<small>${esc(ads.sample)}</small>` : '') : '';
+    const issues = Array.isArray(site.issues) ? site.issues.filter(Boolean) : [];
+    const siteLine = au.site ? `الموقع${site.url ? ` <span dir="ltr">${esc(site.url)}</span>` : ''}: ${site.ok === false ? 'فيه مشكل' : 'يخدم'}${issues.length ? `<ul>${issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}` : '';
+    return `<div class="aud"><b>فحص العيادة${l.score ? ` <span class="sc">${esc(l.score)}/100</span>` : ''}</b>
+      ${adsLine ? `<div class="ar">${adsLine}</div>` : ''}${siteLine ? `<div class="ar">${siteLine}</div>` : ''}
+      ${gapWhy ? `<div class="ar gp">${gapType ? `<span class="tb">${esc(gapType)}</span> ` : ''}${esc(gapWhy)}</div>` : ''}
+      ${est.spend ? `<div class="ar est">المصروف التقريبي: <b>${esc(est.spend)}</b>${est.note ? ` · ${esc(est.note)}` : ''}<small>تقدير داخلي، ما يتقالش للعيادة</small></div>` : ''}
+      ${l.lastActive ? `<div class="s">آخر نشاط: ${esc(l.lastActive)}</div>` : ''}</div>`;
+  };
+  const callBox = l => { const c = parseAI(l.ai)?.result?.call; return c ? `<details class="rt callbox"><summary>سكريبت المكالمة</summary><pre class="cs">${esc(c)}</pre><button type="button" class="btn ghost sm" data-copy="${esc(c)}">نسخ</button></details>` : ''; };
   const card = (l, i) => {
     const ch = l.channel || defaultChannel(l, totalSent + i), ver = l.version || nextVersion();
     const x = { ...l, channel: ch, version: ver };
     return `<div class="oc" data-id="${l.id}">
       <div class="oh"><div><b>${esc(l.business)}</b><div class="s">${esc([l.district, l.category].filter(Boolean).join(' · '))}${l.rating ? ` · ⭐ ${esc(l.rating)} (${esc(l.reviews)})` : ''}</div></div>
         <div class="links">${l.maps ? `<a href="${esc(l.maps)}" target="_blank" rel="noopener">الخريطة</a>` : ''}${l.website ? `<a href="${esc(l.website)}" target="_blank" rel="noopener">الموقع</a>` : ''}${l.instagram ? `<a href="${igProfile(l.instagram)}" target="_blank" rel="noopener">@${esc(l.instagram)}</a>` : ''}${l.email ? `<span dir="ltr">${esc(l.email)}</span>` : ''}</div></div>
+      ${isDZ(l) ? auditBox(l) : ''}
       ${l.peek ? `<div class="peek"><b>آخر المراجعات:</b> ${esc(l.peek)}</div>` : ''}
       <div class="qs"><b>أسئلة التأهيل</b>${QUAL.map(([k, t]) => `<label class="ck"><input type="checkbox" data-q="${k}"${l[k] === '1' ? ' checked' : ''}> ${t}</label>`).join('')}
-        ${l.instagram ? `<label class="ck"><input type="checkbox" data-q="warm"${l.warm === '1' ? ' checked' : ''}> تابعت الحساب وعلّقت تعليق صادق أو رديت على ستوري</label>` : ''}</div>
+        ${l.instagram && !isDZ(l) ? `<label class="ck"><input type="checkbox" data-q="warm"${l.warm === '1' ? ' checked' : ''}> تابعت الحساب وعلّقت تعليق صادق أو رديت على ستوري</label>` : ''}</div>
       <div class="acts"><button class="btn ghost sm" data-do="ai">حلّل بالذكاء الاصطناعي</button><span class="s aist"></span></div>
       ${aiPanel(l)}
       <input type="hidden" name="lineSrc" value="${esc(l.lineSrc || '')}">
       <div class="og">
         <label>السطر الشخصي (ملاحظة حقيقية شفتها بنفسك)<input class="in" name="line" value="${esc(l.line || '')}" placeholder="مثال: شفت إن أغلب مراجعاتكم تمدح تعامل الاستقبال"></label>
         <label>اسم الدكتور (إذا لقيته)<input class="in" name="owner" value="${esc(l.owner || '')}"></label>
-        <label>القناة<select class="in" name="channel">${CHANNELS.map(c => `<option${c === ch ? ' selected' : ''}${c === 'إيميل' && !l.email || isIG(c) && !l.instagram ? ' disabled' : ''}>${c}</option>`).join('')}</select></label>
+        <label>القناة<select class="in" name="channel">${CHANNELS.map(c => `<option${c === ch ? ' selected' : ''}${c === 'إيميل' && !l.email || isIG(c) && !l.instagram || c === 'واتساب' && !l.whatsapp ? ' disabled' : ''}>${c}</option>`).join('')}</select></label>
         <label>النسخة<select class="in" name="version">${Object.keys(MSG).map(v => `<option${v === ver ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <textarea class="in msg" rows="4">${esc(firstMsg(x))}</textarea>
       <div class="wc"></div>
+      ${isDZ(l) ? callBox(l) : ''}
       <div class="acts">
+        ${l.whatsapp || isDZ(l) ? `<a class="btn teal sm" data-do="wa" href="${esc(waHref(l, ''))}" target="_blank" rel="noopener">افتح واتساب</a>` : ''}
         <button class="btn teal sm" data-do="ig">نسخ وفتح إنستغرام</button>
         <button class="btn teal sm" data-do="mail">إرسال الإيميل</button>
         <button class="btn ghost sm" data-do="sent">تم الإرسال</button>
@@ -182,7 +205,7 @@ async function outreachPage() {
       <div class="links">${l.instagram ? `<a href="${igProfile(l.instagram)}" target="_blank" rel="noopener">@${esc(l.instagram)}</a>` : ''}${l.email ? `<span dir="ltr">${esc(l.email)}</span>` : ''}</div></div>
     ${n === 1 ? `<label class="s">ملاحظة ثانية عن العيادة (للمتابعة الثانية)<input class="in" name="line2" value="${esc(l.line2 || '')}"></label>${a2.length ? `<div class="chips">${a2.map((x, i) => `<button type="button" class="chip" data-l2="${i}" title="${esc(x.source || '')}">${esc(x.line)}${x.verified === false ? ' ⚠️' : ''}</button>`).join('')}</div>` : ''}` : ''}
     <textarea class="in msg" rows="3">${esc(txt)}</textarea>
-    <div class="acts"><button class="btn teal sm" data-do="fuig">${isIG(l.channel) ? 'نسخ وفتح إنستغرام' : 'إرسال الإيميل'}</button>
+    <div class="acts">${l.channel === 'واتساب' ? `<a class="btn teal sm" data-do="fuwa" href="${esc(waHref(l, ''))}" target="_blank" rel="noopener">افتح واتساب</a>` : `<button class="btn teal sm" data-do="fuig">${isIG(l.channel) ? 'نسخ وفتح إنستغرام' : 'إرسال الإيميل'}</button>`}
       <button class="btn ghost sm" data-do="fudone">تم إرسال المتابعة</button><button class="btn ghost sm" data-do="replied">رد علينا</button></div></div>`; };
 
   const replyCard = l => {
@@ -199,7 +222,7 @@ async function outreachPage() {
 
   return { title: 'التواصل اليومي',
     tools: `<button class="btn ghost" id="setcfg">الإعدادات</button><a class="btn ghost" href="#/import">+ جلب عيادات</a>`,
-    html: `<div class="stats">
+    html: `<div class="mkf">${[['', 'الكل'], ['الخليج', 'الخليج'], ['الجزائر', 'الجزائر']].map(([v, t]) => `<button type="button" class="btn ${MK === v ? 'teal' : 'ghost'} sm" data-mk="${v}">${t}</button>`).join('')}</div><div class="stats">
       <div class="stat"><div class="k">رسائل أولى اليوم</div><div class="v">${num(o.count)} / ${DAILY_NEW}</div><div class="meter"><i style="width:${Math.min(100, num(o.count) / DAILY_NEW * 100)}%"></i></div></div>
       <div class="stat"><div class="k">المجموع من 100</div><div class="v">${totalSent} / 100</div><div class="meter"><i style="width:${Math.min(100, totalSent)}%"></i></div></div>
       <div class="stat"><div class="k">متابعات اليوم</div><div class="v">${fus.length}</div></div>
@@ -211,6 +234,7 @@ async function outreachPage() {
       <h3 class="sec">المتابعات (${fus.length})</h3>${fus.length ? fus.map(fuRow).join('') : '<div class="empty sm">ما فيه متابعات اليوم</div>'}
       <h3 class="sec">رسائل جديدة</h3>${queue.length ? queue.map(card).join('') : `<div class="empty sm">القائمة فاضية. <a href="#/import">اجلب عيادات</a></div>`}`,
     after() {
+      document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { set.market = b.dataset.mk; saveSet(); render(); });
       $('#setcfg').onclick = () => form('الإعدادات', [['name', 'اسمك في الرسائل'], ['start', 'يوم 1 من التحدي', 'date'], ['meet', 'رابط الحجز']], { ...cfg, name: cfg.name || set.name || '', meet: meet() }, r => save('settings', r));
       document.querySelectorAll('[data-chk]').forEach(c => c.onchange = () => { const arr = CHECKLIST.map((_, i) => !!getChecks()[i]); arr[+c.dataset.chk] = c.checked; localStorage.setItem('br-checklist', JSON.stringify(arr)); c.closest('details').querySelector('summary').textContent = `قبل ما ترسل (${arr.filter(Boolean).length}/${CHECKLIST.length})`; });
       document.querySelectorAll('.rc').forEach(el => {
@@ -241,9 +265,10 @@ async function outreachPage() {
         const SEL = 'input[name]:not([type=radio]):not([type=checkbox]),select[name]';
         const val = () => Object.fromEntries([...el.querySelectorAll(SEL)].map(i => [i.name, i.value.trim()]));
         const count = () => { if (!wc) return; const w = words(ta.value); wc.textContent = `${w} كلمة${w >= 40 ? ' · طويلة، اختصر' : ''}`; wc.classList.toggle('bad', w >= 40); };
-        const refresh = () => { ta.value = isFu ? fuText({ ...l, ...val() }) : firstMsg({ ...l, ...val() }); count(); };
+        const waA = el.querySelector('a[data-do=wa],a[data-do=fuwa]');
+        const refresh = () => { ta.value = isFu ? fuText({ ...l, ...val() }) : firstMsg({ ...l, ...val() }); count(); if (waA) waA.href = waHref(l, ta.value); };
         el.querySelectorAll(SEL).forEach(i => i.oninput = refresh);
-        ta.oninput = count; refresh();
+        ta.oninput = () => { count(); if (waA) waA.href = waHref(l, ta.value); }; refresh();
         el.querySelectorAll('[data-q]').forEach(c => c.onchange = async () => { const patch = { [c.dataset.q]: c.checked ? '1' : '' }; Object.assign(l, patch); try { await save('leads', { ...l, ...patch }); } catch (err) { alert(err.message); } });
         el.querySelectorAll('input[type=radio][data-i]').forEach(rd => rd.onchange = () => {
           const x = (parseAI(l.ai)?.result?.lines || [])[+rd.dataset.i]; if (!x) return;
@@ -257,8 +282,9 @@ async function outreachPage() {
           return true;
         };
         const need = () => { const v = val(); if (!el.classList.contains('fu') && v.line.length < 8) { alert('اكتب السطر الشخصي أول: ملاحظة حقيقية عن العيادة'); return null; } if (/\[اسمك\]/.test(ta.value)) { alert('حدد اسمك من زر "الإعدادات"'); return null; } return v; };
-        el.querySelectorAll('[data-do]').forEach(b => b.onclick = async () => {
+        el.querySelectorAll('[data-do]').forEach(b => b.onclick = async e => {
           const d = b.dataset.do;
+          if (b.tagName === 'A') e.preventDefault();
           try {
             if (d === 'ai') {
               const before = (parseAI(l.ai) || {}).at; b.disabled = true; st.textContent = 'يحلل... (دقيقة إلى ٤)';
@@ -272,6 +298,8 @@ async function outreachPage() {
             if (l.lastTouch === today() && !el.classList.contains('fu')) { alert('تواصلت مع هالعيادة اليوم. خلّها لبكرة'); return; }
             const v = need(); if (!v) return;
             if (!isFu && ['ig', 'mail', 'sent'].includes(d) && !gate(d === 'ig')) return;
+            if (d === 'wa') { if (!waNum(l.whatsapp)) return alert('ما عندها رقم واتساب'); window.open(waHref(l, ta.value), '_blank', 'noopener'); if (confirm('بعثتها؟')) { await markSent(l, { ...v, channel: 'واتساب' }); render(); } return; }
+            if (d === 'fuwa') { if (!waNum(l.whatsapp)) return alert('ما عندها رقم واتساب'); window.open(waHref(l, ta.value), '_blank', 'noopener'); if (confirm('بعثتها؟')) { await markFollow({ ...l, ...v }); render(); } return; }
             if (d === 'ig') { if (!l.instagram) return alert('ما عندها حساب إنستغرام'); copy(ta.value); window.open(igUrl(l.instagram), '_blank', 'noopener'); if (confirm('الرسالة منسوخة. الصقها في المحادثة وأرسلها. أرسلتها؟')) { await markSent(l, { ...v, channel: isIG(v.channel) ? v.channel : CHANNELS[0] }); render(); } return; }
             if (d === 'mail') { if (!l.email) return alert('ما عندها إيميل'); const subject = prompt('موضوع الإيميل', emailSubject(l)); if (!subject) return; b.disabled = true; b.textContent = 'يرسل...'; await api('email', { body: { id: l.id, subject, text: emailBody(l, ta.value) } }); await markSent(l, { ...v, channel: 'إيميل' }); return render(); }
             if (d === 'sent') { await markSent(l, v); return render(); }

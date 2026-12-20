@@ -14,7 +14,9 @@ const FIELDS = {
   leads: ['business', 'owner', 'phone', 'city', 'source', 'stage', 'notes', 'next', 'instagram', 'email', 'website', 'maps', 'rating', 'reviews',
     'district', 'category', 'peek', 'line', 'line2', 'channel', 'version', 'sent', 'fu', 'lastTouch',
     // course checks: q1 active, q2 decision-maker reachable, q3 can pay; warm = followed + genuine comment before the IG message
-    'q1', 'q2', 'q3', 'warm', 'lineSrc', 'ai', 'aiReply', 'replyText', 'replyType', 'replyDraft', 'replyAt', 'answered', 'later', 'dm'],
+    'q1', 'q2', 'q3', 'warm', 'lineSrc', 'ai', 'aiReply', 'replyText', 'replyType', 'replyDraft', 'replyAt', 'answered', 'later', 'dm',
+    // Algeria market: market = الخليج|الجزائر; audit = JSON from the lead finder (ads, site checks, gap, estimate)
+    'market', 'whatsapp', 'facebook', 'audit', 'gap', 'score', 'lastActive'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
@@ -24,7 +26,7 @@ const FIELDS = {
   settings: ['name', 'start', 'meet'],
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
-const LONG = { ai: 16000, aiReply: 6000, notes: 4000 };
+const LONG = { audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
 
 function body(req) {
   let b = req.body;
@@ -92,7 +94,7 @@ module.exports = async (req, res) => {
     if (a === 'brief') { const b = await course.brief(); return res.json({ ok: true, ...b, text: course.briefText(b, req.query.kind === 'evening' ? 'evening' : 'morning') }); }
     if (a === 'inbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.inbound(body(req))) });
     if (a === 'ai' && req.method === 'POST') return res.json({ ok: true, ...(await course.ai(body(req))) });
-    if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads')) return res.status(403).json({ ok: false });
+    if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads')) return res.status(403).json({ ok: false });
     if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
     if (a === 'maps' && req.method === 'POST') {
@@ -118,11 +120,14 @@ module.exports = async (req, res) => {
       const row = await update(c, rows => {
         const now = new Date().toISOString();
         let r = inRow.id && rows.find(x => x.id === inRow.id);
+        // machine callers (n8n) may only update an existing lead by id, or create one that has a name
+        if (!r && machine && (inRow.id || !inRow.business)) return { rows, result: null };
         if (!r) { r = { id: id(), created: now }; if (c === 'clients') r.token = crypto.randomBytes(18).toString('base64url'); rows.push(r); }
         for (const k of FIELDS[c]) if (k in inRow) r[k] = clean(inRow[k], LONG[k]);
         r.updated = now;
         return { rows, result: r };
       });
+      if (!row) return res.status(404).json({ ok: false, error: 'العميل مو موجود' });
       return res.json({ ok: true, row });
     }
     if (a === 'del') {
