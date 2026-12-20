@@ -1,18 +1,21 @@
 // CRM API (one function). Owner-only except ?a=portal, which serves a clinic's read-only view by its secret token.
 //   GET  ?a=me | ?a=list&c=<collection> | ?a=portal&t=<token>
 //   POST ?a=login {password} | ?a=logout | ?a=save&c=<collection> {row} | ?a=del&c=<collection> {id}
+//   Outreach: POST ?a=import {rows} | POST ?a=maps {queries,city,max} | GET ?a=mapsrun&run=<id> | POST ?a=email {id,subject,text}
 const crypto = require('crypto');
 const { read, update, id } = require('./_lib/store');
+const out = require('./_lib/outreach');
 const auth = require('./_lib/auth');
 
 const FIELDS = {
-  leads: ['business', 'owner', 'phone', 'city', 'source', 'stage', 'notes', 'next'],
+  leads: ['business', 'owner', 'phone', 'city', 'source', 'stage', 'notes', 'next', 'instagram', 'email', 'website', 'maps', 'rating', 'reviews',
+    'district', 'category', 'peek', 'line', 'line2', 'channel', 'version', 'sent', 'fu', 'lastTouch'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
   payments: ['client', 'month', 'paid'],
   patients: ['client', 'name', 'phone', 'service', 'source', 'stage', 'appt', 'notes'],
-  outreach: ['date', 'count'],
+  outreach: ['date', 'count', 'followups', 'replies', 'price', 'later', 'calls', 'emails'],
 };
 const clean = v => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 2000);
 
@@ -20,6 +23,43 @@ function body(req) {
   let b = req.body;
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
   return b || {};
+}
+
+// Adds new leads, skipping clinics already in the CRM (same maps link, phone, instagram or email).
+async function importLeads(list) {
+  return update('leads', rows => {
+    const seen = new Set(rows.flatMap(out.keysOf));
+    let added = 0, dup = 0; const now = new Date().toISOString();
+    for (const l of list.slice(0, 1000)) {
+      const keys = out.keysOf(l);
+      if (!l.business || keys.some(k => seen.has(k))) { dup++; continue; }
+      const r = { id: id(), created: now, updated: now, stage: 'عميل محتمل' };
+      for (const k of FIELDS.leads) if (k in l && k !== 'stage') r[k] = clean(l[k]);
+      rows.push(r); keys.forEach(k => seen.add(k)); added++;
+    }
+    return { rows, result: { added, dup } };
+  });
+}
+
+// One email to one lead, written and checked by hand in the CRM. Daily cap protects the domain's reputation.
+async function emailLead({ id: leadId, subject, text }) {
+  const cap = Number(process.env.EMAIL_DAILY_CAP || 15);
+  const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Riyadh date
+  const o = (await read('outreach')).rows.find(x => x.date === day);
+  if (o && Number(o.emails || 0) >= cap) throw new Error(`وصلت حد اليوم (${cap} إيميل). كمّل بكرة`);
+  const lead = (await read('leads')).rows.find(x => x.id === leadId);
+  if (!lead || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || '')) throw new Error('ما فيه إيميل صحيح لهالعيادة');
+  if (!String(subject || '').trim() || String(text || '').trim().length < 20) throw new Error('الموضوع والرسالة لازم يكونوا مكتوبين');
+  if (lead.lastTouch === day) throw new Error('تواصلت مع هالعيادة اليوم من قناة ثانية. خلّها لبكرة');
+  try { await out.sendEmail({ to: lead.email, subject: clean(subject), text: String(text).slice(0, 4000) }); }
+  catch (e) { throw new Error('الإيميل ما انبعث: ' + String(e.message || e).slice(0, 160)); }
+  await update('outreach', rows => {
+    let r = rows.find(x => x.date === day);
+    if (!r) { r = { id: id(), date: day, created: new Date().toISOString() }; rows.push(r); }
+    r.emails = String(Number(r.emails || 0) + 1);
+    return { rows, result: r };
+  });
+  return { sent: true };
 }
 
 module.exports = async (req, res) => {
@@ -42,6 +82,19 @@ module.exports = async (req, res) => {
     if (a === 'logout') { auth.logout(res); return res.json({ ok: true }); }
     if (!auth.isAuthed(req)) return res.status(401).json({ ok: false, auth: false });
     if (a === 'me') return res.json({ ok: true, store: process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
+    if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
+    if (a === 'maps' && req.method === 'POST') {
+      const b = body(req), queries = (b.queries || []).map(q => String(q).trim()).filter(Boolean);
+      if (!queries.length) return res.status(400).json({ ok: false, error: 'اكتب كلمة بحث وحدة على الأقل' });
+      return res.json({ ok: true, ...(await out.startMaps({ queries, city: String(b.city || 'Riyadh, Saudi Arabia'), max: b.max })) });
+    }
+    if (a === 'mapsrun') {
+      const r = await out.mapsRun(String(req.query.run || ''));
+      if (!r.items) return res.json({ ok: true, status: r.status });
+      const { leads, skipped } = out.normalisePlaces(r.items);
+      return res.json({ ok: true, status: r.status, found: r.items.length, skipped, ...(await importLeads(leads)) });
+    }
+    if (a === 'email' && req.method === 'POST') return res.json({ ok: true, ...(await emailLead(body(req))) });
     if (!FIELDS[c]) return res.status(400).json({ ok: false });
 
     if (a === 'list') return res.json({ ok: true, rows: (await read(c)).rows });
@@ -67,6 +120,6 @@ module.exports = async (req, res) => {
     return res.status(400).json({ ok: false });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مو مربوط للحين' : 'خطأ في السيرفر' });
+    return res.status(500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مو مربوط للحين' : /[\u0600-\u06FF]|Apify/.test(e.message) ? e.message : 'خطأ في السيرفر' });
   }
 };

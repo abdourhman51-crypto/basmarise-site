@@ -5,7 +5,7 @@ const LEAD_STAGES = ['عميل محتمل', 'تواصلنا', 'رد علينا',
 const PATIENT_STAGES = ['رسالة جديدة', 'تم الرد', 'مهتم', 'موعد محجوز', 'حضر', 'ما حضر', 'ما زبط'];
 const SOURCES = ['إيميل', 'إنستغرام', 'تيك توك', 'واتساب', 'الموقع', 'توصية', 'أخرى'];
 const PATIENT_SOURCES = ['إعلان إنستغرام', 'إعلان تيك توك', 'إعلان سناب', 'واتساب', 'اتصال', 'أخرى'];
-const DAILY_GOAL = 30;
+const DAILY_GOAL = 12;
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,7 +17,7 @@ const waLink = p => { const d = String(p || '').replace(/\D/g, '').replace(/^00/
 const db = {};
 
 async function api(a, opts = {}) {
-  const q = new URLSearchParams({ a, ...(opts.c ? { c: opts.c } : {}) });
+  const q = new URLSearchParams({ a, ...(opts.c ? { c: opts.c } : {}), ...(opts.q || {}) });
   const r = await fetch('/api/crm?' + q, opts.body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts.body) } : { method: opts.method || 'GET' });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && a !== 'login') { showLogin(); throw new Error('auth'); }
@@ -86,9 +86,9 @@ const match = (r, q, keys) => !q || keys.some(k => String(r[k] || '').toLowerCas
 
 /* ---------- pages ---------- */
 const state = { q: '', src: '' };
-const LEAD_FIELDS = [['business', 'اسم العيادة'], ['owner', 'صاحب العيادة'], ['phone', 'رقم الواتساب', 'tel'], ['city', 'المدينة'], ['source', 'المصدر', 'select', ['', ...SOURCES]], ['stage', 'المرحلة', 'select', LEAD_STAGES], ['next', 'المتابعة الجاية', 'date'], ['notes', 'ملاحظات', 'area']];
+const LEAD_FIELDS = [['business', 'اسم العيادة'], ['owner', 'اسم الدكتور / صاحب العيادة'], ['instagram', 'إنستغرام (بدون @)'], ['email', 'الإيميل', 'email'], ['phone', 'الجوال', 'tel'], ['website', 'الموقع'], ['city', 'المدينة'], ['district', 'الحي'], ['line', 'السطر الشخصي'], ['line2', 'ملاحظة ثانية (للمتابعة)'], ['channel', 'القناة', 'select', ['', 'إنستغرام (حسابي)', 'إنستغرام (الوكالة)', 'إيميل']], ['version', 'نسخة الرسالة', 'select', ['', 'أ', 'ب', 'ج']], ['source', 'المصدر', 'select', ['', 'خرائط جوجل', ...SOURCES]], ['stage', 'المرحلة', 'select', LEAD_STAGES], ['next', 'المتابعة الجاية', 'date'], ['notes', 'ملاحظات', 'area']];
 const editLead = r => form(r.id ? r.business || 'عميل محتمل' : 'عميل محتمل جديد', LEAD_FIELDS, r, x => save('leads', x), r.id && (() => del('leads', r.id)));
-const leadCard = r => `<div class="t">${esc(r.business || 'بلا اسم')}</div><div class="s">${esc([r.owner, r.city].filter(Boolean).join(' · '))}</div><div class="row">${dueTag(r.next)}${waBtn(r.phone)}</div>`;
+const leadCard = r => `<div class="t">${esc(r.business || 'بلا اسم')}</div><div class="s">${esc([r.owner, r.district || r.city, r.channel].filter(Boolean).join(' · '))}</div><div class="row">${dueTag(r.next)}<span>${r.instagram ? `<a class="wa" href="https://www.instagram.com/${encodeURIComponent(r.instagram)}/" target="_blank" rel="noopener">IG</a> ` : ''}${r.email ? '<span class="wa">@</span>' : ''}</span></div>`;
 
 const pages = {
   async leads() {
@@ -196,7 +196,7 @@ const pages = {
   },
 };
 
-const NAV = [['today', 'اليوم'], ['leads', 'العملاء المحتملين'], ['clients', 'العملاء'], ['tasks', 'المهام'], ['freelancers', 'الفريلانسرز'], ['money', 'الفلوس']];
+const NAV = [['today', 'اليوم'], ['outreach', 'التواصل اليومي'], ['leads', 'العملاء المحتملين'], ['numbers', 'أرقامي'], ['import', 'جلب العيادات'], ['clients', 'العملاء'], ['tasks', 'المهام'], ['freelancers', 'الفريلانسرز'], ['money', 'الفلوس']];
 let current = '';
 async function render() {
   const [page, arg] = (location.hash.replace(/^#\//, '') || 'today').split('/');
@@ -216,7 +216,9 @@ async function render() {
 }
 
 let store = '';
+window.CRM = { $, esc, today, num, api, load, save, del, db, render, form, close, editLead, pages };
 (async () => {
+  await new Promise(r => setTimeout(r)); // let crm/outreach.js register its pages
   try { store = (await api('me')).store; } catch { return; }
   if (!db.leads) await load('leads').catch(() => {});
   window.addEventListener('hashchange', render);

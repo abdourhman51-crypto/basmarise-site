@@ -1,0 +1,91 @@
+// Lead acquisition helpers: Apify Google Maps runs, lead normalisation + de-duplication, and one-by-one cold email.
+// Env: APIFY_TOKEN (Apify console → Settings → API), SMTP_USER / SMTP_PASS (agency mailbox), optional SMTP_HOST,
+// SMTP_PORT, SMTP_FROM_NAME, EMAIL_DAILY_CAP.
+
+const APIFY = 'https://api.apify.com/v2';
+const MAPS_ACTOR = 'compass~crawler-google-places';
+
+async function apify(path, opts = {}) {
+  const token = process.env.APIFY_TOKEN;
+  if (!token) throw new Error('APIFY_TOKEN مو مضاف في Vercel للحين');
+  const r = await fetch(`${APIFY}${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`, {
+    method: opts.body ? 'POST' : 'GET',
+    headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Apify: ' + ((j.error && j.error.message) || r.status));
+  return j;
+}
+
+// Starts a Google Maps scrape. Runs in Apify's cloud (a few minutes); the CRM polls mapsRun().
+async function startMaps({ queries, city, max }) {
+  const input = {
+    searchStringsArray: queries.slice(0, 10),
+    locationQuery: city,
+    maxCrawledPlacesPerSearch: Math.min(Math.max(Number(max) || 60, 10), 200),
+    language: 'ar',
+    scrapeContacts: true,         // emails + social links from the clinic's website
+    maxReviews: 3, reviewsSort: 'newest', scrapeReviewsPersonalData: false, // recent reviews help write the personal line
+    // closed places are filtered here in fromPlace() instead of the paid skipClosedPlaces filter
+  };
+  const j = await apify(`/acts/${MAPS_ACTOR}/runs`, { body: input });
+  return { runId: j.data.id, status: j.data.status };
+}
+
+async function mapsRun(runId) {
+  const run = (await apify(`/actor-runs/${encodeURIComponent(runId)}`)).data;
+  if (run.status !== 'SUCCEEDED') return { status: run.status, items: null };
+  const r = await fetch(`${APIFY}/datasets/${run.defaultDatasetId}/items?clean=1&format=json&token=${encodeURIComponent(process.env.APIFY_TOKEN)}`);
+  return { status: run.status, items: await r.json() };
+}
+
+const igHandle = v => {
+  const m = String(v || '').match(/instagram\.com\/([A-Za-z0-9_.]{2,30})/i);
+  return m && !/^(p|reel|explore|stories|accounts)$/i.test(m[1]) ? m[1].toLowerCase() : '';
+};
+const digits = v => String(v || '').replace(/\D/g, '').replace(/^00/, '');
+
+// Apify place → CRM lead. Returns { lead } or { skip: reason }.
+function fromPlace(p, chainCount) {
+  if (p.permanentlyClosed || p.temporarilyClosed) return { skip: 'مسكّرة' };
+  const reviews = Number(p.reviewsCount) || 0;
+  if (reviews < 10) return { skip: 'مراجعات قليلة (مو شغّالة كفاية)' };
+  const brand = String(p.title || '').split(/[-|،,(]/)[0].trim();
+  if (chainCount[brand] >= 3) return { skip: 'سلسلة كبيرة (فيها إدارة تسويق)' };
+  const instagram = igHandle([...(p.instagrams || []), p.website].find(x => igHandle(x)));
+  const email = (p.emails || []).find(e => !/(example|sentry|wixpress|godaddy)\./i.test(e)) || '';
+  const phone = digits(p.phoneUnformatted || p.phone);
+  if (!instagram && !email && !phone) return { skip: 'ما فيه وسيلة تواصل' };
+  const peek = (p.reviews || []).map(r => (r.text || '').replace(/\s+/g, ' ').slice(0, 160)).filter(Boolean).slice(0, 3).join(' • ');
+  return { lead: {
+    business: p.title, phone, instagram, email, website: /instagram\.com/i.test(p.website || '') ? '' : (p.website || ''),
+    maps: p.url || '', rating: String(p.totalScore || ''), reviews: String(reviews), district: p.neighborhood || '',
+    city: p.city || '', category: p.categoryName || '', peek, source: 'خرائط جوجل',
+  } };
+}
+
+function normalisePlaces(items) {
+  const chainCount = {};
+  for (const p of items) { const b = String(p.title || '').split(/[-|،,(]/)[0].trim(); chainCount[b] = (chainCount[b] || 0) + 1; }
+  const leads = [], skipped = {};
+  for (const p of items) { const r = fromPlace(p, chainCount); if (r.lead) leads.push(r.lead); else skipped[r.skip] = (skipped[r.skip] || 0) + 1; }
+  return { leads, skipped };
+}
+
+// Keys that identify the same clinic across imports (maps link, phone, instagram, email).
+const keysOf = l => [l.maps && 'm:' + l.maps.split('?')[0], digits(l.phone).length >= 8 && 'p:' + digits(l.phone).slice(-9),
+  l.instagram && 'i:' + String(l.instagram).toLowerCase(), l.email && 'e:' + String(l.email).toLowerCase()].filter(Boolean);
+
+async function sendEmail({ to, subject, text }) {
+  const { SMTP_USER, SMTP_PASS } = process.env;
+  if (!SMTP_USER || !SMTP_PASS) throw new Error('بيانات الإيميل (SMTP_USER و SMTP_PASS) مو مضافة في Vercel للحين');
+  const nodemailer = require('nodemailer');
+  const port = Number(process.env.SMTP_PORT || 465);
+  const t = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'mail.spacemail.com', port, secure: port === 465, auth: { user: SMTP_USER, pass: SMTP_PASS } });
+  const from = `"${process.env.SMTP_FROM_NAME || 'BasmaRise'}" <${SMTP_USER}>`;
+  const info = await t.sendMail({ from, to, subject, text, replyTo: SMTP_USER });
+  return info.messageId;
+}
+
+module.exports = { startMaps, mapsRun, normalisePlaces, keysOf, sendEmail, digits };

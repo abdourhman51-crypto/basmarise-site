@@ -17,3 +17,9 @@ Static site (HTML/CSS/JS, no framework) + one Vercel Function for the booking fo
 - Booking form requests are saved as leads (stage «رد علينا») and emailed when `BOOKING_TO_EMAIL` is set.
 - Env vars: `CRM_PASSWORD`, `CRM_SECRET`, `BLOB_READ_WRITE_TOKEN` (added automatically when a **private** Vercel Blob store is connected to the project).
 - Data: one private JSON file per collection in the Blob store (`api/_lib/store.js`), easy to move to Supabase later.
+
+## Outreach (first 100 messages)
+- `/crm/#/outreach` daily queue: personal line per clinic, message versions أ/ب/ج, one-by-one sending (Instagram: copy + open DM; email: sent from the agency mailbox), follow-ups after 2, 5 and 9 days, then stop.
+- `/crm/#/import` pulls Riyadh dental/aesthetic clinics from Google Maps through Apify (or a CSV) and skips duplicates, closed places, chains and places with fewer than 10 reviews.
+- `/crm/#/numbers` daily numbers and replies per version/channel.
+- Env vars: `APIFY_TOKEN`; `SMTP_USER`, `SMTP_PASS` (agency mailbox, default host `mail.spacemail.com:465`), optional `SMTP_FROM_NAME`, `EMAIL_DAILY_CAP` (default 15).
