@@ -40,11 +40,15 @@ async function write(c, rows, etag) {
 
 // Read-modify-write with up to 3 retries when someone else saved in between.
 async function update(c, fn) {
-  for (let i = 0; i < 3; i++) {
+  // The blob read can return a stale ETag, so ifMatch may keep failing; the last try re-reads and writes without it.
+  for (let i = 0; i < 4; i++) {
     const { rows, etag } = await read(c);
     const out = fn(rows);
-    try { await write(c, out.rows, etag); return out.result; }
-    catch (e) { if (i === 2 || !/precondition|412|etag/i.test(String(e && (e.message || e)))) throw e; }
+    try { await write(c, out.rows, i < 3 ? etag : null); return out.result; }
+    catch (e) {
+      if (i === 3 || !/precondition|412|etag/i.test(String(e && (e.message || e)))) throw e;
+      await new Promise(r => setTimeout(r, 150 * (i + 1)));
+    }
   }
 }
 
