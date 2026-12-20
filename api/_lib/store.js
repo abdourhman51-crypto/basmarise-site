@@ -42,10 +42,13 @@ async function write(c, rows, etag) {
 // ---- Supabase backend (used when SUPABASE_URL + SUPABASE_SERVICE_KEY are set) ----
 // Each collection is a table (id text pk, data jsonb). update() diffs the array the caller returns
 // and only upserts changed rows / deletes removed ones, so two saves on different records never clash.
-const sb = () => process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY;
+// Also accepts the names the env was first saved under: URL (only a supabase.co address) and service_role.
+const sbUrl = () => process.env.SUPABASE_URL || (/supabase\.co/.test(process.env.URL || '') ? process.env.URL : '');
+const sbKey = () => process.env.SUPABASE_SERVICE_KEY || process.env.service_role || '';
+const sb = () => !!(sbUrl() && sbKey());
 async function sbFetch(pathq, opt = {}) {
-  const key = process.env.SUPABASE_SERVICE_KEY;
-  const r = await fetch(`${process.env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${pathq}`, {
+  const key = sbKey();
+  const r = await fetch(`${sbUrl().trim().replace(/\/(rest\/v1\/?)?$/, '')}/rest/v1/${pathq}`, {
     ...opt, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(opt.headers || {}) },
   });
   if (!r.ok) throw new Error(`supabase ${r.status}: ${(await r.text()).slice(0, 200)}`);
