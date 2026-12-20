@@ -5,7 +5,7 @@
 //   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email,text,channel,conversationId}
 //   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
 const crypto = require('crypto');
-const { read, update, id } = require('./_lib/store');
+const { read, update, id, migrateFromBlob, usingSupabase } = require('./_lib/store');
 const out = require('./_lib/outreach');
 const auth = require('./_lib/auth');
 const course = require('./_lib/course');
@@ -94,6 +94,11 @@ module.exports = async (req, res) => {
     if (a === 'brief') { const b = await course.brief(); return res.json({ ok: true, ...b, text: course.briefText(b, req.query.kind === 'evening' ? 'evening' : 'morning') }); }
     if (a === 'inbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.inbound(body(req))) });
     if (a === 'ai' && req.method === 'POST') return res.json({ ok: true, ...(await course.ai(body(req))) });
+    // one-time: copy the old Blob files into Supabase (after SUPABASE_URL/SUPABASE_SERVICE_KEY are set)
+    if (a === 'migrate') {
+      if (!usingSupabase()) return res.status(400).json({ ok: false, error: 'Supabase مو مربوط' });
+      return res.json({ ok: true, copied: await migrateFromBlob() });
+    }
     if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads')) return res.status(403).json({ ok: false });
     if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
