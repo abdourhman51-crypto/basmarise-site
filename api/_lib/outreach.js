@@ -84,6 +84,8 @@ function normalisePlaces(items, cityOnly) {
 // Keys that identify the same clinic across imports (maps link, phone, instagram, email).
 const placeKey = u => { const m = String(u || '').match(/query_place_id=([^&]+)|place_id[=:]([^&]+)|cid=(\d+)/); return m ? m[1] || m[2] || m[3] : String(u || ''); };
 const keysOf = l => [l.maps && 'm:' + placeKey(l.maps), digits(l.phone).length >= 8 && 'p:' + digits(l.phone).slice(-9),
+  digits(l.whatsapp).length >= 8 && 'p:' + digits(l.whatsapp).slice(-9), l.facebook && 'f:' + String(l.facebook).toLowerCase().replace(/^https?:\/\/(www\.|m\.)?/, '').replace(/\/+$/, ''),
+  l.business && 'b:' + String(l.business).toLowerCase().replace(/\s+/g, ' ').trim(),
   l.instagram && 'i:' + String(l.instagram).toLowerCase(), l.email && 'e:' + String(l.email).toLowerCase()].filter(Boolean);
 
 async function sendEmail({ to, subject, text }) {

@@ -23,7 +23,7 @@ const FIELDS = {
   payments: ['client', 'month', 'paid'],
   patients: ['client', 'name', 'phone', 'service', 'source', 'stage', 'appt', 'notes'],
   outreach: ['date', 'count', 'followups', 'replies', 'price', 'later', 'calls', 'emails'],
-  settings: ['name', 'start', 'meet'],
+  settings: ['name', 'start', 'meet', 'goal', 'market'],
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
 const LONG = { audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
@@ -38,16 +38,29 @@ function body(req) {
 async function importLeads(list) {
   return update('leads', rows => {
     const seen = new Set(rows.flatMap(out.keysOf));
-    let added = 0, dup = 0; const now = new Date().toISOString();
+    let added = 0, dup = 0; const ids = []; const now = new Date().toISOString();
     for (const l of list.slice(0, 1000)) {
       const keys = out.keysOf(l);
       if (!l.business || keys.some(k => seen.has(k))) { dup++; continue; }
       const r = { id: id(), created: now, updated: now, stage: 'عميل محتمل' };
       for (const k of FIELDS.leads) if (k in l && k !== 'stage') r[k] = clean(l[k]);
-      rows.push(r); keys.forEach(k => seen.add(k)); added++;
+      rows.push(r); keys.forEach(k => seen.add(k)); added++; ids.push(r.id);
     }
-    return { rows, result: { added, dup } };
+    return { rows, result: { added, dup, ids } };
   });
+}
+
+// Starts the n8n lead finder (async). URL: N8N_FIND_URL, or the AI webhook URL with basmarise-ai → basmarise-find.
+async function startFind(b) {
+  const secret = process.env.N8N_SECRET;
+  const url = process.env.N8N_FIND_URL || String(process.env.N8N_AI_URL || '').replace('basmarise-ai', 'basmarise-find');
+  if (!url || !secret) throw new Error('البحث مو مربوط: ناقص N8N_AI_URL و N8N_SECRET');
+  const market = b.market === 'الخليج' ? 'الخليج' : 'الجزائر';
+  const job = { market, city: clean(b.city, 80) || (market === 'الجزائر' ? 'الجزائر العاصمة' : 'الرياض'), kind: ['أسنان', 'تجميل'].includes(b.kind) ? b.kind : 'الكل', count: Math.min(40, Math.max(5, Number(b.count) || 15)) };
+  const known = (await read('leads')).rows.map(r => r.business).filter(Boolean).slice(-400);
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ ...job, known }) });
+  if (!r.ok) throw new Error('n8n ما ردّ (' + r.status + ')');
+  return { started: true, ...job };
 }
 
 // One email to one lead, written and checked by hand in the CRM. Daily cap protects the domain's reputation.
@@ -99,7 +112,9 @@ module.exports = async (req, res) => {
       if (!usingSupabase()) return res.status(400).json({ ok: false, error: 'Supabase مو مربوط' });
       return res.json({ ok: true, copied: await migrateFromBlob() });
     }
-    if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads')) return res.status(403).json({ ok: false });
+    // lead finder: hand the search to n8n (it imports results back with x-crm-key and pings Telegram)
+    if (a === 'find' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startFind(body(req))) });
+    if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads') && a !== 'import') return res.status(403).json({ ok: false });
     if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
     if (a === 'maps' && req.method === 'POST') {
