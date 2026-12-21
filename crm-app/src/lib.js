@@ -75,20 +75,37 @@ const FU = [
   l => `${greet(l)}، هذي آخر رسالة مني عشان ما أزعجك. إذا الموضوع مو أولوية الحين ولا يهمك، وإذا حبيت نتكلم بأي وقت أنا موجود هنا.`,
 ];
 
+// Messages must read as typed by hand on a phone: no commas, full stops, semicolons, quotes or dashes.
+// A sentence that ended mid-line starts a new line; numbers like 4.2 and 09:30 keep their marks.
+export function human(t) {
+  return String(t || '').split('\n').map(line => line
+    .replace(/(\D|^)[.]{2,}|…/g, '$1 ')
+    .replace(/([^\d\s])[.!]+\s+(?=\S)/g, '$1\n')
+    .replace(/[«»"“”]/g, '')
+    .replace(/\s+[—–-]\s+|[—–]/g, ' ')
+    .replace(/[،;؛]/g, ' ')
+    .replace(/(\D):|:(\D)/g, '$1 $2')
+    .replace(/,(?!\d)|(?<!\d),/g, ' ')
+    .replace(/(?<!\d)[.!]+|[.!]+(?!\d)/g, '')
+    .replace(/[ \t]+([؟?])/g, '$1').replace(/([؟?]){2,}/g, '$1')
+    .split('\n').map(x => x.replace(/[ \t]{2,}/g, ' ').trim()).join('\n')
+  ).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // First message: AI draft with «سطر» replaced by the chosen line; falls back to templates.
 export function buildMessage(lead, { version, line, name } = {}) {
   const v = version || lead.version || 'أ', ln = dot(line ?? lead.line), me = myName(name);
   const d = (parseAI(lead)?.result?.drafts || {})[v];
-  if (d) return String(d).replace(/«سطر»/g, ln || autoHook(lead) || '[السطر الشخصي]').replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز');
+  if (d) return human(String(d).replace(/«سطر»/g, ln || autoHook(lead) || '[السطر الشخصي]').replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز'));
   const M = isDZ(lead) ? MSG_DZ : MSG_GULF;
-  return (M[v] || M['أ'])({ ...lead, line: ln }, me);
+  return human((M[v] || M['أ'])({ ...lead, line: ln }, me));
 }
 // Follow-up i (0..2)
 export function buildFollowup(lead, i = num(lead.fu), { line2, name } = {}) {
   const n = Math.min(Math.max(i, 0), 2), l2 = dot(line2 ?? lead.line2), me = myName(name);
   const f = (parseAI(lead)?.result?.followups || [])[n];
-  if (f) return String(f).replace(/«سطر2»/g, l2 || '[ملاحظة ثانية]').replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز');
-  return (isDZ(lead) ? FU_DZ : FU)[n]({ ...lead, line2: line2 ?? lead.line2 });
+  if (f) return human(String(f).replace(/«سطر2»/g, l2 || '[ملاحظة ثانية]').replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز'));
+  return human((isDZ(lead) ? FU_DZ : FU)[n]({ ...lead, line2: line2 ?? lead.line2 }));
 }
 // Version auto: alternate أ/ب by how many already-sent leads each version has.
 export function pickVersion(leads) {

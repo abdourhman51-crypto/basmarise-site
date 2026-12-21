@@ -84,31 +84,63 @@ function briefText(b, kind) {
 const handle = v => String(v || '').trim().toLowerCase().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/[/?].*$/, '');
 
 // A reply arrived (n8n saw it in the Instagram inbox or the mailbox). Moves the lead to "رد علينا" and counts it once.
-async function inbound({ instagram, email, text, channel, conversationId }) {
-  const ig = handle(instagram), em = String(email || '').trim().toLowerCase();
-  if (!ig && !em) throw new Error('need instagram or email');
-  const t = riyadhDay(), now = new Date().toISOString();
+// A phone number reduced to its last 9 digits, so 0550…, +213550… and 213550… all match (same for Gulf numbers).
+const phoneKey = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; };
+const addDays = (d, k) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
+const findLead = (rows, { ig, em, wa }) => rows.find(l => (ig && handle(l.instagram) === ig) || (em && String(l.email || '').toLowerCase() === em) ||
+  (wa && (phoneKey(l.whatsapp) === wa || phoneKey(l.phone) === wa)));
+async function bumpDay(field, t, now) {
+  await update('outreach', rows => {
+    let d = rows.find(x => x.date === t);
+    if (!d) { d = { id: id(), date: t, created: now }; rows.push(d); }
+    d[field] = String(n(d[field]) + 1);
+    return { rows, result: d };
+  });
+}
+
+// A message from the clinic (Instagram DM, email, or WhatsApp through Zernio): the lead moves to "replied" and counts once.
+async function inbound({ instagram, email, whatsapp, text, channel, conversationId }) {
+  const ig = handle(instagram), em = String(email || '').trim().toLowerCase(), wa = phoneKey(whatsapp);
+  if (!ig && !em && !wa) throw new Error('need instagram, email or whatsapp');
+  const t = riyadhDay(), now = new Date().toISOString(), via = channel || (wa ? 'واتساب' : 'إنستغرام');
   let first = false;
   const lead = await update('leads', rows => {
-    const r = rows.find(l => (ig && handle(l.instagram) === ig) || (em && String(l.email || '').toLowerCase() === em));
+    const r = findLead(rows, { ig, em, wa });
     if (!r) return { rows, result: null };
     first = !r.replyAt || r.stage === 'تواصلنا';
     if (['عميل محتمل', 'تواصلنا', 'ما زبط'].includes(r.stage || 'عميل محتمل')) r.stage = 'رد علينا';
+    if (!r.sent) r.sent = t; // they answered a message we sent by hand and never marked
     r.replyText = String(text || '').slice(0, 2000); r.replyAt = now; r.answered = '';
     if (conversationId) r.dm = String(conversationId).slice(0, 80);
-    r.next = t; r.updated = now;
-    r.notes = [r.notes, `${t}: رد (${channel || 'إنستغرام'}): ${String(text || '').slice(0, 300)}`].filter(Boolean).join('\n').slice(-2000);
+    if (wa && !r.channel) r.channel = 'واتساب';
+    r.next = t; r.lastTouch = t; r.updated = now;
+    r.notes = [r.notes, `${t}: رد (${via}): ${String(text || '').slice(0, 300)}`].filter(Boolean).join('\n').slice(-2000);
     return { rows, result: { ...r } };
   });
-  if (lead && first) {
-    await update('outreach', rows => {
-      let d = rows.find(x => x.date === t);
-      if (!d) { d = { id: id(), date: t, created: now }; rows.push(d); }
-      d.replies = String(n(d.replies) + 1);
-      return { rows, result: d };
-    });
-  }
+  if (lead && first) await bumpDay('replies', t, now);
   return { matched: !!lead, lead };
+}
+
+// A message we sent from the phone (WhatsApp Business app, seen by Zernio): a clinic still at "prospect" becomes "contacted",
+// with its follow-up dates, and counts in today's sends; later messages only refresh the last touch.
+async function outbound({ whatsapp, text }) {
+  const wa = phoneKey(whatsapp);
+  if (!wa) throw new Error('need whatsapp');
+  const t = riyadhDay(), now = new Date().toISOString();
+  let firstSend = false;
+  const lead = await update('leads', rows => {
+    const r = findLead(rows, { wa });
+    if (!r) return { rows, result: null };
+    if ((r.stage || 'عميل محتمل') === 'عميل محتمل') {
+      firstSend = true;
+      Object.assign(r, { stage: 'تواصلنا', sent: r.sent || t, fu: '0', next: addDays(t, 2), channel: r.channel || 'واتساب', source: r.source || 'واتساب' });
+      r.notes = [r.notes, `${t}: بعثنالهم في الواتساب: ${String(text || '').slice(0, 200)}`].filter(Boolean).join('\n').slice(-2000);
+    }
+    r.lastTouch = t; r.updated = now;
+    return { rows, result: { ...r } };
+  });
+  if (lead && firstSend) await bumpDay('count', t, now);
+  return { matched: !!lead, firstSend, lead };
 }
 
 // The owner's name as it must appear in every message (a common misspelling is corrected).
@@ -148,4 +180,4 @@ async function ai({ id: leadId, task, text }) {
   return j;
 }
 
-module.exports = { brief, briefText, inbound, ai, riyadhDay, handle };
+module.exports = { brief, briefText, inbound, outbound, phoneKey, ai, riyadhDay, handle };

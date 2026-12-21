@@ -3,7 +3,7 @@
 //   POST ?a=login {password} | ?a=logout | ?a=save&c=<collection> {row} | ?a=del&c=<collection> {id}
 //   Outreach: POST ?a=import {rows} | POST ?a=maps {queries,city,max} | GET ?a=mapsrun&run=<id> | POST ?a=email {id,subject,text}
 //   Research: POST ?a=research {ids,force,write} → Apify → POST ?a=researchdone (signed webhook) merges Maps facts, then writes messages
-//   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email,text,channel,conversationId}
+//   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email|whatsapp,text,channel,conversationId} | POST ?a=outbound {whatsapp,text} (sent from the phone)
 //   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
 const crypto = require('crypto');
 const { read, update, id, migrateFromBlob, usingSupabase } = require('./_lib/store');
@@ -192,6 +192,7 @@ module.exports = async (req, res) => {
     if (!machine && !auth.isAuthed(req)) return res.status(401).json({ ok: false, auth: false });
     if (a === 'brief') { const b = await course.brief(); return res.json({ ok: true, ...b, text: course.briefText(b, req.query.kind === 'evening' ? 'evening' : 'morning') }); }
     if (a === 'inbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.inbound(body(req))) });
+    if (a === 'outbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.outbound(body(req))) });
     if (a === 'ai' && req.method === 'POST') return res.json({ ok: true, ...(await course.ai(body(req))) });
     // one-time: copy the old Blob files into Supabase (after SUPABASE_URL/SUPABASE_SERVICE_KEY are set)
     if (a === 'migrate') {

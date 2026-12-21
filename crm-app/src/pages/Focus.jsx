@@ -4,7 +4,7 @@ import { X, SkipForward, MessageCircle, Instagram, Copy, Check, Sparkles, Thumbs
 import { useStore } from '../store.jsx';
 import { ai as askAI, save } from '../api.js';
 import {
-  buildMessage, buildFollowup, pickVersion, markSent, markFollow, bump, parseAI, parseReply, parseJSON, hasDrafts,
+  buildMessage, buildFollowup, human, pickVersion, markSent, markFollow, bump, parseAI, parseReply, parseJSON, hasDrafts,
   waHref, igUrl, isDZ, today, addDays, num, FU_DAYS, restoreRow, gapOf,
 } from '../lib.js';
 import { AdsBadge, AdText } from '../ads.jsx';
@@ -257,7 +257,7 @@ function ReplyItem({ lead, onDone }) {
   const toast = useToast();
   const a = parseReply(lead);
   const r = a?.result || a || {};
-  const [text, setText] = useState(r.draft || '');
+  const [text, setText] = useState(human(r.draft || ''));
   const [phase, setPhase] = useState('reply'); // reply | outcome
   const [busy, setBusy] = useState(false);
   const patch = async (p, msg, after, field) => {
