@@ -271,6 +271,8 @@ function ReplyItem({ lead, onDone }) {
     catch (e) { toast(e.message, 'error'); setBusy(false); }
   };
   const later = r.laterDate || addDays(today(), 14);
+  // the main draft plus the AI's other angles (strings or {draft|text} objects)
+  const alts = [r.draft, ...(Array.isArray(r.alts) ? r.alts : [])].map(a => typeof a === 'string' ? a : (a && (a.draft || a.text)) || '').filter(a => a.trim());
   const head = (
     <ClinicCard lead={lead} extra={
       <div className="flex flex-col gap-2">
@@ -305,6 +307,17 @@ function ReplyItem({ lead, onDone }) {
               : <div className="text-sm text-muted">الصق رده في صفحة العيادة باش يكتبلك الرد</div>}
           </Card>
         )}
+        {r.coach && <Card className="flex flex-col gap-1 border-violet-200 bg-violet-50">
+          <span className="text-sm font-bold text-violet-800">كيفاش تهدر معاه</span>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">{typeof r.coach === 'string' ? r.coach : Object.values(r.coach).filter(v => typeof v === 'string').join('\n')}</p>
+        </Card>}
+        {alts.length > 1 && <Card className="flex flex-col gap-2">
+          <span className="text-sm font-bold text-muted">ردود أخرى بزوايا مختلفة (اضغط باش تختار)</span>
+          {alts.map((a, i) => {
+            const h = human(a);
+            return <button key={i} onClick={() => setText(h)} className={`whitespace-pre-wrap rounded-xl border p-3 text-start text-sm leading-relaxed ${h === text ? 'border-brand bg-brand/5 font-bold' : 'border-navy/10'}`}>{h}</button>;
+          })}
+        </Card>}
         <button onClick={() => setPhase('outcome')} className="min-h-11 text-sm font-bold text-brand">رديت عليه من قبل، سجّل النتيجة</button>
       </div>
       <SendArea lead={lead} text={text} disabled={!text} yesLabel="إيه، سجّل النتيجة"

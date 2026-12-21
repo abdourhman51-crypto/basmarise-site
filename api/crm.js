@@ -41,7 +41,7 @@ const FIELDS = {
   settings: ['name', 'start', 'meet', 'goal', 'market'],
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
-const LONG = { siteCheck: 1500, adCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
+const LONG = { siteCheck: 1500, adCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 10000, notes: 4000 };
 
 function body(req) {
   let b = req.body;
