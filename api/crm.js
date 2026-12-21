@@ -2,6 +2,7 @@
 //   GET  ?a=me | ?a=list&c=<collection> | ?a=portal&t=<token>
 //   POST ?a=login {password} | ?a=logout | ?a=save&c=<collection> {row} | ?a=del&c=<collection> {id}
 //   Outreach: POST ?a=import {rows} | POST ?a=maps {queries,city,max} | GET ?a=mapsrun&run=<id> | POST ?a=email {id,subject,text}
+//   Research: POST ?a=research {ids,force,write} → Apify → POST ?a=researchdone (signed webhook) merges Maps facts, then writes messages
 //   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email,text,channel,conversationId}
 //   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
 const crypto = require('crypto');
@@ -9,6 +10,7 @@ const { read, update, id, migrateFromBlob, usingSupabase } = require('./_lib/sto
 const out = require('./_lib/outreach');
 const auth = require('./_lib/auth');
 const course = require('./_lib/course');
+const research = require('./_lib/research');
 
 const FIELDS = {
   leads: ['business', 'owner', 'phone', 'city', 'source', 'stage', 'notes', 'next', 'instagram', 'email', 'website', 'maps', 'rating', 'reviews',
@@ -18,7 +20,9 @@ const FIELDS = {
     // Algeria market: market = الخليج|الجزائر; audit = JSON from the lead finder (ads, site checks, gap, estimate)
     'market', 'whatsapp', 'facebook', 'audit', 'gap', 'score', 'lastActive',
     // Meta Ad Library proof (n8n ad check): ads = active ads count ('0' = none), adsSince = oldest start, adsAt = check date, adText = sample
-    'ads', 'adsSince', 'adsAt', 'adText'],
+    'ads', 'adsSince', 'adsAt', 'adText',
+    // Google Maps research (Apify): mapsAt = research date, research = one-line facts summary, lastReview = newest review date
+    'mapsAt', 'research', 'lastReview'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
@@ -71,11 +75,50 @@ async function startAdCheck(ids) {
   const url = process.env.N8N_ADCHECK_URL || String(process.env.N8N_AI_URL || '').replace('basmarise-ai', 'basmarise-adcheck');
   if (!url || !secret) throw new Error('فحص الإعلانات مو مربوط');
   const want = new Set(ids.map(String).slice(0, 200));
-  const leads = (await read('leads')).rows.filter(r => want.has(r.id)).map(r => ({ id: r.id, business: r.business, facebook: r.facebook || '', city: r.city || '', market: r.market || '' }));
-  if (!leads.length) throw new Error('ما فيه عيادات');
+  // Firecrawl credits: in a bulk check, clinics checked in the last 7 days are skipped (a single clinic can always be re-checked).
+  const fresh = r => want.size > 1 && r.adsAt && (Date.now() - Date.parse(r.adsAt)) / 864e5 < 7;
+  const leads = (await read('leads')).rows.filter(r => want.has(r.id) && !fresh(r)).map(r => ({ id: r.id, business: r.business, facebook: r.facebook || '', city: r.city || '', market: r.market || '' }));
+  if (!leads.length) throw new Error(want.size > 1 ? 'كلها مفحوصة هالأسبوع' : 'ما فيه عيادات');
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ leads }) });
   if (!r.ok) throw new Error('n8n ما ردّ (' + r.status + ')');
   return { started: true, count: leads.length };
+}
+
+// Google Maps research (Apify). write=true: messages are written once the facts are in (or at once if research can't run).
+async function startResearch({ ids = [], force = false, write = false }, req) {
+  const want = new Set(ids.map(String).slice(0, 50));
+  const leads = (await read('leads')).rows.filter(r => want.has(r.id));
+  if (!leads.length) throw new Error('ما فيه عيادات');
+  const base = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host || 'basmarise.com');
+  try {
+    const r = await research.start(leads, { force: force || want.size === 1, write, base });
+    if (!r.started && write) await writeAll(leads.map(l => l.id));
+    return r;
+  } catch (e) {
+    if (write) await writeAll(leads.map(l => l.id)); // research is a bonus: never block the messages on it
+    return { started: false, reason: String(e.message || e).slice(0, 200) };
+  }
+}
+async function writeAll(ids) {
+  let n = 0;
+  for (const leadId of ids.slice(0, 25)) { try { await course.ai({ id: leadId, task: 'analyze' }); n++; } catch (e) { /* one failure must not stop the rest */ } }
+  return n;
+}
+async function researchDone(q, payload) {
+  const d = await research.done(q, payload);
+  const want = new Set(d.ids);
+  const merged = await update('leads', rows => {
+    const pairs = research.match(rows.filter(r => want.has(r.id)), d.items);
+    let found = 0; const now = new Date().toISOString();
+    if (d.ok) for (const { lead, place } of pairs) {
+      const f = research.factsOf(lead, place); if (place) found++;
+      for (const [k, v] of Object.entries(f)) if (FIELDS.leads.includes(k)) lead[k] = clean(v);
+      lead.updated = now;
+    }
+    return { rows, result: { found, total: pairs.length } };
+  });
+  const written = d.write ? await writeAll(d.ids) : 0;
+  return { ...merged, written, ok: d.ok };
 }
 
 // One email to one lead, written and checked by hand in the CRM. Daily cap protects the domain's reputation.
@@ -113,6 +156,7 @@ module.exports = async (req, res) => {
         .map(({ name, phone, service, source, stage, appt, created }) => ({ name, phone: phone ? '•••• ' + String(phone).slice(-3) : '', service, source, stage, appt, created }));
       return res.json({ ok: true, clinic: client.business, patients });
     }
+    if (a === 'researchdone' && req.method === 'POST') return res.json({ ok: true, ...(await researchDone(req.query, body(req))) });
     if (a === 'login' && req.method === 'POST') {
       return auth.login(req, res, body(req).password) ? res.json({ ok: true }) : res.status(401).json({ ok: false });
     }
@@ -130,6 +174,7 @@ module.exports = async (req, res) => {
     // lead finder: hand the search to n8n (it imports results back with x-crm-key and pings Telegram)
     if (a === 'find' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startFind(body(req))) });
     if (a === 'adcheck' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startAdCheck(body(req).ids || [])) });
+    if (a === 'research' && req.method === 'POST') return res.json({ ok: true, ...(await startResearch(body(req), req)) });
     if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads') && a !== 'import') return res.status(403).json({ ok: false });
     if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
     if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
@@ -174,6 +219,6 @@ module.exports = async (req, res) => {
     return res.status(400).json({ ok: false });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مو مربوط للحين' : /[\u0600-\u06FF]|Apify|n8n/.test(e.message) ? e.message : 'خطأ في السيرفر' });
+    return res.status(e.status || 500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مو مربوط للحين' : /[\u0600-\u06FF]|Apify|n8n/.test(e.message) ? e.message : 'خطأ في السيرفر' });
   }
 };

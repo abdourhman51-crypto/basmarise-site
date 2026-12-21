@@ -15,3 +15,5 @@ export const del = (c, id) => api('del', { c, body: { id } });
 export const ai = (id, task, text) => api('ai', { body: { id, task, ...(text ? { text } : {}) } });
 export const find = params => api('find', { body: params });
 export const adcheck = ids => api('adcheck', { body: { ids } });
+// Google Maps research (Apify). write: messages are written when the facts are in.
+export const research = (ids, opts = {}) => api('research', { body: { ids, ...opts } });

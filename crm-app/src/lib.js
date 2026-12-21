@@ -31,42 +31,63 @@ export const parseReply = lead => parseJSON(lead && lead.aiReply);
 const dot = s => { s = String(s || '').trim(); return s && !/[.!؟?]$/.test(s) ? s + '.' : s; };
 export const greet = l => { const o = String(l.owner || '').trim(); return o ? `هلا ${/^(د\.|د |دكتور|دكتورة)/.test(o) ? o : 'د. ' + o}` : 'هلا'; };
 
-// Fallback templates (used when AI drafts are missing). Course order: hook first, short intro, one simple question.
-const hookOf = l => dot(l.line) || '[الملاحظة على إعلانهم]';
+// Fallback templates (used when AI drafts are missing). Course order: a researched fact about them first, then who we are
+// in result terms (more bookings, more income; never the method or tool), then one simple question.
+const MON_DZ = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const MON_GULF = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const monthOf = (d, dz) => { const m = String(d || '').match(/^\d{4}-(\d{2})/); return m ? (dz ? MON_DZ : MON_GULF)[Number(m[1]) - 1] : ''; };
+// The owner's name as it must be written (a common misspelling is corrected).
+export const myName = n => String(n || '').replace(/عبد\s*ال?معي?ز/g, 'عبد المعز').trim() || 'عبد المعز';
+// A hook built only from facts we collected (ad library + Google Maps). Empty when we know nothing specific.
+export function autoHook(l) {
+  const dz = isDZ(l), since = monthOf(l.adsSince, dz), ads = num(l.ads) > 0, noSite = !!l.mapsAt && !l.website;
+  const rate = l.rating && num(l.reviews) >= 10 ? `${l.rating} من ${num(l.reviews)} مراجعة` : '';
+  if (dz) {
+    if (ads && noSite) return `إعلاناتكم طالقة${since ? ' من ' + since : ''} وما عندكمش موقع يحجزو فيه الناس، يعني طلبات ودراهم راهي تروح.`;
+    if (rate && noSite) return `عندكم ${rate} في قوقل، بصح اللي يحوس يحجز ما يلقاش موقع، وهنا طلبات راهي تروح.`;
+    if (ads && rate) return `إعلاناتكم طالقة${since ? ' من ' + since : ''} وعندكم ${rate} في قوقل، سمعة مليحة تقدر تجيب حجوزات كثر.`;
+  } else {
+    if (ads && noSite) return `إعلاناتكم شغالة${since ? ' من ' + since : ''} وما عندكم موقع يحجز فيه المريض، يعني طلبات وفلوس تضيع.`;
+    if (rate && noSite) return `عندكم ${rate} في قوقل، بس اللي يبي يحجز ما يلقى موقع، وهنا طلبات تضيع.`;
+    if (ads && rate) return `إعلاناتكم شغالة${since ? ' من ' + since : ''} وعندكم ${rate} في قوقل، سمعة تقدر تجيب حجوزات أكثر.`;
+  }
+  return '';
+}
+const hookOf = l => dot(l.line) || autoHook(l) || '[معلومة حقيقية عليهم من البحث]';
 const MSG_GULF = {
-  'أ': (l, me) => `${hookOf(l)}\nمعك ${me} من بسمة رايز، نساعد العيادات تطلع حجوزات أكثر من نفس الإعلان. أرسل لك اللي لاحظته بدقيقة؟`,
-  'ب': (l, me) => `${hookOf(l)}\nمعك ${me} من بسمة رايز. سؤال سريع: الناس اللي يراسلونكم من هالإعلان، أغلبهم يحجزون فعلاً؟`,
-  'ج': (l, me) => `${hookOf(l)}\nمعك ${me} من بسمة رايز، نساعد العيادات تطلع حجوزات أكثر من نفس الإعلان. أرسل لك ملاحظتين قصار عليه؟`,
+  'أ': (l, me) => `${hookOf(l)}\nمعك ${me} من بسمة رايز، نساعد العيادات تجيب حجوزات أكثر ودخل أكثر. أرسل لك اللي لقيته بدقيقة؟`,
+  'ب': (l, me) => `${hookOf(l)}\nمعك ${me} من بسمة رايز، نساعد العيادات تجيب حجوزات أكثر ودخل أكثر. راضين عن عدد الحجوزات اللي توصلكم الحين؟`,
+  'ج': (l, me) => `${hookOf(l)}\nمعك ${me} من بسمة رايز، نساعد العيادات تجيب حجوزات أكثر ودخل أكثر. أرسل لك فكرتين قصار تزيد حجوزاتكم؟`,
 };
 const MSG_DZ = {
-  'أ': (l, me) => `${hookOf(l)}\nمعاك ${me} من بسمة رايز، نعاونو العيادات يخرجو حجوزات كثر من نفس الإعلان. نبعثلك واش لاحظت في دقيقة؟`,
-  'ب': (l, me) => `${hookOf(l)}\nمعاك ${me} من بسمة رايز. سؤال برك: الناس اللي يبعثولكم من هاد الإعلان، أغلبهم يحجزو صح؟`,
-  'ج': (l, me) => `${hookOf(l)}\nمعاك ${me} من بسمة رايز، نعاونو العيادات يخرجو حجوزات كثر من نفس الإعلان. نبعثلك زوج ملاحظات قصار عليه؟`,
+  'أ': (l, me) => `${hookOf(l)}\nمعاك ${me} من بسمة رايز، نعاونو العيادات يجيبو حجوزات كثر ومدخول كثر. نبعثلك واش لقيت في دقيقة؟`,
+  'ب': (l, me) => `${hookOf(l)}\nمعاك ${me} من بسمة رايز، نعاونو العيادات يجيبو حجوزات كثر ومدخول كثر. راكم راضيين على عدد الحجوزات اللي يجيكم دروك؟`,
+  'ج': (l, me) => `${hookOf(l)}\nمعاك ${me} من بسمة رايز، نعاونو العيادات يجيبو حجوزات كثر ومدخول كثر. نبعثلك زوج أفكار قصار يزيدولكم الحجوزات؟`,
 };
 const FU_DZ = [
   l => `السلام عليكم، حبيت نتأكد بلي الرسالة وصلتك. عارف راكم مشغولين.`,
-  l => `فكرة صغيرة على الإعلان تاعكم: ${l.line2 ? dot(l.line2) : '[ملاحظة ثانية]'} إذا تحب نشرحلك كيفاش في 20 دقيقة.`,
+  l => `فكرة صغيرة تزيدلكم الحجوزات: ${l.line2 ? dot(l.line2) : '[ملاحظة ثانية من البحث]'} إذا تحب نشرحلك كيفاش في 20 دقيقة.`,
   l => `هادي آخر رسالة باش ما نقلقكش. إذا الموضوع ماشي وقتو ما كان حتى مشكل، وإذا حبيت نهدرو في أي وقت راني هنا.`,
 ];
 const FU = [
   l => `${greet(l)}، بس حبيت أتأكد إن رسالتي وصلتك. أدري إنكم مشغولين.`,
-  l => `${greet(l)}، فكرة سريعة لفتت نظري عندكم: ${l.line2 ? dot(l.line2) : '[ملاحظة ثانية عن العيادة]'} إذا تحب، أشرح لك كيف في 20 دقيقة.`,
+  l => `${greet(l)}، فكرة سريعة تزيد حجوزاتكم: ${l.line2 ? dot(l.line2) : '[ملاحظة ثانية من البحث]'} إذا تحب، أشرح لك كيف في 20 دقيقة.`,
   l => `${greet(l)}، هذي آخر رسالة مني عشان ما أزعجك. إذا الموضوع مو أولوية الحين ولا يهمك، وإذا حبيت نتكلم بأي وقت أنا موجود هنا.`,
 ];
 
 // First message: AI draft with «سطر» replaced by the chosen line; falls back to templates.
 export function buildMessage(lead, { version, line, name } = {}) {
-  const v = version || lead.version || 'أ', ln = dot(line ?? lead.line), me = name || '[اسمك]';
+  const v = version || lead.version || 'أ', ln = dot(line ?? lead.line), me = myName(name);
   const d = (parseAI(lead)?.result?.drafts || {})[v];
-  if (d) return String(d).replace(/«سطر»/g, ln || '[السطر الشخصي]').replace(/\[(اسمي|اسمك)\]/g, me);
+  if (d) return String(d).replace(/«سطر»/g, ln || autoHook(lead) || '[السطر الشخصي]').replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز');
   const M = isDZ(lead) ? MSG_DZ : MSG_GULF;
   return (M[v] || M['أ'])({ ...lead, line: ln }, me);
 }
 // Follow-up i (0..2)
 export function buildFollowup(lead, i = num(lead.fu), { line2, name } = {}) {
-  const n = Math.min(Math.max(i, 0), 2), l2 = dot(line2 ?? lead.line2), me = name || '[اسمك]';
+  const n = Math.min(Math.max(i, 0), 2), l2 = dot(line2 ?? lead.line2), me = myName(name);
   const f = (parseAI(lead)?.result?.followups || [])[n];
-  if (f) return String(f).replace(/«سطر2»/g, l2 || '[ملاحظة ثانية]').replace(/\[(اسمي|اسمك)\]/g, me);
+  if (f) return String(f).replace(/«سطر2»/g, l2 || '[ملاحظة ثانية]').replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز');
   return (isDZ(lead) ? FU_DZ : FU)[n]({ ...lead, line2: line2 ?? lead.line2 });
 }
 // Version auto: alternate أ/ب by how many already-sent leads each version has.
@@ -125,6 +146,7 @@ export const adsLabel = l => {
   return `شغّالة ${cnt}${since ? ' من ' + since : ''}`;
 };
 export const adsLibUrl = l => `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&q=${encodeURIComponent(l.business || '')}&search_type=keyword_unordered`;
+export const researchStale = l => !l?.mapsAt || daysSince(l.mapsAt) > 30;
 export const adsStale = l => adsState(l) === 'unknown' || daysSince(l.adsAt) > 7;
 
 // full-row snapshot restore: keys that exist now but not in the snapshot are blanked (server may merge)

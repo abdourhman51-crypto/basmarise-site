@@ -111,9 +111,12 @@ async function inbound({ instagram, email, text, channel, conversationId }) {
   return { matched: !!lead, lead };
 }
 
+// The owner's name as it must appear in every message (a common misspelling is corrected).
+const myName = n => String(n || '').replace(/عبد\s*ال?معي?ز/g, 'عبد المعز').trim() || 'عبد المعز';
+
 // What the AI is allowed to see: only facts collected about the clinic, never contact details beyond the name.
 function leadForAI(l) {
-  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'gap', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText'];
+  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'gap', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'research', 'mapsAt', 'lastReview'];
   return Object.fromEntries(keep.filter(k => l[k]).map(k => [k, String(l[k]).slice(0, 3000)]));
 }
 
@@ -127,7 +130,7 @@ async function ai({ id: leadId, task, text }) {
   const r = await fetch(url, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret },
     // n8n answers at once ({queued:true}) and writes the result back to the lead (ai / aiReply) with x-crm-key when GPT-5 is done.
-    body: JSON.stringify({ task, id: lead.id, me: set.name || '', lead: leadForAI(lead), text: String(text || '').slice(0, 2000) }),
+    body: JSON.stringify({ task, id: lead.id, me: myName(set.name), lead: leadForAI(lead), text: String(text || '').slice(0, 2000) }),
     signal: AbortSignal.timeout(20e3),
   }).catch(e => { throw new Error('n8n ما رد: ' + String(e.message || e).slice(0, 80)); });
   const j = await r.json().catch(() => null);

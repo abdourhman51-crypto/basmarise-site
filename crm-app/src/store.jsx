@@ -37,9 +37,9 @@ export function StoreProvider({ children }) {
   }, [settings]);
 
   // mark a lead as waiting for an AI result (cleared when lead.ai/aiReply gets a newer `at`)
-  const setAiPending = useCallback((id, field = 'ai') => {
+  const setAiPending = useCallback((id, field = 'ai', ttlMin = 6) => {
     const cur = leads.find(x => x.id === id);
-    pending.current[id] = { field, before: parseAI({ ai: cur?.[field] })?.at || '', since: Date.now() };
+    pending.current[id] = { field, before: parseAI({ ai: cur?.[field] })?.at || '', since: Date.now(), ttl: ttlMin * 60e3 };
     setLeads(ls => ls.map(x => x.id === id ? { ...x, aiPending: true } : x));
   }, [leads]);
 
@@ -53,7 +53,7 @@ export function StoreProvider({ children }) {
           const p = pending.current[f.id], o = old.find(x => x.id === f.id);
           if (!p || !o?.aiPending) return o?.adsPending ? { ...f, adsPending: true } : f;
           const at = parseAI({ ai: f[p.field] })?.at || '';
-          if (at > p.before || Date.now() - p.since > 6 * 60e3) { delete pending.current[f.id]; return f; }
+          if (at > p.before || Date.now() - p.since > (p.ttl || 6 * 60e3)) { delete pending.current[f.id]; return f; }
           return { ...f, aiPending: true };
         }));
       } catch { /* keep polling */ }

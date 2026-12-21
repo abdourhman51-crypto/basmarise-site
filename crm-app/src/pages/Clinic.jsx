@@ -3,8 +3,9 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowRight, MessageCircle, Instagram, Facebook, Globe, Phone, Pencil, Trash2, Sparkles, Copy, ChevronDown, ChevronUp, Footprints, Target, MessageSquareText, History, Info, Megaphone, ExternalLink, RotateCcw } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
-import { ai, del } from '../api.js';
-import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl } from '../lib.js';
+import { ai, del, research } from '../api.js';
+import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl, researchStale } from '../lib.js';
+import { ResearchFacts } from '../research.jsx';
 import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
 
 const FIELDS = [
@@ -88,7 +89,11 @@ export default function Clinic() {
   const revive = async () => { try { await updateLead({ id: l.id, stage: 'عميل محتمل', q1: '', q2: '', q3: '' }); toast('رجعت للفرز'); } catch (e) { toast(e.message, 'error'); } };
   const rewrite = async () => {
     setBusy(true);
-    try { await ai(l.id, 'analyze'); setAiPending(l.id); toast('جاري الكتابة، ننتظر دقائق'); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+    try {
+      // No fresh Google research yet: research first, the server writes the messages right after (one click, no wasted credit).
+      if (researchStale(l)) { await research([l.id], { write: true }); setAiPending(l.id, 'ai', 12); toast('نبحث عليها في جوجل، ومن بعد نكتب الرسائل (دقائق)'); }
+      else { await ai(l.id, 'analyze'); setAiPending(l.id); toast('جاري الكتابة، ننتظر دقائق'); }
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
   const copy = async t => { try { await navigator.clipboard.writeText(t); toast('تم النسخ'); } catch { toast('ما قدرنا ننسخ', 'error'); } };
   const remove = async () => { try { await del('leads', l.id); await refresh(); toast('انحذفت'); nav('/clinics'); } catch (e) { toast(e.message, 'error'); } };
@@ -139,6 +144,7 @@ export default function Clinic() {
               </div>
             </div>
           </Section>
+          <ResearchFacts lead={l} />
           <Section icon={Footprints} title="الخطوة الجاية">
             <p className="text-lg font-bold">{step.text}</p>
             <div className="mt-3 flex flex-wrap gap-2">
