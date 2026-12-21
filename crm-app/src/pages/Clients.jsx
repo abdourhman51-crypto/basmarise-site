@@ -70,7 +70,7 @@ export default function Clients() {
       ) : rows.length === 0 ? (
         <Empty icon={Building2} title="ما فيه زبائن بعد" hint="لما تتفق مع عيادة وتبدأ معها، سجّلها هنا." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 [overflow-wrap:anywhere] *:min-w-0 md:grid-cols-2">
           {rows.map(r => (
             <Card key={r.id} className="flex flex-col gap-3">
               <div className="flex items-start justify-between gap-3">

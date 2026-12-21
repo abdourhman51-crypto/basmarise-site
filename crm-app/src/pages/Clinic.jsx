@@ -102,8 +102,8 @@ export default function Clinic() {
       <header className="space-y-3">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">{l.business || 'بلا اسم'}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <h1 className="text-2xl font-extrabold [overflow-wrap:anywhere]">{l.business || 'بلا اسم'}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted [overflow-wrap:anywhere]">
               {l.owner && <span>{l.owner}</span>}{l.city && <span>{l.city}</span>}{l.market && <Badge>{l.market}</Badge>}
             </div>
           </div>
@@ -121,8 +121,8 @@ export default function Clinic() {
         )}
       </header>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] *:min-w-0 md:grid-cols-2 md:items-start">
+        <div className="min-w-0 space-y-4">
           {l.stage === 'ما زبط' && (
             <Card className="flex flex-wrap items-center gap-3 border-red-200 bg-red-50">
               <span className="flex-1 font-bold text-red-700">هذي العيادة مشطوبة</span>
@@ -180,10 +180,10 @@ export default function Clinic() {
           </Section>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Section icon={History} title="السجل">
             {events.length ? <ol className="space-y-3 border-s-2 border-navy/10 ps-4">
-              {events.map((e, i) => <li key={i} className="relative"><span className="absolute -start-[1.4rem] top-1.5 size-2.5 rounded-full bg-teal" />
+              {events.map((e, i) => <li key={i} className="relative"><span className="absolute -start-[calc(1.3125rem+1px)] top-1.5 size-2.5 rounded-full bg-teal" />
                 <div className="text-xs text-muted">{e.d || 'ملاحظة'}</div><div className="text-base">{e.t}</div></li>)}
             </ol> : <p className="text-muted">ما فيه سجل للحين.</p>}
           </Section>
