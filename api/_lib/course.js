@@ -116,8 +116,15 @@ const myName = n => String(n || '').replace(/عبد\s*ال?معي?ز/g, 'عبد 
 
 // What the AI is allowed to see: only facts collected about the clinic, never contact details beyond the name.
 function leadForAI(l) {
-  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'research', 'mapsAt', 'lastReview'];
-  return Object.fromEntries(keep.filter(k => l[k]).map(k => [k, String(l[k]).slice(0, 3000)]));
+  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'adCta', 'research', 'mapsAt', 'lastReview', 'siteCheck', 'siteAt'];
+  const out = Object.fromEntries(keep.filter(k => l[k] && k !== 'audit').map(k => [k, String(l[k]).slice(0, 3000)]));
+  // the finder's audit is partly a guess from the ad alone: pass only what the ad itself shows, never its site/gap guesses
+  try {
+    const a = JSON.parse(l.audit || '{}'), safe = {};
+    for (const k of ['offer', 'size', 'kind', 'since']) if (a[k]) safe[k] = String(a[k]).slice(0, 300);
+    if (Object.keys(safe).length) out.audit = JSON.stringify(safe);
+  } catch (e) { /* not JSON: drop it */ }
+  return out;
 }
 
 async function ai({ id: leadId, task, text }) {

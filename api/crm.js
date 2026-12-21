@@ -11,6 +11,10 @@ const out = require('./_lib/outreach');
 const auth = require('./_lib/auth');
 const course = require('./_lib/course');
 const research = require('./_lib/research');
+const siteaudit = require('./_lib/siteaudit');
+// keep working after the answer is sent (Apify's webhook must get its answer fast, or it retries)
+let later = p => p.catch(() => {});
+try { const { waitUntil } = require('@vercel/functions'); later = p => waitUntil(p.catch(() => {})); } catch (e) { /* local dev */ }
 
 const FIELDS = {
   leads: ['business', 'owner', 'phone', 'city', 'source', 'stage', 'notes', 'next', 'instagram', 'email', 'website', 'maps', 'rating', 'reviews',
@@ -22,7 +26,9 @@ const FIELDS = {
     // Meta Ad Library proof (n8n ad check): ads = active ads count ('0' = none), adsSince = oldest start, adsAt = check date, adText = sample
     'ads', 'adsSince', 'adsAt', 'adText',
     // Google Maps research (Apify): mapsAt = research date, research = one-line facts summary, lastReview = newest review date
-    'mapsAt', 'research', 'lastReview'],
+    'mapsAt', 'research', 'lastReview',
+    // website check (free, our server): siteAt = check date, siteCheck = facts line; adCta = where the running ad sends people
+    'siteAt', 'siteCheck', 'adCta'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
@@ -32,7 +38,7 @@ const FIELDS = {
   settings: ['name', 'start', 'meet', 'goal', 'market'],
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
-const LONG = { adText: 1500, audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
+const LONG = { siteCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
 
 function body(req) {
   let b = req.body;
@@ -92,12 +98,26 @@ async function startResearch({ ids = [], force = false, write = false }, req) {
   const base = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host || 'basmarise.com');
   try {
     const r = await research.start(leads, { force: force || want.size === 1, write, base });
-    if (!r.started && write) await writeAll(leads.map(l => l.id));
+    // Maps facts already fresh: still check the websites, then write
+    if (!r.started) later(checkSites(leads.map(l => l.id), force || want.size === 1).then(() => write && writeAll(leads.map(l => l.id))));
     return r;
   } catch (e) {
-    if (write) await writeAll(leads.map(l => l.id)); // research is a bonus: never block the messages on it
+    later(checkSites(leads.map(l => l.id)).then(() => write && writeAll(leads.map(l => l.id)))); // research is a bonus: never block the messages on it
     return { started: false, reason: String(e.message || e).slice(0, 200) };
   }
+}
+// Website check for leads that have a site and weren't checked this month. Free (our own requests).
+async function checkSites(ids, force = false) {
+  const want = new Set(ids);
+  const todo = (await read('leads')).rows.filter(l => want.has(l.id) && l.website && (force || !l.siteAt || (Date.now() - Date.parse(l.siteAt)) / 864e5 > 30)).slice(0, 25);
+  if (!todo.length) return 0;
+  const got = await siteaudit.auditMany(todo);
+  await update('leads', rows => {
+    const now = new Date().toISOString();
+    for (const l of rows) if (got[l.id]) { l.siteAt = got[l.id].siteAt; l.siteCheck = clean(got[l.id].siteCheck); l.updated = now; }
+    return { rows, result: null };
+  });
+  return todo.length;
 }
 async function writeAll(ids) {
   let n = 0;
@@ -120,8 +140,9 @@ async function researchDone(q, payload) {
     }
     return { rows, result: { found, total: pairs.length } };
   });
-  const written = d.write ? await writeAll(d.ids) : 0;
-  return { ...merged, written, ok: d.ok };
+  // answer Apify now; the website check and the messages run after (they take minutes)
+  later(checkSites(d.ids).then(() => d.write && writeAll(d.ids)));
+  return { ...merged, ok: d.ok, later: true };
 }
 
 // One email to one lead, written and checked by hand in the CRM. Daily cap protects the domain's reputation.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapPinned, Loader2, RefreshCw, Star, Globe, MessageSquareQuote } from 'lucide-react';
+import { MapPinned, Loader2, RefreshCw, Star, Globe, MessageSquareQuote, Megaphone } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { useToast, Card } from './ui.jsx';
 import { research } from './api.js';
@@ -37,6 +37,9 @@ export function ResearchFacts({ lead }) {
   const facts = String(lead.research || '').split('|').map(s => s.trim()).filter(Boolean);
   const reviews = String(lead.peek || '').split('•').map(s => s.trim()).filter(Boolean).slice(0, 3);
   const noSite = !!lead.mapsAt && !lead.website;
+  const site = String(lead.siteCheck || '').split('|').map(s => s.trim()).filter(Boolean);
+  // red = something that costs them bookings, green = already in place
+  const bad = f => /^ما |ما لقيناش|ما فيهش|مش مهيأ|بلا https|ثقيلة|خذات|خطأ|فارغ|ما تحلّش|ما يتحلش|صورة وحدها|آخر سنة|ماشي للموقع|بلا فورم|ما فيهاش/.test(f);
 
   return (
     <Card>
@@ -56,6 +59,14 @@ export function ResearchFacts({ lead }) {
             {lead.rating && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700"><Star className="size-4" />{lead.rating} · {num(lead.reviews)} مراجعة</span>}
             {noSite && <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-sm font-bold text-red-700"><Globe className="size-4" />ما عندهمش موقع</span>}
           </div>
+          {lead.adCta && <p className="inline-flex items-center gap-1 text-sm font-bold text-navy"><Megaphone className="size-4 text-brand" />الإعلان يودي لـ{lead.adCta}</p>}
+          {site.length > 0 && (
+            <div className="space-y-1">
+              <h3 className="flex items-center gap-1 text-sm font-bold text-muted"><Globe className="size-4" />فحص الموقع{lead.siteAt ? ` (${lead.siteAt})` : ''}</h3>
+              <ul className="space-y-1 text-sm">{site.map(f => <li key={f} className={bad(f) ? 'text-red-700' : 'text-emerald-700'}>• {f}</li>)}</ul>
+            </div>
+          )}
+          {lead.website && !site.length && lead.mapsAt && <p className="text-xs text-muted">الموقع ما تفحصش للحين، «عاود ابحث» يفحصو.</p>}
           {facts.length > 0 && <ul className="space-y-1 text-sm text-navy">{facts.map(f => <li key={f}>• {f}</li>)}</ul>}
           {reviews.length > 0 && (
             <div className="space-y-2">
