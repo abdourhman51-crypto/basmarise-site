@@ -55,7 +55,7 @@ async function start(leads, { force = false, write = false, base = 'https://basm
     maxReviews: 5, reviewsSort: 'newest', scrapeReviewsPersonalData: false,
     scrapeContacts: false, maxImages: 0, // phone + website come with the place for free; no paid add-ons
   };
-  const j = await apify(`/acts/${ACTOR}/runs?webhooks=${encodeURIComponent(webhooks)}&timeout=600&maxTotalChargeUsd=${(todo.length * 0.012).toFixed(3)}`, input);
+  const j = await apify(`/acts/${ACTOR}/runs?webhooks=${encodeURIComponent(webhooks)}&timeout=600&maxTotalChargeUsd=${Math.max(0.5, todo.length * 0.012).toFixed(2)}`, input);
   return { started: true, count: todo.length, skipped, runId: j.data.id };
 }
 
