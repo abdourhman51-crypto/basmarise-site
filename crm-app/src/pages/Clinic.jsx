@@ -20,7 +20,16 @@ const FIELDS = [
 const TONE = { 'عميل محتمل': 'gray', 'تواصلنا': 'blue', 'رد علينا': 'violet', 'مكالمة محجوزة': 'amber', 'عرض مرسل': 'amber', 'عميل': 'green', 'ما زبط': 'red' };
 const AUDIT = [['site', 'الموقع'], ['ads', 'الإعلانات'], ['offer', 'العرض'], ['size', 'الحجم'], ['why', 'ليش مناسبة']];
 const d10 = s => String(s || '').slice(0, 10);
-const txt = v => (v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''));
+// The writer sometimes returns an object (main text + what to say if asked about clients / if it's a bad time): show it as plain lines.
+const txt = v => {
+  if (!v || typeof v !== 'object') return String(v ?? '');
+  if (Array.isArray(v)) return v.map(txt).filter(Boolean).join('\n');
+  const ks = Object.keys(v).filter(k => typeof v[k] === 'string' && v[k].trim());
+  if (!ks.length) return JSON.stringify(v);
+  const main = ks.find(k => /^(text|script|call|opening|main)$/i.test(k)) || ks[0];
+  const lab = k => /client|experience|عملاء/i.test(k) ? 'إذا سقساك على العملاء: ' : /time|busy|later|وقت/i.test(k) ? 'إذا ما كانش الوقت مناسب: ' : '';
+  return [v[main], ...ks.filter(k => k !== main).map(k => lab(k) + v[k])].join('\n');
+};
 
 function nextStep(l, aiDoc) {
   const t = today();
