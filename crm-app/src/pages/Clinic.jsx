@@ -4,7 +4,7 @@ import { ArrowRight, MessageCircle, Instagram, Facebook, Globe, Phone, Pencil, T
 import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
 import { ai, del, research } from '../api.js';
-import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl, researchStale } from '../lib.js';
+import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl, researchStale, gapOf } from '../lib.js';
 import { ResearchFacts } from '../research.jsx';
 import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
 
@@ -156,11 +156,11 @@ export default function Clinic() {
           <Section icon={Target} title="علاش مناسبة">
             <div className="space-y-2 text-base">
               {l.score && <div className="flex items-center gap-2"><Badge tone="teal">{l.score} من 100</Badge><span className="text-sm text-muted">درجة المناسبة</span></div>}
-              {l.gap && <p><b>وين تخسر حجوزات:</b> {l.gap}</p>}
+              {gapOf(l) && <p><b>وين تخسر حجوزات:</b> {gapOf(l)}</p>}
               {audit && AUDIT.filter(([k]) => audit[k]).map(([k, t]) => <p key={k}><b>{t}:</b> {txt(audit[k])}</p>)}
               {audit?.est && <p className="rounded-xl bg-sand p-2 text-sm"><b>تقدير داخلي:</b> {txt(audit.est)}</p>}
               {l.lastActive && <p><b>آخر نشاط:</b> {l.lastActive}</p>}
-              {!l.score && !l.gap && !audit && !l.lastActive && <p className="text-muted">ما فيه معلومات للحين.</p>}
+              {!l.score && !gapOf(l) && !audit && !l.lastActive && <p className="text-muted">ما فيه معلومات للحين.</p>}
             </div>
           </Section>
 

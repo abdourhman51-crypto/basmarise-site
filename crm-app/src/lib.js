@@ -146,6 +146,9 @@ export const adsLabel = l => {
   return `شغّالة ${cnt}${since ? ' من ' + since : ''}`;
 };
 export const adsLibUrl = l => `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&q=${encodeURIComponent(l.business || '')}&search_type=keyword_unordered`;
+// The finder guesses the gap from the ad alone. Once we know the clinic has a website, a "no site / no online booking / no page" guess is wrong: hide it.
+const NO_SITE_CLAIM = /موقع|أونلاين|اونلاين|online|صفح|حجز مباشر|حجز أون|حجز اون/i;
+export const gapOf = l => (l?.website && NO_SITE_CLAIM.test(l?.gap || '')) ? '' : (l?.gap || '');
 export const researchStale = l => !l?.mapsAt || daysSince(l.mapsAt) > 30;
 export const adsStale = l => adsState(l) === 'unknown' || daysSince(l.adsAt) > 7;
 

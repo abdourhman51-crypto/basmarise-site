@@ -5,7 +5,7 @@ import { useStore } from '../store.jsx';
 import { ai as askAI, save } from '../api.js';
 import {
   buildMessage, buildFollowup, pickVersion, markSent, markFollow, bump, parseAI, parseReply, parseJSON, hasDrafts,
-  waHref, igUrl, isDZ, today, addDays, num, FU_DAYS, restoreRow,
+  waHref, igUrl, isDZ, today, addDays, num, FU_DAYS, restoreRow, gapOf,
 } from '../lib.js';
 import { AdsBadge, AdText } from '../ads.jsx';
 import { Card, Badge, Chip, Button, ProgressBar, Textarea, Input, Spinner, useToast } from '../ui.jsx';
@@ -38,9 +38,9 @@ function ClinicCard({ lead, extra }) {
         {score > 0 && <Badge tone={scoreTone(score)} className="shrink-0 text-sm">{score}%</Badge>}
       </div>
       {lead.business && <div className="flex flex-col gap-2"><div><AdsBadge lead={lead} /></div><AdText lead={lead} /></div>}
-      {lead.gap && (
+      {gapOf(lead) && (
         <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm">
-          <span className="font-bold text-amber-700">وين راهي تخسر حجوزات: </span>{lead.gap}
+          <span className="font-bold text-amber-700">وين راهي تخسر حجوزات: </span>{gapOf(lead)}
         </div>
       )}
       {(audit.size || audit.why) && (

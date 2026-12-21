@@ -104,6 +104,7 @@ async function writeAll(ids) {
   for (const leadId of ids.slice(0, 25)) { try { await course.ai({ id: leadId, task: 'analyze' }); n++; } catch (e) { /* one failure must not stop the rest */ } }
   return n;
 }
+const NO_SITE_CLAIM = /موقع|أونلاين|اونلاين|online|صفح|حجز مباشر|حجز أون|حجز اون/i;
 async function researchDone(q, payload) {
   const d = await research.done(q, payload);
   const want = new Set(d.ids);
@@ -113,6 +114,8 @@ async function researchDone(q, payload) {
     if (d.ok) for (const { lead, place } of pairs) {
       const f = research.factsOf(lead, place); if (place) found++;
       for (const [k, v] of Object.entries(f)) if (FIELDS.leads.includes(k)) lead[k] = clean(v);
+      // the finder guesses the gap from the ad alone; once Maps shows a website, a "no site / no online booking / no page" guess is wrong
+      if (lead.website && NO_SITE_CLAIM.test(lead.gap || '')) lead.gap = '';
       lead.updated = now;
     }
     return { rows, result: { found, total: pairs.length } };

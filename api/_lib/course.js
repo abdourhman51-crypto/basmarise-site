@@ -116,7 +116,7 @@ const myName = n => String(n || '').replace(/عبد\s*ال?معي?ز/g, 'عبد 
 
 // What the AI is allowed to see: only facts collected about the clinic, never contact details beyond the name.
 function leadForAI(l) {
-  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'gap', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'research', 'mapsAt', 'lastReview'];
+  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'research', 'mapsAt', 'lastReview'];
   return Object.fromEntries(keep.filter(k => l[k]).map(k => [k, String(l[k]).slice(0, 3000)]));
 }
 

@@ -4,7 +4,7 @@ import { Undo2, Check, X, SkipForward, Facebook, Instagram, Globe, MapPin, Messa
 import { Button, Card, Badge, Empty, useToast } from '../ui.jsx';
 import { useStore } from '../store.jsx';
 import { ai } from '../api.js';
-import { parseAI, parseJSON, igProfile, waNum, num, adsState, restoreRow } from '../lib.js';
+import { parseAI, parseJSON, igProfile, waNum, num, adsState, restoreRow, gapOf } from '../lib.js';
 import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
 
 const url = u => u ? (/^https?:/i.test(u) ? u : 'https://' + u) : '';
@@ -103,7 +103,7 @@ export default function Sort() {
           {lead.score && <Badge tone={tone} className="!px-3 !py-1.5 !text-base">{score}</Badge>}
         </div>
 
-        {lead.gap && <div className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{lead.gap}</div>}
+        {gapOf(lead) && <div className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{gapOf(lead)}</div>}
 
         <div className="space-y-1.5">
           <Row k="الموقع" v={audit.site} />
