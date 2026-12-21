@@ -4,7 +4,7 @@ import { ArrowRight, MessageCircle, Instagram, Facebook, Globe, Phone, Pencil, T
 import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
 import { ai, del, research } from '../api.js';
-import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl, researchStale, gapOf } from '../lib.js';
+import { LEAD_STAGES, STAGE_LABEL, stageLabel, today, num, waHref, igProfile, parseAI, parseJSON, buildMessage, buildFollowup, hasDrafts, CHANNELS, adsLibUrl, researchStale, gapOf, adsFresh } from '../lib.js';
 import { ResearchFacts } from '../research.jsx';
 import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
 
@@ -26,6 +26,7 @@ function nextStep(l, aiDoc) {
   const t = today();
   switch (l.stage) {
     case 'عميل محتمل':
+      if (hasDrafts(l) && !adsFresh(l)) return { text: 'الرسالة جاهزة، بصح لازم نتأكدو بلي عندها إعلان شغال قبل ما تبان في الإرسال. اضغط «افحص الإعلانات».' };
       return hasDrafts(l) ? { text: 'ابعث الرسالة الأولى، جاهزة.', btn: 'ابعثها الآن', to: '/focus/send' }
         : { text: l.aiPending ? 'نجهّز لك الرسائل، تاخذ دقائق.' : 'ما فيه رسالة جاهزة، اطلب كتابتها.', analyze: !l.aiPending };
     case 'تواصلنا': {

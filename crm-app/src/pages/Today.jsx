@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Send, RefreshCw, MessageCircle, ListChecks, Search, ChevronDown, PartyPopper, ArrowLeft } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { today, num, adsState } from '../lib.js';
+import { today, num } from '../lib.js';
 import { Card, Button, ProgressBar, Empty, Spinner, useToast } from '../ui.jsx';
 
 const STEPS = [
@@ -49,8 +49,8 @@ export default function Today() {
   const goal = num(settings.goal) || 10;
   const sent = num((outreach.find(o => o.date === today()) || {}).count);
   const ready = due.ready.length, fu = due.followups.length, rp = due.replies.length, sort = sortList.length;
-  const nothing = !ready && !fu && !rp && !sort;
-  const unk = due.ready.filter(l => adsState(l) === 'unknown' && !l.adsPending);
+  const nothing = !ready && !fu && !rp && !sort && !due.unchecked.length;
+  const unk = due.unchecked.filter(l => !l.adsPending), waiting = due.unchecked.length - unk.length;
   const runChecks = async () => { try { await checkAds(unk.map(l => l.id)); toast('الفحص بدا، يوصلك إشعار'); } catch (e) { toast(e.message, 'error'); } };
   const date = new Date().toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
   const done = sent >= goal;
@@ -84,9 +84,10 @@ export default function Today() {
           <ActionCard icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="رسالة مكتوبة لكل عيادة، تبعثها بضغطة" count={ready} to="/focus/send" cta="ابدأ الإرسال" />
           <ActionCard icon={RefreshCw} tone="bg-blue/10 text-blue" title="متابعات اليوم" hint="عيادات ما ردتش، نذكرها" count={fu} to="/focus/follow" cta="ابدأ المتابعة" />
           <ActionCard icon={MessageCircle} tone="bg-violet/10 text-violet" title="ردود تستنى" hint="عيادات ردّت عليك، رد عليها أول" count={rp} to="/focus/reply" cta="رد عليهم" />
+          {waiting > 0 && <div className="text-center text-sm text-muted">{waiting} عيادات يتفحصو الحين</div>}
           {unk.length > 0 && (
             <Card className="flex items-center gap-3 border-amber-200 bg-amber-50">
-              <span className="flex-1 text-sm font-bold text-amber-900">{unk.length} عيادات ما تفحصتش إعلاناتها</span>
+              <span className="flex-1 text-sm font-bold text-amber-900">{unk.length} عيادات رسائلها جاهزة بصح ما تأكدناش بلي عندها إعلان شغال، ما تبانش في الإرسال حتى نفحصوها</span>
               <Button variant="ghost" onClick={runChecks} className="shrink-0">افحصها</Button>
             </Card>
           )}

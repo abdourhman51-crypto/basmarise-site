@@ -109,6 +109,14 @@ export async function markSent(l, patch = {}) {
   await bump('count');
   return row;
 }
+// What a hand-made stage change must also record, so the clinic list, follow-ups and daily numbers agree.
+export function stagePatch(l, st) {
+  const t = today();
+  if (st === 'تواصلنا' && l.stage === 'عميل محتمل') return { patch: { stage: st, sent: l.sent || t, fu: '0', next: addDays(t, FU_DAYS[0]), lastTouch: t }, field: 'count' };
+  if (st === 'رد علينا' && l.stage !== 'رد علينا') return { patch: { stage: st, next: t, lastTouch: t, answered: '' }, field: 'replies' };
+  if (st === 'مكالمة محجوزة' && l.stage !== 'مكالمة محجوزة') return { patch: { stage: st, lastTouch: t }, field: 'calls' };
+  return { patch: { stage: st }, field: '' };
+}
 export async function markFollow(l) {
   const n = num(l.fu) + 1, t = today();
   const row = n >= 3
@@ -126,12 +134,17 @@ export async function markReplied(l) {
 /* ---------- "today" buckets ---------- */
 const qFailed = l => ['q1', 'q2', 'q3'].some(k => l[k] === '0' || l[k] === 'false');
 export const hasDrafts = l => !!parseAI(l)?.result?.drafts;
-export const readyToSend = leads => leads.filter(l => l.stage === 'عميل محتمل' && hasDrafts(l) && !qFailed(l) && adsState(l) !== 'no' && (l.instagram || l.email || l.whatsapp || l.phone));
-export const followupsDue = leads => leads.filter(l => l.stage === 'تواصلنا' && l.next && l.next <= today()).sort((a, b) => a.next.localeCompare(b.next));
+// Only clinics whose ads were checked in the Ad Library and are running now (checked in the last 14 days) are ready to send.
+const canReach = l => l.stage === 'عميل محتمل' && hasDrafts(l) && !qFailed(l) && (l.instagram || l.email || l.whatsapp || l.phone);
+export const adsFresh = l => adsState(l) === 'yes' && daysSince(l.adsAt) <= 14;
+export const readyToSend = leads => leads.filter(l => canReach(l) && adsFresh(l));
+// written but not sendable yet: ads never checked, or the last check is too old
+export const needAdsCheck = leads => leads.filter(l => canReach(l) && adsState(l) !== 'no' && !adsFresh(l));
+export const followupsDue = leads => leads.filter(l => l.stage === 'تواصلنا' && (!l.next || l.next <= today())).sort((a, b) => (a.next || '').localeCompare(b.next || ''));
 export const repliesWaiting = leads => leads.filter(l => l.stage === 'رد علينا' && l.answered !== '1');
 // leads needing the user's yes/no sort decision (new from finder, not yet decided)
 export const toSort = leads => leads.filter(l => l.stage === 'عميل محتمل' && !qFailed(l) && !l.q1 && l.source === 'بحث ذكي');
-export const dueToday = leads => ({ ready: readyToSend(leads), followups: followupsDue(leads), replies: repliesWaiting(leads) });
+export const dueToday = leads => ({ ready: readyToSend(leads), unchecked: needAdsCheck(leads), followups: followupsDue(leads), replies: repliesWaiting(leads) });
 
 /* ---------- ads proof (Meta Ad Library) ---------- */
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

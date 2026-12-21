@@ -116,7 +116,7 @@ const myName = n => String(n || '').replace(/عبد\s*ال?معي?ز/g, 'عبد 
 
 // What the AI is allowed to see: only facts collected about the clinic, never contact details beyond the name.
 function leadForAI(l) {
-  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'adCta', 'research', 'mapsAt', 'lastReview', 'siteCheck', 'siteAt'];
+  const keep = ['business', 'owner', 'city', 'district', 'category', 'rating', 'reviews', 'peek', 'notes', 'website', 'instagram', 'line', 'line2', 'version', 'channel', 'stage', 'fu', 'sent', 'replyText', 'replyType', 'market', 'facebook', 'audit', 'lastActive', 'ads', 'adsSince', 'adsAt', 'adText', 'adCta', 'research', 'mapsAt', 'lastReview', 'siteCheck', 'siteAt', 'adCheck'];
   const out = Object.fromEntries(keep.filter(k => l[k] && k !== 'audit').map(k => [k, String(l[k]).slice(0, 3000)]));
   // the finder's audit is partly a guess from the ad alone: pass only what the ad itself shows, never its site/gap guesses
   try {
@@ -124,6 +124,8 @@ function leadForAI(l) {
     for (const k of ['offer', 'size', 'kind', 'since']) if (a[k]) safe[k] = String(a[k]).slice(0, 300);
     if (Object.keys(safe).length) out.audit = JSON.stringify(safe);
   } catch (e) { /* not JSON: drop it */ }
+  // the ad review facts, rebuilt here so older leads get them too
+  try { const f = require('./adcheck').facts(l); if (f) out.adCheck = f; } catch (e) {}
   return out;
 }
 

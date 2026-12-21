@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { list, save, adcheck } from './api.js';
-import { dueToday, toSort, parseAI } from './lib.js';
+import { dueToday, toSort, parseAI, stagePatch, bump } from './lib.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -22,14 +22,19 @@ export function StoreProvider({ children }) {
   useEffect(() => { refresh(); }, [refresh]);
 
   // optimistic upsert: updates UI at once, persists, then swaps in server row
+  // A stage change made by hand (clinic page, clinics board) counts in the daily numbers the same way as the guided flow.
   const updateLead = useCallback(async row => {
+    let field = '';
+    const cur = row.id && leads.find(x => x.id === row.id);
+    if (cur && row.stage && row.stage !== cur.stage && Object.keys(row).length <= 3) { const sp = stagePatch(cur, row.stage); row = { ...row, ...sp.patch }; field = sp.field; }
     setLeads(ls => ls.some(x => x.id === row.id) ? ls.map(x => x.id === row.id ? { ...x, ...row } : x) : [...ls, row]);
     try {
       const saved = await save('leads', row);
       setLeads(ls => ls.map(x => x.id === saved.id ? { ...x, ...saved } : x));
+      if (field) { try { await bump(field); setOutreach(await list('outreach')); } catch { /* the lead is saved; the count catches up on refresh */ } }
       return saved;
     } catch (e) { refresh(); throw e; }
-  }, [refresh]);
+  }, [refresh, leads]);
 
   const saveSettings = useCallback(async row => {
     const saved = await save('settings', { id: 'main', ...settings, ...row });

@@ -12,6 +12,9 @@ const auth = require('./_lib/auth');
 const course = require('./_lib/course');
 const research = require('./_lib/research');
 const siteaudit = require('./_lib/siteaudit');
+const adcheck = require('./_lib/adcheck');
+// adCheck = facts about the running ad (hook, offer, call to action, copy, destination), rebuilt whenever its inputs change
+const withAdCheck = r => { try { r.adCheck = clean(adcheck.facts(r), 1500); } catch (e) {} return r; };
 // keep working after the answer is sent (Apify's webhook must get its answer fast, or it retries)
 let later = p => p.catch(() => {});
 try { const { waitUntil } = require('@vercel/functions'); later = p => waitUntil(p.catch(() => {})); } catch (e) { /* local dev */ }
@@ -28,7 +31,7 @@ const FIELDS = {
     // Google Maps research (Apify): mapsAt = research date, research = one-line facts summary, lastReview = newest review date
     'mapsAt', 'research', 'lastReview',
     // website check (free, our server): siteAt = check date, siteCheck = facts line; adCta = where the running ad sends people
-    'siteAt', 'siteCheck', 'adCta'],
+    'siteAt', 'siteCheck', 'adCta', 'adCheck'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
@@ -38,7 +41,7 @@ const FIELDS = {
   settings: ['name', 'start', 'meet', 'goal', 'market'],
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
-const LONG = { siteCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
+const LONG = { siteCheck: 1500, adCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 6000, notes: 4000 };
 
 function body(req) {
   let b = req.body;
@@ -56,7 +59,7 @@ async function importLeads(list) {
       if (!l.business || keys.some(k => seen.has(k))) { dup++; continue; }
       const r = { id: id(), created: now, updated: now, stage: 'عميل محتمل' };
       for (const k of FIELDS.leads) if (k in l && k !== 'stage') r[k] = clean(l[k]);
-      rows.push(r); keys.forEach(k => seen.add(k)); added++; ids.push(r.id);
+      withAdCheck(r); rows.push(r); keys.forEach(k => seen.add(k)); added++; ids.push(r.id);
     }
     return { rows, result: { added, dup, ids } };
   });
@@ -114,7 +117,7 @@ async function checkSites(ids, force = false) {
   const got = await siteaudit.auditMany(todo);
   await update('leads', rows => {
     const now = new Date().toISOString();
-    for (const l of rows) if (got[l.id]) { l.siteAt = got[l.id].siteAt; l.siteCheck = clean(got[l.id].siteCheck); l.updated = now; }
+    for (const l of rows) if (got[l.id]) { l.siteAt = got[l.id].siteAt; l.siteCheck = clean(got[l.id].siteCheck); withAdCheck(l); l.updated = now; }
     return { rows, result: null };
   });
   return todo.length;
@@ -228,7 +231,8 @@ module.exports = async (req, res) => {
         // machine callers (n8n) may only update an existing lead by id, or create one that has a name
         if (!r && machine && (inRow.id || !inRow.business)) return { rows, result: null };
         if (!r) { r = { id: id(), created: now }; if (c === 'clients') r.token = crypto.randomBytes(18).toString('base64url'); rows.push(r); }
-        for (const k of FIELDS[c]) if (k in inRow) r[k] = clean(inRow[k], LONG[k]);
+        for (const k of FIELDS[c]) if (k in inRow && k !== 'adCheck') r[k] = clean(inRow[k], LONG[k]);
+        if (c === 'leads' && ['adText', 'adCta', 'siteCheck', 'adsSince'].some(k => k in inRow)) withAdCheck(r);
         r.updated = now;
         return { rows, result: r };
       });

@@ -3,7 +3,7 @@ import { MapPinned, Loader2, RefreshCw, Star, Globe, MessageSquareQuote, Megapho
 import { useStore } from './store.jsx';
 import { useToast, Card } from './ui.jsx';
 import { research } from './api.js';
-import { num } from './lib.js';
+import { num, parseAI } from './lib.js';
 
 const POLL_MS = 20e3, GIVE_UP_MS = 6 * 60e3;
 
@@ -37,6 +37,9 @@ export function ResearchFacts({ lead }) {
   const facts = String(lead.research || '').split('|').map(s => s.trim()).filter(Boolean);
   const reviews = String(lead.peek || '').split('•').map(s => s.trim()).filter(Boolean).slice(0, 3);
   const noSite = !!lead.mapsAt && !lead.website;
+  const review = (() => { try { const r = parseAI(lead)?.result?.adReview; return r && typeof r === 'object' ? r : null; } catch { return null; } })();
+  const RV = [['hook', 'أول سطر (الهوك)'], ['offer', 'العرض'], ['cta', 'واش يقولو للمريض يدير'], ['copy', 'النص'], ['landing', 'وين يوصل المريض']];
+  const adFacts = String(lead.adCheck || '').split('|').map(s => s.trim()).filter(Boolean);
   const site = String(lead.siteCheck || '').split('|').map(s => s.trim()).filter(Boolean);
   // red = something that costs them bookings, green = already in place
   const bad = f => /^ما |ما لقيناش|ما فيهش|مش مهيأ|بلا https|ثقيلة|خذات|خطأ|فارغ|ما تحلّش|ما يتحلش|صورة وحدها|آخر سنة|ماشي للموقع|بلا فورم|ما فيهاش/.test(f);
@@ -51,6 +54,23 @@ export function ResearchFacts({ lead }) {
           {waiting ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}{waiting ? 'يبحث...' : lead.mapsAt ? 'عاود ابحث' : 'ابحث في جوجل'}
         </button>
       </div>
+      {adFacts.length > 0 && (
+        <div className="mb-3 space-y-1 rounded-xl bg-red-50/60 p-3">
+          <h3 className="flex items-center gap-1 text-sm font-bold text-red-800"><Megaphone className="size-4" />وين يخسر الإعلان تاعهم</h3>
+          <ul className="space-y-1 text-sm text-red-700">{adFacts.map(f => <li key={f}>• {f}</li>)}</ul>
+        </div>
+      )}
+      {review && RV.some(([k]) => review[k]?.note) && (
+        <div className="mb-3 space-y-2 rounded-xl bg-sand p-3">
+          <h3 className="flex items-center gap-1 text-sm font-bold text-navy"><Megaphone className="size-4 text-brand" />تحليل الإعلان</h3>
+          {RV.filter(([k]) => review[k]?.note).map(([k, t]) => (
+            <div key={k} className="text-sm">
+              <b className={review[k].ok ? 'text-emerald-700' : 'text-red-700'}>{review[k].ok ? '✓' : '✗'} {t}: </b>{review[k].note}
+              {!review[k].ok && review[k].fix && <div className="text-emerald-800">← {review[k].fix}</div>}
+            </div>
+          ))}
+        </div>
+      )}
       {!lead.mapsAt && !facts.length ? (
         <p className="text-muted">ما بحثناش عليها في خرائط جوجل للحين. «اكتب لي الرسائل» يبحث عليها أوتوماتيك قبل ما يكتب.</p>
       ) : (
