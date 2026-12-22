@@ -1,126 +1,93 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, RefreshCw, MessageCircle, ListChecks, Search, ChevronDown, PartyPopper, ArrowLeft } from 'lucide-react';
+import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { today, num } from '../lib.js';
-import { Card, Button, ProgressBar, Empty, Spinner, useToast } from '../ui.jsx';
+import { capsFor, CALL, OFFER, WON, cnt, gotReply, num, usageOf } from '../lib.js';
+import { dayRow, doneOf, target } from '../flow.js';
+import { Channels } from '../channels.jsx';
+import Supply from '../supply.jsx';
+import ReplySheet from '../reply.jsx';
+import { Card, ProgressBar, Spinner } from '../ui.jsx';
 
-const STEPS = [
-  ['١', 'جيب', 'اطلب عيادات جداد من «جيب عيادات»'],
-  ['٢', 'فرز', 'شوف كل عيادة: مناسبة ولا لا'],
-  ['٣', 'ابعث', 'اضغط زر الإرسال والرسالة جاهزة'],
-  ['٤', 'تابع', 'التطبيق يذكرك بالمتابعة والردود'],
-];
+const hello = () => (new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير');
+const waited = at => { const m = Math.round((Date.now() - Date.parse(at)) / 6e4); return !(m >= 0) ? '' : m < 60 ? `من ${Math.max(1, m)} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${cnt(Math.round(m / 1440), 'day')}`; };
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'صباح الخير' : h < 18 ? 'مساء الخير' : 'مساء النور';
+function Row({ icon: Icon, tone, title, hint, count, to }) {
+  const inner = (<>
+    <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${tone}`}><Icon className="size-5" /></span>
+    <span className="min-w-0 flex-1"><b className="block leading-tight">{title}</b><span className="text-sm text-muted">{hint}</span></span>
+    <span className="text-2xl font-extrabold tabular-nums">{count}</span>
+  </>);
+  return count > 0
+    ? <Link to={to} className="flex min-h-16 items-center gap-3 px-4 py-2.5 transition hover:bg-sand/60">{inner}<ChevronLeft className="size-5 text-muted" /></Link>
+    : <div className="flex min-h-16 items-center gap-3 px-4 py-2.5 opacity-60">{inner}<span className="size-5" /></div>;
 }
 
-function ActionCard({ icon: Icon, tone, title, hint, count, to, cta }) {
-  const on = count > 0;
+// From a message to a client: how many clinics got to each step (all time, from the clinics themselves).
+function Path({ leads }) {
+  const sent = leads.filter(l => l.sent), got = sent.filter(gotReply).length, calls = leads.filter(l => [CALL, OFFER, WON].includes(l.stage)).length, won = leads.filter(l => l.stage === WON).length;
+  const steps = [['بعثنالهم', sent.length], ['ردو', got], ['وصلو لمكالمة', calls], ['زبائن', won]];
+  const say = !sent.length ? 'ابعث أول الرسائل ومن هنا تشوف وين وصلت'
+    : !got ? `بعثت لـ ${cnt(sent.length, 'clinic')} ومازال ما رد حتى واحد. المتابعة هي اللي تجيب بزاف ردود، ما تفوتهاش`
+    : !calls ? `ردو ${got} من ${sent.length}. الهدف دروك: كل رد يولي مكالمة 20 دقيقة`
+    : !won ? `وصلت ${cnt(calls, 'call')}. راك قريب من الزبون الأول` : won === 1 ? 'الزبون الأول راه عندك، برافو. الثاني يجي بنفس الطريقة' : `عندك ${won} زبائن من ${cnt(sent.length, 'clinic')}`;
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <span className={`grid size-12 place-items-center rounded-2xl ${tone}`}><Icon className="size-6" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-lg font-extrabold leading-tight">{title}</div>
-          <div className="text-sm text-muted">{hint}</div>
-        </div>
-        <div className="text-4xl font-extrabold tabular-nums">{count}</div>
-      </div>
-      {on ? (
-        <Link to={to} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-navy px-5 text-base font-bold text-white shadow-soft transition active:scale-[.98] hover:bg-navy-2">
-          {cta}<ArrowLeft className="size-5" />
-        </Link>
-      ) : (
-        <div className="grid min-h-12 place-items-center rounded-2xl bg-sand text-sm text-muted">ما فيه شي الحين</div>
-      )}
+      <h2 className="text-lg font-extrabold">الطريق للزبون الأول</h2>
+      <ol className="grid grid-cols-4">
+        {steps.map(([t, n], i) => (
+          <li key={t} className="relative flex flex-col items-center gap-0.5 text-center">
+            {i > 0 && <ChevronLeft className="absolute -start-2.5 top-1.5 size-5 text-navy/25" />}
+            <b className={`text-2xl font-extrabold tabular-nums ${n ? '' : 'text-navy/35'}`}>{n}</b><span className="text-xs text-muted">{t}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm leading-relaxed text-muted">{say}</p>
     </Card>
   );
 }
 
 export default function Today() {
-  const { loading, settings, outreach, due, sortList, checkAds } = useStore();
-  const toast = useToast();
-  const [help, setHelp] = useState(false);
+  const { loading, leads, settings, outreach, due } = useStore(), [reply, setReply] = useState(false);
   if (loading) return <div className="grid place-items-center py-20 text-brand"><Spinner className="size-8" /></div>;
-
-  const goal = num(settings.goal) || 10;
-  const sent = num((outreach.find(o => o.date === today()) || {}).count);
-  const ready = due.ready.length, fu = due.followups.length, rp = due.replies.length, sort = sortList.length;
-  const nothing = !ready && !fu && !rp && !sort && !due.unchecked.length;
-  const unk = due.unchecked.filter(l => !l.adsPending), waiting = due.unchecked.length - unk.length;
-  const runChecks = async () => { try { await checkAds(unk.map(l => l.id)); toast('الفحص بدا، يوصلك إشعار'); } catch (e) { toast(e.message, 'error'); } };
-  const date = new Date().toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
-  const done = sent >= goal;
+  const day = dayRow(outreach), done = doneOf(day), goal = target(settings), use = usageOf(day);
+  const n = { replies: due.replies.length, calls: due.calls.length, warm: due.warm.length, follow: due.followups.length, ready: due.ready.length };
+  const all = n.replies + n.calls + n.warm + n.follow + n.ready, oldest = due.replies[due.replies.length - 1];
+  const inside = [n.replies && cnt(n.replies, 'reply'), n.calls && cnt(n.calls, 'call'), n.follow + n.warm && cnt(n.follow + n.warm, 'fu'), n.ready && `${cnt(n.ready, 'clinic')} جديدة`].filter(Boolean).join(' · ');
+  const date = new Date().toLocaleDateString('ar-DZ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-6">
-      <div>
-        <h1 className="text-2xl font-extrabold">{greeting()}{settings.name ? ` ${settings.name}` : ''}</h1>
-        <div className="text-sm text-muted">{date}</div>
-      </div>
+      <div><h1 className="text-2xl font-extrabold">{hello()}{settings.name ? ` ${settings.name}` : ''}</h1><div className="text-sm text-muted">{date}</div></div>
 
-      <Card>
-        <div className="mb-2 flex items-end justify-between">
-          <div className="font-bold">{done ? 'خلصت هدف اليوم، برافو' : 'هدف اليوم'}</div>
-          <div className="text-sm text-muted"><b className="text-xl text-navy tabular-nums">{sent}</b> من {goal} رسالة جديدة</div>
+      <section className="rounded-3xl bg-navy p-5 text-white shadow-soft" aria-label="رسائل اليوم">
+        <div className="flex items-end justify-between gap-3">
+          <div><div className="text-6xl leading-none font-extrabold">{done}</div><div className="mt-1.5 text-white/75">من {goal} رسالة اليوم</div></div>
+          <div className="text-end text-sm text-white/75"><div>{cnt(num(day.replies), 'reply')}</div><div>{cnt(num(day.calls), 'call')} محجوزة</div></div>
         </div>
-        <ProgressBar value={sent} max={goal} />
-        {done && <div className="mt-2 flex items-center gap-1.5 text-sm text-brand"><PartyPopper className="size-4" /> كل رسالة زيادة تقربك من زبون</div>}
+        <ProgressBar tone="dark" value={done} max={goal} label="رسائل اليوم" className="mt-4 !h-3" />
+        {all > 0
+          ? <Link to="/focus/go" className="mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy transition active:scale-[.98]"><Send className="size-6 -scale-x-100" />{done ? 'كمل الإرسال' : 'ابدا الإرسال'}</Link>
+          : <Link to="/find" className="mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy"><Search className="size-6" />جيب عيادات جداد</Link>}
+        <p className="mt-2.5 text-center text-sm text-white/75">{all ? inside : 'ما كان والو يستنى دروك'}</p>
+      </section>
+
+      <button onClick={() => setReply(true)} className="flex min-h-14 items-center gap-3 rounded-2xl border border-violet/25 bg-violet/8 px-4 text-start font-bold text-violet transition active:scale-[.98]">
+        <MessageSquareReply className="size-5" /><span className="flex-1">رد عليا واحد</span><ChevronLeft className="size-5" />
+      </button>
+
+      <Card className="divide-y divide-navy/5 overflow-hidden !p-0">
+        {n.replies > 0 && <Row icon={MessageCircle} tone="bg-violet/10 text-violet" title="ردود تستنى" hint={oldest?.replyAt ? `أقدم واحد ${waited(oldest.replyAt)}، جاوب بكري` : 'جاوب عليهم الأوائل'} count={n.replies} to="/focus/reply" />}
+        {n.calls > 0 && <Row icon={Phone} tone="bg-amber-50 text-amber-700" title="مواعيد مكالمات" hint="أكد الموعد وسجل واش صرا" count={n.calls} to="/focus/call" />}
+        {n.warm > 0 && <Row icon={Flame} tone="bg-amber-50 text-amber-700" title="جاوبونا من قبل وسكتو" hint="هادو أقرب ناس لمكالمة" count={n.warm} to="/focus/warm" />}
+        <Row icon={RefreshCw} tone="bg-blue/10 text-blue" title="متابعات اليوم" hint="بعثنالهم وما ردوش" count={n.follow} to="/focus/follow" />
+        <Row icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="عيادات جداد، الرسالة مكتوبة" count={n.ready} to="/focus/send" />
       </Card>
 
-      {nothing ? (
-        <Card>
-          <Empty icon={Search} title="ما عندك شي تعمله الحين" hint="الخطوة الأحسن: جيب عيادات جداد باش يكون عندك رسائل تبعثها">
-            <Link to="/find" className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-navy px-6 font-bold text-white shadow-soft">
-              <Search className="size-5" /> جيب عيادات جداد
-            </Link>
-          </Empty>
-        </Card>
-      ) : (
-        <>
-          <ActionCard icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="رسالة مكتوبة لكل عيادة، تبعثها بضغطة" count={ready} to="/focus/send" cta="ابدأ الإرسال" />
-          <ActionCard icon={RefreshCw} tone="bg-blue/10 text-blue" title="متابعات اليوم" hint="عيادات ما ردتش، نذكرها" count={fu} to="/focus/follow" cta="ابدأ المتابعة" />
-          <ActionCard icon={MessageCircle} tone="bg-violet/10 text-violet" title="ردود تستنى" hint="عيادات ردّت عليك، رد عليها أول" count={rp} to="/focus/reply" cta="رد عليهم" />
-          {waiting > 0 && <div className="text-center text-sm text-muted">{waiting} عيادات يتفحصو الحين</div>}
-          {unk.length > 0 && (
-            <Card className="flex items-center gap-3 border-amber-200 bg-amber-50">
-              <span className="flex-1 text-sm font-bold text-amber-900">{unk.length} عيادات رسائلها جاهزة بصح ما تأكدناش بلي عندها إعلان شغال، ما تبانش في الإرسال حتى نفحصوها</span>
-              <Button variant="ghost" onClick={runChecks} className="shrink-0">افحصها</Button>
-            </Card>
-          )}
-          {sort > 0 && (
-            <ActionCard icon={ListChecks} tone="bg-amber-50 text-amber-700" title="عيادات تستنى الفرز" hint="قرر: مناسبة ولا لا" count={sort} to="/sort" cta="ابدأ الفرز" />
-          )}
-        </>
-      )}
-
-      {!nothing && ready < goal && (
-        <Link to="/find" className="flex min-h-14 items-center gap-3 rounded-2xl border border-dashed border-brand/40 bg-teal/5 px-4 font-bold text-brand transition hover:bg-teal/10">
-          <Search className="size-5" />
-          <span className="flex-1">القائمة قليلة، جيب عيادات جداد</span>
-          <ArrowLeft className="size-5" />
-        </Link>
-      )}
-
-      <div className="rounded-2xl border border-navy/5 bg-white shadow-soft">
-        <button onClick={() => setHelp(h => !h)} aria-expanded={help} className="flex min-h-12 w-full items-center justify-between px-4 text-start font-bold">
-          كيفاش نخدم؟
-          <ChevronDown className={`size-5 text-muted transition ${help ? 'rotate-180' : ''}`} />
-        </button>
-        {help && (
-          <ol className="flex flex-col gap-2.5 px-4 pb-4">
-            {STEPS.map(([n, t, d]) => (
-              <li key={n} className="flex items-center gap-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal/15 text-sm font-extrabold text-brand">{n}</span>
-                <span><b>{t}</b> <span className="text-muted">· {d}</span></span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+      <Supply />
+      <Path leads={leads} />
+      {done > 0 && <Card className="flex flex-col gap-3"><h2 className="text-lg font-extrabold">وين بعثت اليوم</h2><Channels use={use} caps={capsFor(outreach)} /></Card>}
+      <ReplySheet open={reply} onClose={() => setReply(false)} />
     </div>
   );
 }

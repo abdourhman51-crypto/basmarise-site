@@ -54,10 +54,10 @@ async function sbFetch(pathq, opt = {}) {
   if (!r.ok) throw new Error(`supabase ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r;
 }
-async function sbRead(c) {
+async function sbRead(c, filter = '') {
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const r = await sbFetch(`${c}?select=data&order=created_at.asc`, { headers: { Range: `${from}-${from + 999}` } });
+    const r = await sbFetch(`${c}?select=data&order=created_at.asc${filter}`, { headers: { Range: `${from}-${from + 999}` } });
     const page = await r.json();
     rows.push(...page.map(x => x.data));
     if (page.length < 1000) return rows;
@@ -86,6 +86,101 @@ async function sbUpdate(c, fn) {
   if (removed.length) await sbDelete(c, removed);
   return out.result;
 }
+// ---- light paths: the outreach buttons and the WhatsApp watcher run hundreds of times a day, they must not read whole tables ----
+// If the database ever refuses one of these lighter requests (a 4xx), the older whole-table way does the same job.
+const orElse = (light, heavy) => light().catch(e => { if (!/^supabase 4\d\d/.test(String(e && e.message))) throw e; console.error('light path refused:', e.message); return heavy(); });
+// Rows changed after `since` (ISO time). File stores just filter on `updated`.
+async function readSince(c, since) {
+  const all = async () => (await read(c)).rows.filter(r => String(r.updated || r.created || '') > since);
+  return sb() ? orElse(() => sbRead(c, `&updated_at=gt.${encodeURIComponent(since)}`), all) : all();
+}
+// Only some text fields of every row (plus id), for lookups and duplicate checks.
+async function readFields(c, fields, since = '') {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  const all = async () => (since ? await readSince(c, since) : (await read(c)).rows).map(r => Object.fromEntries(['id', ...fields].map(k => [k, r[k] || ''])));
+  if (!sb()) return all();
+  return orElse(async () => {
+    const rows = [], select = ['id', ...fields.map(k => `${k}:data->>${k}`)].join(',');
+    for (let from = 0; ; from += 1000) {
+      const page = await (await sbFetch(`${c}?select=${encodeURIComponent(select)}&order=created_at.asc${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}`, { headers: { Range: `${from}-${from + 999}` } })).json();
+      rows.push(...page.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ?? '']))));
+      if (page.length < 1000) return rows;
+    }
+  }, all);
+}
+async function readMany(c, ids) {
+  const want = [...new Set(ids.map(String))];
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  if (!sb()) return (await read(c)).rows.filter(r => want.includes(String(r.id)));
+  const rows = [];
+  for (let i = 0; i < want.length; i += 50)
+    rows.push(...(await (await sbFetch(`${c}?select=data&id=in.(${want.slice(i, i + 50).map(x => `"${encodeURIComponent(x.replace(/["\\]/g, ''))}"`).join(',')})`)).json()).map(x => x.data));
+  return rows;
+}
+async function insert(c, rows) {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  if (!rows.length) return;
+  if (sb()) return sbUpsert(c, rows);
+  await update(c, all => ({ rows: [...all, ...rows], result: null }));
+}
+async function remove(c, rowId) {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  if (sb()) return sbDelete(c, [rowId]);
+  await update(c, rows => ({ rows: rows.filter(x => x.id !== rowId), result: null }));
+}
+async function readOne(c, rowId) {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  if (!sb()) return (await read(c)).rows.find(r => String(r.id) === String(rowId)) || null;
+  const got = await (await sbFetch(`${c}?select=data&id=eq.${encodeURIComponent(rowId)}`)).json();
+  return got[0] ? got[0].data : null;
+}
+// Changes one row, by id. fn gets a copy and returns the new row (or null to leave it as it is). Returns the row, or null if the id is unknown.
+// The write only goes through if nobody saved the row in between (updated_at unchanged); otherwise it reads again and retries.
+async function updateOne(c, rowId, fn) {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  const whole = () => update(c, rows => {
+    const i = rows.findIndex(r => String(r.id) === String(rowId));
+    if (i < 0) return { rows, result: null };
+    rows[i] = fn({ ...rows[i] }) || rows[i];
+    return { rows, result: rows[i] };
+  });
+  if (!sb()) return whole();
+  return orElse(async () => {
+    const where = `${c}?id=eq.${encodeURIComponent(rowId)}`;
+    for (let i = 0; i < 5; i++) {
+      const got = (await (await sbFetch(`${where}&select=data,updated_at`)).json())[0];
+      if (!got) return null;
+      const next = fn({ ...got.data });
+      if (!next || JSON.stringify(next) === JSON.stringify(got.data)) return got.data;
+      const same = got.updated_at ? `&updated_at=eq.${encodeURIComponent(got.updated_at)}` : '&updated_at=is.null';
+      const r = await sbFetch(`${where}${same}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data: next, updated_at: new Date().toISOString() }) });
+      if ((await r.json()).length) return next;
+      await new Promise(ok => setTimeout(ok, 60 * (i + 1) + Math.random() * 80));
+    }
+    throw new Error('العيادة تتبدل في نفس الوقت، عاود جرب');
+  }, whole);
+}
+// Adds numbers to one day of the outreach counters ({ count: 1, wa: 1 }); never below zero. Returns the day's row.
+async function bumpDay(day, add) {
+  const plus = d => { for (const [k, v] of Object.entries(add)) if (v) d[k] = String(Math.max(0, (Number(d[k]) || 0) + v)); d.updated = new Date().toISOString(); return d; };
+  const whole = () => update('outreach', rows => {
+    let d = rows.find(x => x.date === day);
+    if (!d) { d = { id: 'day-' + day, date: day, created: new Date().toISOString() }; rows.push(d); }
+    return { rows, result: { ...plus(d) } };
+  });
+  if (!sb()) return whole();
+  return orElse(async () => {
+    const find = async () => (await (await sbFetch(`outreach?select=id&data->>date=eq.${encodeURIComponent(day)}&order=created_at.asc&limit=1`)).json())[0];
+    let row = await find();
+    if (!row) {
+      const now = new Date().toISOString();
+      await sbFetch('outreach', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify([{ id: 'day-' + day, data: { id: 'day-' + day, date: day, created: now }, created_at: now, updated_at: now }]) });
+      row = await find();
+    }
+    return updateOne('outreach', row.id, plus);
+  }, whole);
+}
+
 // One-time copy of every collection from the old Blob files into Supabase (existing ids are overwritten, nothing deleted).
 async function migrateFromBlob() {
   const counts = {};
@@ -116,4 +211,4 @@ async function update(c, fn) {
 }
 
 const id = () => crypto.randomBytes(8).toString('hex');
-module.exports = { COLLECTIONS, read, update, id, migrateFromBlob, usingSupabase: () => !!sb() };
+module.exports = { COLLECTIONS, read, readSince, readFields, readMany, readOne, insert, remove, update, updateOne, bumpDay, id, migrateFromBlob, usingSupabase: () => !!sb() };

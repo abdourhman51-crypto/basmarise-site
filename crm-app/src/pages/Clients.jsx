@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Phone, Building2 } from 'lucide-react';
+import { useStore } from '../store.jsx';
+import { norm, today, WON } from '../lib.js';
+import { Plus, Pencil, Trash2, Phone, Building2, PartyPopper } from 'lucide-react';
 import { list, save, del } from '../api.js';
 import { Card, Empty, Button, Badge, Sheet, Field, Input, Select, Textarea, Spinner, useToast } from '../ui.jsx';
 
@@ -8,7 +10,7 @@ const STATUS_TONE = { 'نشط': 'green', 'متوقف': 'amber', 'منتهي': 'g
 const EMPTY = { business: '', owner: '', phone: '', fee: '', start: '', status: 'نشط', notes: '' };
 
 export default function Clients() {
-  const toast = useToast();
+  const toast = useToast(), { leads } = useStore();
   const [rows, setRows] = useState(null); // null = loading
   const [editing, setEditing] = useState(null); // row object (new rows have no id) or null
   const [form, setForm] = useState(EMPTY);
@@ -40,7 +42,7 @@ export default function Clients() {
 
   const remove = async () => {
     if (!editing?.id) return;
-    if (!window.confirm(`تبي تحذف "${editing.business}"؟`)) return;
+    if (!window.confirm(`نحذفو «${editing.business}»؟ ما ترجعش من بعد`)) return;
     setSaving(true);
     try {
       await del('clients', editing.id);
@@ -52,6 +54,8 @@ export default function Clients() {
   };
 
   const active = (rows || []).filter(r => r.status === 'نشط').length;
+  // won in the clinics list and not written here yet: one press fills the form
+  const won = rows ? leads.filter(l => l.stage === WON && !rows.some(r => norm(r.business) === norm(l.business))) : [];
 
   return (
     <div className="space-y-5">
@@ -65,10 +69,17 @@ export default function Clients() {
 
       {error && <Card className="text-base text-red-700">{error}</Card>}
 
+      {won.map(l => (
+        <div key={l.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-teal/10 p-4">
+          <PartyPopper className="size-6 shrink-0 text-brand" /><span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">{l.business} ولات زبون عندك</span>
+          <Button variant="primary" onClick={() => open({ business: l.business, owner: l.owner || '', phone: l.whatsapp || l.phone || '', start: today() })}>سجلها</Button>
+        </div>
+      ))}
+
       {rows === null ? (
         <div className="grid place-items-center py-12 text-brand"><Spinner className="size-8" /></div>
-      ) : rows.length === 0 ? (
-        <Empty icon={Building2} title="ما فيه زبائن بعد" hint="لما تتفق مع عيادة وتبدأ معها، سجّلها هنا." />
+      ) : rows.length === 0 ? won.length ? null : (
+        <Empty icon={Building2} title="ما كان حتى زبون مازال" hint="كي تتفق مع عيادة وتبدا معاها سجلها هنا" />
       ) : (
         <div className="grid grid-cols-1 gap-3 [overflow-wrap:anywhere] *:min-w-0 md:grid-cols-2">
           {rows.map(r => (

@@ -7,7 +7,7 @@ const MAPS_ACTOR = 'compass~crawler-google-places';
 
 async function apify(path, opts = {}) {
   const token = process.env.APIFY_TOKEN;
-  if (!token) throw new Error('APIFY_TOKEN مو مضاف في Vercel للحين');
+  if (!token) throw new Error('APIFY_TOKEN مازال مش مضاف في Vercel');
   const r = await fetch(`${APIFY}${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`, {
     method: opts.body ? 'POST' : 'GET',
     headers: opts.body ? { 'Content-Type': 'application/json' } : {},
@@ -55,16 +55,16 @@ const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } ca
 // Clinics sharing a website, Instagram or phone with 3+ branches are chains with their own marketing team.
 const chainKeys = p => [String(p.title || '').split(/[-|،,(]/)[0].trim(), host(p.website), igHandle([...(p.instagrams || [])].find(x => igHandle(x))), digits(p.phoneUnformatted || p.phone)].filter(Boolean);
 function fromPlace(p, chainCount, cityOnly) {
-  if (p.permanentlyClosed || p.temporarilyClosed) return { skip: 'مسكّرة' };
-  if (cityOnly && !cityOnly.test(`${p.city || ''} ${p.address || ''}`)) return { skip: 'خارج المدينة' };
-  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'مو عيادة أسنان أو تجميل' };
+  if (p.permanentlyClosed || p.temporarilyClosed) return { skip: 'مغلوقة' };
+  if (cityOnly && !cityOnly.test(`${p.city || ''} ${p.address || ''}`)) return { skip: 'برا المدينة' };
+  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'ماشي عيادة أسنان ولا تجميل' };
   const reviews = Number(p.reviewsCount) || 0;
-  if (reviews < 10) return { skip: 'مراجعات قليلة (مو شغّالة كفاية)' };
-  if (chainKeys(p).some(k => chainCount[k] >= 3)) return { skip: 'سلسلة كبيرة (فيها إدارة تسويق)' };
+  if (reviews < 10) return { skip: 'مراجعات قليلة بزاف' };
+  if (chainKeys(p).some(k => chainCount[k] >= 3)) return { skip: 'سلسلة كبيرة عندها فريق تسويق' };
   const instagram = igHandle([...(p.instagrams || []), p.website].find(x => igHandle(x)));
   const email = (p.emails || []).find(e => !/(example|sentry|wixpress|godaddy)\./i.test(e)) || '';
   const phone = digits(p.phoneUnformatted || p.phone);
-  if (!instagram && !email && !phone) return { skip: 'ما فيه وسيلة تواصل' };
+  if (!instagram && !email && !phone) return { skip: 'ما كانش كيفاش نتواصلو معاهم' };
   const peek = (p.reviews || []).map(r => (r.text || '').replace(/\s+/g, ' ').slice(0, 160)).filter(Boolean).slice(0, 3).join(' • ');
   return { lead: {
     business: p.title, phone, instagram, email, website: /instagram\.com/i.test(p.website || '') ? '' : (p.website || ''),
@@ -90,7 +90,7 @@ const keysOf = l => [l.maps && 'm:' + placeKey(l.maps), digits(l.phone).length >
 
 async function sendEmail({ to, subject, text }) {
   const { SMTP_USER, SMTP_PASS } = process.env;
-  if (!SMTP_USER || !SMTP_PASS) throw new Error('بيانات الإيميل (SMTP_USER و SMTP_PASS) مو مضافة في Vercel للحين');
+  if (!SMTP_USER || !SMTP_PASS) throw new Error('بيانات الإيميل (SMTP_USER و SMTP_PASS) مازال مش مضافة في Vercel');
   const nodemailer = require('nodemailer');
   const port = Number(process.env.SMTP_PORT || 465);
   const t = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'mail.spacemail.com', port, secure: port === 465, auth: { user: SMTP_USER, pass: SMTP_PASS } });

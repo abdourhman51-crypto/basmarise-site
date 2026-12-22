@@ -43,9 +43,11 @@ export const StatCard = ({ label, value, hint, icon: Icon, tone = 'teal' }) => (
     <div><div className="text-2xl font-extrabold leading-none">{value}</div><div className="mt-1 text-sm text-muted">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>
   </Card>
 );
-export const ProgressBar = ({ value = 0, max = 100, className }) => (
-  <div className={cx('h-2.5 overflow-hidden rounded-full bg-sand', className)}>
-    <div className="h-full rounded-full bg-gradient-to-l from-violet via-blue to-teal transition-all" style={{ width: `${Math.min(100, (value / (max || 1)) * 100)}%` }} />
+// One quantity against its limit: one hue, the empty part a lighter step of it.
+export const ProgressBar = ({ value = 0, max = 100, className, label, tone = 'brand' }) => (
+  <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max || 1} aria-valuenow={Math.min(value, max || 1)}
+    className={cx('h-2.5 overflow-hidden rounded-full', tone === 'dark' ? 'bg-teal/20' : 'bg-brand/15', className)}>
+    <div className={cx('h-full rounded-full transition-[width] duration-500', tone === 'dark' ? 'bg-teal' : 'bg-brand')} style={{ width: `${Math.min(100, (value / (max || 1)) * 100)}%` }} />
   </div>
 );
 

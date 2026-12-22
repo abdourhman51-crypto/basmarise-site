@@ -1,150 +1,66 @@
+// What works and what doesn't, from the real numbers only.
 import { Link } from 'react-router-dom';
-import { Send, RotateCcw, MessageCircle, Phone, UserCheck, Settings as SettingsIcon } from 'lucide-react';
+import { Lightbulb, BarChart3 } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { StatCard, Card, ProgressBar, Empty } from '../ui.jsx';
-import { LEAD_STAGES, stageLabel, today, addDays, num } from '../lib.js';
+import { Card, Empty, ProgressBar, Spinner } from '../ui.jsx';
+import { CALL, CH, CH_ORDER, chOf, cnt, DZ_MARKET, GULF_MARKET, gotReply, insights, isNew, LOST, marketOf, OFFER, reachable, replyBy, versionOf, WON, adsState } from '../lib.js';
+import { target } from '../flow.js';
+import { Days } from '../chart.jsx';
 
-const CHALLENGE_DAYS = 14, CHALLENGE_GOAL = 100;
-// replied = stage moved past "بعثنا" (and not "ما زبط", which can come after silence)
-const REPLIED = ['رد علينا', 'مكالمة محجوزة', 'عرض مرسل', 'عميل'];
-const pct = (a, b) => b ? Math.round((a / b) * 100) : 0;
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const FEW = 20; // under this many messages a rate says little
+const Title = ({ children, hint }) => <div><h2 className="text-lg font-extrabold">{children}</h2>{hint && <p className="text-sm text-muted">{hint}</p>}</div>;
 
-function sumRows(rows, field) {
-  return rows.reduce((a, r) => a + num(r[field]), 0);
+// name, bar, number: the same row for every comparison on this page
+const Line = ({ name, value, max, end }) => (
+  <div className="grid grid-cols-[6.5rem_1fr_auto] items-center gap-3 text-sm">
+    <span className="font-bold leading-tight">{name}</span><ProgressBar value={value} max={max} label={typeof name === 'string' ? name : undefined} /><span className="min-w-20 text-end tabular-nums">{end}</span>
+  </div>
+);
+function Rates({ title, hint, rows }) {
+  const used = rows.filter(r => r.s); if (!used.length) return null;
+  const max = Math.max(10, ...used.map(r => pct(r.r, r.s)));
+  return (
+    <Card className="flex flex-col gap-3">
+      <Title hint={hint}>{title}</Title>
+      {used.map(r => <Line key={r.x} name={r.name} value={pct(r.r, r.s)} max={max} end={<><b>{pct(r.r, r.s)}%</b> <span className="text-muted">({r.r} من {r.s})</span></>} />)}
+      {used.some(r => r.s < FEW) && <p className="text-xs text-muted">تحت {FEW} رسالة النسبة ما تعني والو مازال، كمل ابعث ومن بعد احكم</p>}
+    </Card>
+  );
 }
 
 export default function Stats() {
-  const { leads, outreach, settings } = useStore();
-  const t = today();
-  const start = settings.start;
-
-  // outreach rows: one per day
-  const todayRows = outreach.filter(r => r.date === t);
-  const weekFrom = addDays(t, -6);
-  const weekRows = outreach.filter(r => r.date >= weekFrom && r.date <= t);
-  const pack = rows => ({ count: sumRows(rows, 'count'), followups: sumRows(rows, 'followups'), replies: sumRows(rows, 'replies') });
-  const dayS = pack(todayRows), weekS = pack(weekRows);
-
-  const stageCount = s => leads.filter(l => l.stage === s).length;
-  const calls = stageCount('مكالمة محجوزة'), clients = stageCount('عميل');
-
-  // funnel by stage
-  const funnel = LEAD_STAGES.map(s => ({ s, n: stageCount(s) }));
-  const maxFunnel = Math.max(1, ...funnel.map(x => x.n));
-
-  // A/B/C version comparison (leads that were sent)
-  const sentLeads = leads.filter(l => l.sent);
-  const versions = ['أ', 'ب', 'ج'].map(v => {
-    const sent = sentLeads.filter(l => (l.version || 'أ') === v);
-    const replied = sent.filter(l => REPLIED.includes(l.stage)).length;
-    return { v, sent: sent.length, replied, rate: pct(replied, sent.length) };
-  });
-
-  // 14-day challenge
-  let challenge = null;
-  if (start) {
-    const dayN = Math.round((Date.parse(t + 'T12:00:00') - Date.parse(start + 'T12:00:00')) / 864e5) + 1;
-    const days = Array.from({ length: CHALLENGE_DAYS }, (_, i) => {
-      const date = addDays(start, i);
-      const row = outreach.find(r => r.date === date) || {};
-      const total = sumRows(outreach.filter(r => r.date >= start && r.date <= date), 'count');
-      return { day: i + 1, date, count: num(row.count), total, future: date > t };
-    });
-    challenge = { dayN, days, total: days.length ? days[Math.min(Math.max(dayN, 1), CHALLENGE_DAYS) - 1].total : 0 };
-  }
+  const { leads, outreach, settings, loading, due } = useStore();
+  if (loading) return <div className="grid place-items-center py-20 text-brand"><Spinner className="size-8" /></div>;
+  const sent = leads.filter(l => l.sent), got = sent.filter(gotReply), calls = leads.filter(l => [CALL, OFFER, WON].includes(l.stage)), offers = leads.filter(l => [OFFER, WON].includes(l.stage)), won = leads.filter(l => l.stage === WON);
+  const path = [['بعثنالهم', sent.length], ['ردو', got.length], ['وصلو لمكالمة', calls.length], ['بعثنالهم عرض', offers.length], ['ولاو زبائن', won.length]];
+  const tips = insights(leads), fresh = leads.filter(isNew);
+  const stock = [['واجدة للإرسال', due.ready.length], ['تستنى فحص الإعلان', due.unchecked.length], ['ما عندها حتى إعلان', fresh.filter(l => adsState(l) === 'no').length], ['بلا رقم ولا صفحة', fresh.filter(l => !reachable(l)).length], ['راسلناها', sent.length], ['ما زبطتش', leads.filter(l => l.stage === LOST).length]];
+  if (!leads.length) return <Empty icon={BarChart3} title="ما كان والو نحسبوه مازال" hint="جيب عيادات وابعث أول الرسائل، والأرقام تبان هنا"><Link to="/find" className="mt-2 inline-flex min-h-11 items-center rounded-2xl bg-navy px-5 font-bold text-white">جيب عيادات</Link></Empty>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">الأرقام</h1>
+      <div className="grid grid-cols-1 gap-4 *:min-w-0 md:grid-cols-2 md:items-start">
+        <Card><Days outreach={outreach} goal={target(settings)} /></Card>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-extrabold">اليوم</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <StatCard label="رسائل جديدة" value={dayS.count} icon={Send} />
-          <StatCard label="متابعات" value={dayS.followups} icon={RotateCcw} tone="blue" />
-          <StatCard label="ردود" value={dayS.replies} icon={MessageCircle} tone="violet" hint={`نسبة الرد ${pct(dayS.replies, dayS.count)}%`} />
-        </div>
-        <h2 className="pt-2 text-lg font-extrabold">آخر 7 أيام</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <StatCard label="رسائل جديدة" value={weekS.count} icon={Send} />
-          <StatCard label="متابعات" value={weekS.followups} icon={RotateCcw} tone="blue" />
-          <StatCard label="ردود" value={weekS.replies} icon={MessageCircle} tone="violet" hint={`نسبة الرد ${pct(weekS.replies, weekS.count)}%`} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard label="مواعيد مكالمة (الآن)" value={calls} icon={Phone} tone="amber" />
-          <StatCard label="زبائن (الآن)" value={clients} icon={UserCheck} tone="green" />
-        </div>
-      </section>
-
-      <section>
-        <Card className="space-y-3">
-          <h2 className="font-extrabold">وين وصلت العيادات</h2>
-          {leads.length === 0 ? <Empty title="ما فيه عيادات بعد" /> : funnel.map(({ s, n }) => (
-            <div key={s} className="space-y-1">
-              <div className="flex justify-between text-sm font-bold"><span>{stageLabel(s)}</span><span>{n}</span></div>
-              <ProgressBar value={n} max={maxFunnel} />
-            </div>
-          ))}
+        <Card className="flex flex-col gap-3">
+          <Title hint="من أول رسالة حتى الزبون، من النهار الأول">وين يحبسو</Title>
+          {path.map(([name, v], i) => <Line key={name} name={name} value={v} max={Math.max(1, sent.length)} end={<><b>{v}</b>{i > 0 && path[i - 1][1] > 0 && <span className="text-muted"> ({pct(v, path[i - 1][1])}%)</span>}</>} />)}
+          <p className="text-xs text-muted">النسبة محسوبة من الخطوة اللي قبلها</p>
         </Card>
-      </section>
 
-      <section>
-        <Card className="space-y-3">
-          <h2 className="font-extrabold">مقارنة النسخ (أ / ب / ج)</h2>
-          {sentLeads.length === 0 ? <p className="text-base text-muted">لما تبعث أول رسائل بتظهر هنا المقارنة.</p> : (
-            <div className="grid grid-cols-3 gap-3">
-              {versions.map(x => (
-                <div key={x.v} className="rounded-2xl bg-sand p-3 text-center">
-                  <div className="text-lg font-extrabold">نسخة {x.v}</div>
-                  <div className="mt-1 text-sm text-muted">بعثنا {x.sent}</div>
-                  <div className="text-sm text-muted">ردّوا {x.replied}</div>
-                  <div className="mt-2 text-2xl font-extrabold text-brand">{x.rate}%</div>
-                </div>
-              ))}
-            </div>
-          )}
+        {tips.length > 0 && <Card className="flex flex-col gap-2.5 md:col-span-2"><Title>واش تقول الأرقام</Title>{tips.map(x => <p key={x} className="flex gap-2 leading-relaxed"><Lightbulb className="mt-1 size-4 shrink-0 text-amber-700" />{x}</p>)}</Card>}
+
+        <Rates title="شكون يجاوب كثر" hint="نسبة الردود في كل قناة" rows={replyBy(leads, l => chOf(l.channel), CH_ORDER).map(r => ({ ...r, name: CH[r.x].label }))} />
+        <Rates title="أي رسالة تخدم خير" hint="النظام يبعث الثلاثة بالتساوي ومن بعد يكثر من اللي تجاوب" rows={replyBy(leads, versionOf, ['أ', 'ب', 'ج']).map(r => ({ ...r, name: { 'أ': 'أ: نبعثلك واش لقيت', 'ب': 'ب: راضيين على الحجوزات', 'ج': 'ج: زوج أفكار' }[r.x] }))} />
+        <Rates title="الجزائر ولا الخليج" rows={replyBy(leads, marketOf, [DZ_MARKET, GULF_MARKET]).map(r => ({ ...r, name: r.x }))} />
+
+        <Card className="flex flex-col gap-3">
+          <Title hint={`${cnt(leads.length, 'clinic')} في المجموع`}>واش عندك من عيادات</Title>
+          {stock.filter(([, v]) => v).map(([name, v]) => <Line key={name} name={name} value={v} max={leads.length} end={<b>{v}</b>} />)}
         </Card>
-      </section>
-
-      <section>
-        {challenge ? (
-          <Card className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-extrabold">تحدي {CHALLENGE_DAYS} يوم</h2>
-              <span className="text-sm font-bold text-muted">{Math.min(Math.max(challenge.dayN, 0), CHALLENGE_DAYS)} / {CHALLENGE_DAYS} يوم</span>
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm font-bold">
-                <span>المجموع</span><span>{challenge.total} / {CHALLENGE_GOAL} رسالة</span>
-              </div>
-              <ProgressBar value={challenge.total} max={CHALLENGE_GOAL} />
-            </div>
-            <div className="overflow-x-auto rounded-2xl border border-navy/5">
-              <table className="w-full min-w-[280px] text-base">
-                <thead className="bg-sand text-sm text-muted">
-                  <tr><th className="p-2.5 text-start">اليوم</th><th className="p-2.5 text-start">رسائل</th><th className="p-2.5 text-start">المجموع</th></tr>
-                </thead>
-                <tbody>
-                  {challenge.days.map(d => (
-                    <tr key={d.day} className={`border-t border-navy/5 ${d.future ? 'text-muted/60' : ''}`}>
-                      <td className="p-2.5">يوم {d.day} · {d.date}</td>
-                      <td className="p-2.5">{d.count}</td>
-                      <td className="p-2.5 font-bold">{d.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        ) : (
-          <Card className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <p className="text-base leading-relaxed">حدد "يوم بداية التحدي" في الإعدادات باش يظهر جدول تحدي الـ 14 يوم.</p>
-            <Link to="/settings" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-teal/15 px-5 font-bold text-navy">
-              <SettingsIcon className="size-5" />افتح الإعدادات
-            </Link>
-          </Card>
-        )}
-      </section>
+      </div>
     </div>
   );
 }

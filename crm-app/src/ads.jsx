@@ -11,7 +11,7 @@ export function AdsBadge({ lead, className = '' }) {
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold ${TONE[st]} ${className}`}>
       {lead.adsPending ? <Loader2 className="size-4 animate-spin" /> : <Megaphone className="size-4" />}
-      {lead.adsPending ? 'يفحص...' : adsLabel(lead)}
+      {lead.adsPending ? 'راه يتفحص' : adsLabel(lead)}
     </span>
   );
 }
@@ -27,13 +27,13 @@ export function AdText({ lead }) {
   );
 }
 
-export function CheckAdsButton({ lead, label = 'افحص الإعلانات', variant = 'ghost', className = '' }) {
+export function CheckAdsButton({ lead, label = 'افحص الإعلانات', className = '' }) {
   const { checkAds } = useStore(), toast = useToast();
-  const run = async () => { try { await checkAds([lead.id]); toast('الفحص بدا، يوصل بعد دقيقة أو دقيقتين'); } catch (e) { toast(e.message || 'صار خطأ', 'error'); } };
+  const run = async () => { try { await checkAds([lead.id]); toast('الفحص بدا، تبان النتيجة بعد دقيقة ولا زوج'); } catch (e) { toast(e.message, 'error'); } };
   return (
     <button type="button" onClick={run} disabled={lead.adsPending}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-navy/10 bg-white px-4 text-base font-bold text-navy transition hover:bg-sand active:scale-[.98] disabled:opacity-60 ${className}`}>
-      {lead.adsPending ? <><Loader2 className="size-5 animate-spin" />يفحص...</> : <><Search className="size-5" />{label}</>}
+      {lead.adsPending ? <><Loader2 className="size-5 animate-spin" />راه يفحص</> : <><Search className="size-5" />{label}</>}
     </button>
   );
 }

@@ -9,18 +9,18 @@ const POLL_MS = 20e3, GIVE_UP_MS = 6 * 60e3;
 
 // What Google Maps says about the clinic (Apify research). This is the raw material for the hook line.
 export function ResearchFacts({ lead }) {
-  const { refresh } = useStore(), toast = useToast();
+  const { sync } = useStore(), toast = useToast();
   const [waiting, setWaiting] = useState(false);
   const before = useRef('');
-  const fx = useRef({ refresh, toast }); fx.current = { refresh, toast }; // stable access inside the poll timer
+  const fx = useRef({ sync, toast }); fx.current = { sync, toast }; // stable access inside the poll timer
 
   // poll until mapsAt changes (the webhook landed) or we give up
   useEffect(() => {
     if (!waiting) return;
     const started = Date.now();
     const t = setInterval(async () => {
-      await Promise.resolve(fx.current.refresh()).catch(() => {});
-      if (Date.now() - started > GIVE_UP_MS) { setWaiting(false); fx.current.toast('البحث طوّل، شوف بعد شوية', 'error'); }
+      await fx.current.sync().catch(() => {});
+      if (Date.now() - started > GIVE_UP_MS) { setWaiting(false); fx.current.toast('البحث طول، شوف بعد شوية', 'error'); }
     }, POLL_MS);
     return () => clearInterval(t);
   }, [waiting]);
@@ -29,9 +29,9 @@ export function ResearchFacts({ lead }) {
   const run = async () => {
     try {
       const r = await research([lead.id]);
-      if (r.started) { before.current = lead.updated || ''; setWaiting(true); toast('البحث بدا، دقيقة أو دقيقتين'); }
+      if (r.started) { before.current = lead.updated || ''; setWaiting(true); toast('البحث بدا، دقيقة ولا زوج'); }
       else toast(r.reason || 'ما بداش البحث', 'error');
-    } catch (e) { toast(e.message || 'صار خطأ', 'error'); }
+    } catch (e) { toast(e.message, 'error'); }
   };
 
   const facts = String(lead.research || '').split('|').map(s => s.trim()).filter(Boolean);
@@ -51,7 +51,7 @@ export function ResearchFacts({ lead }) {
         <h2 className="flex-1 text-lg font-extrabold">اللي لقيناه عليهم</h2>
         <button type="button" onClick={run} disabled={waiting}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand hover:bg-sand disabled:opacity-60">
-          {waiting ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}{waiting ? 'يبحث...' : lead.mapsAt ? 'عاود ابحث' : 'ابحث في جوجل'}
+          {waiting ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}{waiting ? 'راه يبحث' : lead.mapsAt ? 'عاود ابحث' : 'ابحث في جوجل'}
         </button>
       </div>
       {adFacts.length > 0 && (
@@ -72,7 +72,7 @@ export function ResearchFacts({ lead }) {
         </div>
       )}
       {!lead.mapsAt && !facts.length ? (
-        <p className="text-muted">ما بحثناش عليها في خرائط جوجل للحين. «اكتب لي الرسائل» يبحث عليها أوتوماتيك قبل ما يكتب.</p>
+        <p className="text-muted">ما بحثناش عليها في خرائط جوجل مازال. «اكتب لي الرسائل» يبحث عليها وحدو قبل ما يكتب</p>
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -86,7 +86,7 @@ export function ResearchFacts({ lead }) {
               <ul className="space-y-1 text-sm">{site.map(f => <li key={f} className={bad(f) ? 'text-red-700' : 'text-emerald-700'}>• {f}</li>)}</ul>
             </div>
           )}
-          {lead.website && !site.length && lead.mapsAt && <p className="text-xs text-muted">الموقع ما تفحصش للحين، «عاود ابحث» يفحصو.</p>}
+          {lead.website && !site.length && lead.mapsAt && <p className="text-xs text-muted">الموقع ما تفحصش مازال، «عاود ابحث» يفحصو</p>}
           {facts.length > 0 && <ul className="space-y-1 text-sm text-navy">{facts.map(f => <li key={f}>• {f}</li>)}</ul>}
           {reviews.length > 0 && (
             <div className="space-y-2">

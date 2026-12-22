@@ -26,7 +26,7 @@ function sameClinic(lead, p) {
 
 async function apify(path, body) {
   const token = process.env.APIFY_TOKEN;
-  if (!token) throw new Error('APIFY_TOKEN مو مضاف في Vercel');
+  if (!token) throw new Error('APIFY_TOKEN مازال مش مضاف في Vercel');
   const r = await fetch(`${APIFY}${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`, {
     method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(25e3),
@@ -40,7 +40,7 @@ async function apify(path, body) {
 async function start(leads, { force = false, write = false, base = 'https://basmarise.com' } = {}) {
   const todo = leads.filter(l => l.business && (force || daysAgo(l.mapsAt) > FRESH_DAYS)).slice(0, MAX_PER_RUN);
   const skipped = leads.length - todo.length;
-  if (!todo.length) return { started: false, count: 0, skipped, reason: 'كلها مبحوث عليها هالشهر' };
+  if (!todo.length) return { started: false, count: 0, skipped, reason: 'كامل مبحوث عليهم هاذ الشهر' };
   const ids = todo.map(l => l.id).join(',');
   const url = `${base}/api/crm?a=researchdone&ids=${encodeURIComponent(ids)}&w=${write ? 1 : 0}&sig=${sign(ids + '|' + (write ? 1 : 0))}`;
   const webhooks = Buffer.from(JSON.stringify([{

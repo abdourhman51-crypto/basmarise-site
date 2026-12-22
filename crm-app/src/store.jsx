@@ -1,101 +1,159 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { list, save, adcheck } from './api.js';
-import { dueToday, toSort, parseAI, stagePatch, bump } from './lib.js';
+import { api, list, save, adcheck, contacts, sendEmail } from './api.js';
+import { applyMark, channelsOf, dayWork, num, parseJSON, today, toSort, touchedOf, isNew, adsFresh } from './lib.js';
+import { outbox } from './outbox.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const dayKey = ch => (ch === 'em' ? 'emails' : ch);
+
+// Records not on the server yet, put on top of what the server says, so the screen never goes back in time.
+const withQueue = (row, q) => q.filter(o => o.body.id === row.id).reduce((r, o) => (o.op === 'mark' ? applyMark(r, o.body).row : { ...r, ...o.body.before }), row);
+const countQueue = (rows, q) => {
+  const out = rows.map(r => ({ ...r }));
+  for (const o of q) {
+    const f = o.field; if (!f) continue;
+    let r = out.find(x => x.date === o.body.day); if (!r) out.push(r = { id: 'day-' + o.body.day, date: o.body.day });
+    const by = o.op === 'mark' ? 1 : -1;
+    for (const k of [f, o.ch && dayKey(o.ch)]) if (k) r[k] = String(Math.max(0, num(r[k]) + by));
+  }
+  return out;
+};
 
 export function StoreProvider({ children }) {
   const [leads, setLeads] = useState([]);
   const [settings, setSettings] = useState({});
-  const [outreach, setOutreach] = useState([]);
+  const [days, setDays] = useState([]); // outreach rows as the server has them
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const pending = useRef({}); // leadId -> { since, before } for aiPending
+  const [notice, setNotice] = useState(''); // something the owner must know about a record (refused, changed since)
+  const [queue, setQueue] = useState(outbox.get); // plain state on purpose: it changes in the same render as the rows and the counts
+  const [day, setDay] = useState(today); // the lists of the day start again after midnight
+  const all = useRef([]); all.current = leads; // the latest rows for callbacks that must not be rebuilt at each change
+  const upTo = useRef(''), lastSync = useRef(0);
+  const wait = useRef({}); // id -> { ai: { field, before, until }, ads: { before, until } }: results being prepared elsewhere
 
+  const flag = useCallback(row => {
+    const w = wait.current[row.id], r = { ...row }; delete r.aiPending; delete r.adsPending;
+    if (!w) return r;
+    if (w.ai) { if ((parseJSON(r[w.ai.field])?.at || '') > w.ai.before || Date.now() > w.ai.until) delete w.ai; else r.aiPending = true; }
+    if (w.ads) { if ((r.adsAt || '') !== w.ads.before || Date.now() > w.ads.until) delete w.ads; else r.adsPending = true; }
+    return r;
+  }, []);
+  // rows from the server replace ours; an unchanged clinic keeps its object, so nothing is worked out again for it
+  const merge = useCallback((rows, whole) => setLeads(old => {
+    const q = outbox.get(), have = new Map(old.map(x => [x.id, x])), put = row => flag(withQueue(row, q));
+    if (whole) return rows.map(r => { const o = have.get(r.id); return o && o.updated === r.updated && !q.length && !wait.current[r.id] ? o : put(r); });
+    const got = new Map(rows.map(r => [r.id, r]));
+    const next = old.map(o => (got.has(o.id) ? put(got.get(o.id)) : o.aiPending || o.adsPending ? flag(o) : o));
+    rows.forEach(r => { if (!have.has(r.id)) next.push(put(r)); });
+    return next;
+  }), [flag]);
+  const mergeDay = useCallback(row => row && setDays(d => (d.some(x => x.id === row.id) ? d.map(x => (x.id === row.id ? row : x)) : [...d.filter(x => x.date !== row.date), row])), []);
+
+  // full = everything again; otherwise only what changed since the last time
+  const sync = useCallback(async full => {
+    const since = full ? '' : upTo.current;
+    lastSync.current = Date.now();
+    const [l, o] = await Promise.all([api('list', { c: 'leads', query: since ? { since } : {} }), list('outreach')]);
+    upTo.current = l.now || '';
+    merge(l.rows || [], !since); setDays(o); setError('');
+  }, [merge]);
   const refresh = useCallback(async () => {
     try {
-      const [l, s, o] = await Promise.all([list('leads'), list('settings'), list('outreach')]);
-      setLeads(l); setSettings(s.find(x => x.id === 'main') || s[0] || {}); setOutreach(o); setError('');
+      const s = list('settings'); await sync(true);
+      const rows = await s; setSettings(rows.find(x => x.id === 'main') || rows[0] || {});
     } catch (e) { setError(e.message); } finally { setLoading(false); }
-  }, []);
-  useEffect(() => { refresh(); }, [refresh]);
+  }, [sync]);
 
-  // optimistic upsert: updates UI at once, persists, then swaps in server row
-  // A stage change made by hand (clinic page, clinics board) counts in the daily numbers the same way as the guided flow.
+  useEffect(() => {
+    const off = outbox.subscribe(() => setQueue(outbox.get()));
+    outbox.on({
+      done: (op, r) => { if (r.lead) merge([r.lead]); mergeDay(r.day); if (r.state === 'moved') { setNotice('هاذ العيادة تبدلت من بعد (يمكن ردت)، ما رجعناهاش'); } },
+      refused: (op, e) => { setNotice(e.status === 404 ? 'العيادة ما بقاتش في السيرفر، ما تسجلتش' : 'ما تسجلتش: ' + e.message); sync(true).catch(() => {}); },
+    });
+    outbox.run(); refresh();
+    return off;
+  }, [merge, mergeDay, refresh, sync]);
+
+  // back in the app after a while, and every minute while it is open: replies come in by themselves
+  const pending = leads.some(l => l.aiPending || l.adsPending);
+  useEffect(() => {
+    if (loading) return;
+    const go = () => {
+      if (document.visibilityState !== 'visible') return;
+      setDay(today());
+      if (Date.now() - lastSync.current > (pending ? 15e3 : 6e4)) sync().catch(() => { /* next time */ });
+    };
+    const t = setInterval(go, pending ? 16e3 : 3e4);
+    document.addEventListener('visibilitychange', go);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', go); };
+  }, [loading, pending, sync]);
+
+  /* ---------- outreach records ---------- */
+  const putLocal = useCallback((id, patch) => setLeads(ls => ls.map(x => (x.id === id ? { ...x, ...patch } : x))), []);
+  // One press: the screen changes now, the server gets it in the background. steps = one mark or several in a row.
+  // Returns what undo() needs.
+  const mark = useCallback((id, steps) => {
+    const first = all.current.find(x => x.id === id); if (!first) return null;
+    let cur = first; const day = today(), ops = [];
+    for (const m of [].concat(steps)) {
+      const body = { day, ...m, id }, { row, field, ch } = applyMark(cur, body);
+      ops.push({ key: uid(), op: 'mark', body, before: touchedOf(cur), stage: row.stage, field, ch });
+      cur = row;
+    }
+    all.current = all.current.map(x => (x.id === id ? cur : x));
+    putLocal(id, cur); outbox.push(ops);
+    return { id, name: first.business, ops };
+  }, [putLocal]);
+  const undo = useCallback(token => {
+    if (!token) return;
+    const back = [];
+    [...token.ops].reverse().forEach(o => { if (!outbox.drop(o.key)) back.push({ key: uid(), op: 'unmark', field: o.field, ch: o.ch, body: { id: token.id, what: o.body.what, before: o.before, stage: o.stage, field: o.field, ch: o.ch, day: o.body.day } }); });
+    const before = token.ops[0].before;
+    all.current = all.current.map(x => (x.id === token.id ? { ...x, ...before } : x));
+    putLocal(token.id, before);
+    if (back.length) outbox.push(back);
+  }, [putLocal]);
+  // An email is sent by our server, which records it too. A failure is shown, nothing is marked.
+  const email = useCallback(async body => { const r = await sendEmail({ day: today(), ...body }); if (r.lead) merge([r.lead]); mergeDay(r.day); return r; }, [merge, mergeDay]);
+
+  // any other field of a clinic (or a new clinic): shown at once, then saved
   const updateLead = useCallback(async row => {
-    let field = '';
-    const cur = row.id && leads.find(x => x.id === row.id);
-    if (cur && row.stage && row.stage !== cur.stage && Object.keys(row).length <= 3) { const sp = stagePatch(cur, row.stage); row = { ...row, ...sp.patch }; field = sp.field; }
-    setLeads(ls => ls.some(x => x.id === row.id) ? ls.map(x => x.id === row.id ? { ...x, ...row } : x) : [...ls, row]);
-    try {
-      const saved = await save('leads', row);
-      setLeads(ls => ls.map(x => x.id === saved.id ? { ...x, ...saved } : x));
-      if (field) { try { await bump(field); setOutreach(await list('outreach')); } catch { /* the lead is saved; the count catches up on refresh */ } }
-      return saved;
-    } catch (e) { refresh(); throw e; }
-  }, [refresh, leads]);
+    setLeads(ls => (ls.some(x => x.id === row.id) ? ls.map(x => (x.id === row.id ? { ...x, ...row } : x)) : [...ls, row]));
+    try { const saved = await save('leads', row); merge([saved]); return saved; }
+    catch (e) { refresh(); throw e; }
+  }, [refresh, merge]);
+  const dropLead = useCallback(id => setLeads(ls => ls.filter(x => x.id !== id)), []);
 
-  const saveSettings = useCallback(async row => {
-    const saved = await save('settings', { id: 'main', ...settings, ...row });
-    setSettings(saved); return saved;
-  }, [settings]);
-
-  // mark a lead as waiting for an AI result (cleared when lead.ai/aiReply gets a newer `at`)
-  const setAiPending = useCallback((id, field = 'ai', ttlMin = 6) => {
-    const cur = leads.find(x => x.id === id);
-    pending.current[id] = { field, before: parseAI({ ai: cur?.[field] })?.at || '', since: Date.now(), ttl: ttlMin * 60e3 };
-    setLeads(ls => ls.map(x => x.id === id ? { ...x, aiPending: true } : x));
-  }, [leads]);
-
-  const anyPending = leads.some(l => l.aiPending);
+  const saveSettings = useCallback(async row => { const saved = await save('settings', { id: 'main', ...settings, ...row }); setSettings(saved); return saved; }, [settings]);
+  // the server needs the phone's clock to agree on what "today" is
   useEffect(() => {
-    if (!anyPending) return;
-    const t = setInterval(async () => {
-      try {
-        const fresh = await list('leads');
-        setLeads(old => fresh.map(f => {
-          const p = pending.current[f.id], o = old.find(x => x.id === f.id);
-          if (!p || !o?.aiPending) return o?.adsPending ? { ...f, adsPending: true } : f;
-          const at = parseAI({ ai: f[p.field] })?.at || '';
-          if (at > p.before || Date.now() - p.since > (p.ttl || 6 * 60e3)) { delete pending.current[f.id]; return f; }
-          return { ...f, aiPending: true };
-        }));
-      } catch { /* keep polling */ }
-    }, 20000);
-    return () => clearInterval(t);
-  }, [anyPending]);
+    const tz = String(-new Date().getTimezoneOffset());
+    if (!loading && !error && settings.tz !== tz) saveSettings({ tz }).catch(() => { /* next time */ });
+  }, [loading, error, settings.tz, saveSettings]);
 
-  // ads check: async on the server, results land on leads in 1-3 minutes
-  const adPend = useRef({}); // id -> { before: adsAt, since }
+  /* ---------- work done elsewhere (AI, ad check, websites) ---------- */
+  const later = useCallback((id, k, v) => { wait.current[id] = { ...wait.current[id], [k]: v }; setLeads(ls => ls.map(x => (x.id === id ? flag(x) : x))); }, [flag]);
+  const setAiPending = useCallback((id, field = 'ai', ttlMin = 6) => later(id, 'ai', { field, before: parseJSON(all.current.find(x => x.id === id)?.[field])?.at || '', until: Date.now() + ttlMin * 6e4 }), [later]);
   const checkAds = useCallback(async ids => {
-    ids = [...new Set(ids)];
-    if (!ids.length) return;
+    ids = [...new Set(ids)]; if (!ids.length) return;
     await adcheck(ids);
-    const set = new Set(ids);
-    ids.forEach(id => { adPend.current[id] = { before: leads.find(x => x.id === id)?.adsAt || '', since: Date.now() }; });
-    setLeads(ls => ls.map(x => set.has(x.id) ? { ...x, adsPending: true } : x));
-  }, [leads]);
-  const anyAdPending = leads.some(l => l.adsPending);
+    ids.forEach(id => later(id, 'ads', { before: all.current.find(x => x.id === id)?.adsAt || '', until: Date.now() + 6 * 6e4 }));
+  }, [later]);
+  // Once per visit: read the websites of clinics we are about to write to, for a WhatsApp, an email or an Instagram we don't have.
+  const looked = useRef(false);
   useEffect(() => {
-    if (!anyAdPending) return;
-    const t = setInterval(async () => {
-      try {
-        const fresh = await list('leads');
-        setLeads(old => fresh.map(f => {
-          const p = adPend.current[f.id], o = old.find(x => x.id === f.id);
-          const keep = o?.aiPending ? { aiPending: true } : {};
-          if (!p || !o?.adsPending) return { ...f, ...keep };
-          if ((f.adsAt || '') !== p.before || Date.now() - p.since > 6 * 60e3) { delete adPend.current[f.id]; return { ...f, ...keep }; }
-          return { ...f, ...keep, adsPending: true };
-        }));
-      } catch { /* keep polling */ }
-    }, 15000);
-    return () => clearInterval(t);
-  }, [anyAdPending]);
+    if (loading || looked.current || !leads.length) return;
+    looked.current = true;
+    const ids = leads.filter(l => l.website && !l.ctAt && isNew(l) && adsFresh(l, today())).sort((a, b) => channelsOf(a).filter(c => c.msg).length - channelsOf(b).filter(c => c.msg).length).slice(0, 25).map(l => l.id);
+    if (ids.length) contacts(ids).catch(() => { /* a bonus */ });
+  }, [loading, leads]);
 
-  const due = useMemo(() => dueToday(leads), [leads]);
+  const outreach = useMemo(() => countQueue(days, queue), [days, queue]);
+  const due = useMemo(() => dayWork(leads, day), [leads, day]);
   const sortList = useMemo(() => toSort(leads), [leads]);
-  const value = { leads, settings, outreach, loading, error, refresh, updateLead, saveSettings, setAiPending, checkAds, due, sortList };
+  const value = { leads, settings, outreach, loading, error, notice, setNotice, unsaved: queue.length, refresh, sync, mark, undo, email, updateLead, dropLead, saveSettings, setAiPending, checkAds, due, sortList };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

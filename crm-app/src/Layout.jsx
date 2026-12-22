@@ -1,63 +1,59 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
-import { CalendarCheck, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut } from 'lucide-react';
+import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { Sheet, Badge } from './ui.jsx';
 import { api } from './api.js';
 
-const NAV = [
-  { to: '/', label: 'اليوم', icon: CalendarCheck, badge: 'ready' },
-  { to: '/find', label: 'جيب عيادات', short: 'جيب', icon: Search },
-  { to: '/sort', label: 'فرز', icon: ListChecks, badge: 'sort' },
-  { to: '/clinics', label: 'العيادات', icon: Building2 },
-  { to: '/stats', label: 'الأرقام', icon: BarChart3 },
-  { to: '/settings', label: 'الإعدادات', icon: Settings },
-  { to: '/clients', label: 'الزبائن', icon: Users },
-];
-const MAIN = NAV.slice(0, 4), MORE = NAV.slice(4);
-
-function useCounts() {
-  const { due, sortList } = useStore();
-  const today = due.ready.length + due.followups.length + due.replies.length;
-  return { ready: today, sort: sortList.length };
-}
-const Count = ({ n }) => n > 0 ? <Badge tone="teal" className="min-w-6 justify-center">{n}</Badge> : null;
-const linkEnd = to => to === '/';
+const NAV = {
+  home: { to: '/', label: 'اليوم', icon: House, end: true }, clinics: { to: '/clinics', label: 'العيادات', icon: Building2 },
+  send: { to: '/focus/go', label: 'ابعث', icon: Send, badge: 'now' }, find: { to: '/find', label: 'جيب', long: 'جيب عيادات', icon: Search },
+  stats: { to: '/stats', label: 'الأرقام', icon: BarChart3 }, sort: { to: '/sort', label: 'فرز', icon: ListChecks, badge: 'sort' }, clients: { to: '/clients', label: 'الزبائن', icon: Users }, settings: { to: '/settings', label: 'الإعدادات', icon: Settings },
+};
+const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [NAV.stats, NAV.sort, NAV.clients, NAV.settings];
+const Count = ({ n, dark }) => n > 0 ? <Badge tone="teal" className={`min-w-6 justify-center ${dark ? '!bg-white/15 !text-white' : ''}`}>{n}</Badge> : null;
 
 export default function Layout() {
-  const counts = useCounts(), [more, setMore] = useState(false);
-  const logout = async () => { try { await api('logout', { body: {} }); } catch {} location.reload(); };
+  const { due, sortList, error, loading, refresh } = useStore(), [more, setMore] = useState(false);
+  const counts = { now: due.replies.length + due.calls.length, sort: sortList.length }; // what can't wait
+  const logout = async () => { try { await api('logout', { body: {} }); } catch { /* the page reloads anyway */ } location.reload(); };
   return (
     <div className="min-h-dvh md:flex">
       {/* desktop sidebar (right side in RTL) */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 bg-navy p-4 text-on-dark md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 bg-navy p-4 md:flex">
         <img src="/img/logo.webp" alt="BasmaRise" className="mx-auto mb-6 mt-2 h-10 w-auto brightness-0 invert" />
-        {NAV.map(n => (
-          <NavLink key={n.to} to={n.to} end={linkEnd(n.to)}
-            className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${isActive ? 'bg-white/12 text-white' : 'text-white/65 hover:bg-white/8'}`}>
-            <n.icon className="size-5" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} />
+        {[...TABS, ...MORE].map(n => (
+          <NavLink key={n.to} to={n.to} end={n.end}
+            className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${n === NAV.send ? 'bg-teal text-navy' : isActive ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/8'}`}>
+            <n.icon className="size-5" /><span className="flex-1">{n.long || n.label}</span>{n === NAV.send ? counts.now > 0 && <span className="rounded-full bg-navy px-2 text-xs text-white">{counts.now}</span> : <Count dark n={counts[n.badge]} />}
           </NavLink>
         ))}
-        <button onClick={logout} className="mt-auto flex min-h-11 items-center gap-3 rounded-2xl px-4 text-sm text-white/50 hover:bg-white/8"><LogOut className="size-4" />خروج</button>
+        <button onClick={logout} className="mt-auto flex min-h-11 items-center gap-3 rounded-2xl px-4 text-sm text-white/70 hover:bg-white/8"><LogOut className="size-4" />خروج</button>
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8"><div className="mx-auto max-w-5xl"><Outlet /></div></main>
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8">
+        <div className="mx-auto max-w-5xl">
+          {error && !loading && <button onClick={refresh} className="mb-4 flex min-h-12 w-full items-center gap-2 rounded-2xl bg-red-50 px-4 text-start text-sm font-bold text-red-700"><WifiOff className="size-5 shrink-0" /><span className="flex-1">{error}</span>عاود جرب</button>}
+          <Outlet />
+        </div>
+      </main>
 
-      {/* mobile bottom tabs */}
+      {/* mobile bottom tabs: sending is the middle one, under the thumb */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-navy/10 bg-white/95 backdrop-blur md:hidden">
-        {MAIN.map(n => (
-          <NavLink key={n.to} to={n.to} end={linkEnd(n.to)}
-            className={({ isActive }) => `relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold ${isActive ? 'text-brand' : 'text-muted'}`}>
-            <n.icon className="size-6" />{n.short || n.label}
-            {counts[n.badge] > 0 && <span className="absolute top-1.5 start-1/2 ms-2 grid min-w-5 place-items-center rounded-full bg-teal px-1 text-[11px] text-navy">{counts[n.badge]}</span>}
+        {TABS.map(n => n === NAV.send ? (
+          <NavLink key={n.to} to={n.to} className="relative flex min-h-16 flex-col items-center justify-end gap-0.5 pb-2.5 text-xs font-extrabold text-brand">
+            <span className="absolute -top-5 grid size-14 place-items-center rounded-full border-4 border-paper bg-brand text-white shadow-soft"><n.icon className="size-6 -scale-x-100" /></span>{n.label}
+            {counts.now > 0 && <span className="absolute -top-5 start-1/2 ms-3 grid min-w-5 place-items-center rounded-full bg-violet px-1 text-[11px] text-white">{counts.now}</span>}
           </NavLink>
+        ) : (
+          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold ${isActive ? 'text-brand' : 'text-muted'}`}><n.icon className="size-6" />{n.label}</NavLink>
         ))}
         <button onClick={() => setMore(true)} className="flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold text-muted"><Menu className="size-6" />المزيد</button>
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} title="المزيد">
         <div className="space-y-2">
           {MORE.map(n => (
-            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-5 text-brand" />{n.label}</NavLink>
+            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-5 text-brand" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} /></NavLink>
           ))}
           <button onClick={logout} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-muted"><LogOut className="size-5" />خروج</button>
         </div>

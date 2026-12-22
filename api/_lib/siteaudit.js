@@ -1,6 +1,8 @@
 // Website check for a clinic that has a site. Free: plain requests from our own server, no paid tool.
 // Rule: only facts we actually saw. When we can't tell (blocked page, builder that hides its code), we say so or say nothing.
-// Output: { siteAt, siteCheck } where siteCheck = "fact | fact | ..." (Arabic), read by the CRM and by the AI writer.
+// Output: { siteAt, siteCheck, contacts } where siteCheck = "fact | fact | ..." (Arabic), read by the CRM and by the AI writer,
+// and contacts = the ways to reach the clinic written on its own pages.
+const { igHandle, fbPage, phone, countryOf } = require('./clinic');
 const UA = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
 const HEADERS = { 'user-agent': UA, 'accept-language': 'fr,ar;q=0.9,en;q=0.8', accept: 'text/html,application/xhtml+xml,*/*' };
 const MAX_TEXT = 3e6;
@@ -53,7 +55,25 @@ const BUILDERS = [
 // Builders that inject the Meta pixel from their own settings: the pixel never shows in the page code.
 const HIDES_PIXEL = new Set(['Wix', 'Shopify', 'Squarespace', 'Hostinger']);
 
-async function audit(site, lead = {}) {
+// WhatsApp, email, Instagram and Facebook links the clinic put on its own website. Clear links only, never a guess.
+const JUNK_MAIL = /(example|sentry|wixpress|godaddy|domain|yoursite|yourdomain|email|test|mysite)\.|@\d+x\.|\.(png|jpe?g|gif|webp|svg|css|js)$|^(user|name|email|your|votre)/i;
+const JUNK_IG = /^(p|reel|reels|explore|stories|accounts|wix|wixstudio|squarespace|shopify|wordpress|instagram|meta|facebook|elementor|hostinger|godaddy|salla|zid|webflow|framer)$/i;
+const cfMail = h => { const k = parseInt(h.slice(0, 2), 16); let o = ''; for (let i = 2; i < h.length; i += 2) o += String.fromCharCode(parseInt(h.slice(i, i + 2), 16) ^ k); return o; };
+const mostUsed = list => { const n = {}; list.filter(Boolean).forEach(x => { n[x] = (n[x] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
+function contactsIn(html, country = '') {
+  const s = String(html).replace(/&amp;/g, '&').replace(/\\\//g, '/').replace(/%2B/gi, '+');
+  const mails = [...all(/mailto:([^"'?\s<>&]+)/gi, s), ...all(/data-cfemail=["']([0-9a-f]+)["']/gi, s).map(cfMail), ...all(/([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/gi, s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' '))];
+  const tel = all(/href=["']tel:([^"']+)["']/gi, s).map(x => phone(x, country)).find(Boolean);
+  return {
+    whatsapp: mostUsed(all(/(?:wa\.me\/|whatsapp(?:\.com|:\/)\/send\/?\?(?:[^"'\s]*&)?phone=)\+?(\d{8,15})/gi, s)),
+    email: mostUsed(mails.map(m => { try { return decodeURIComponent(m).trim().toLowerCase(); } catch (e) { return ''; } }).filter(m => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(m) && !JUNK_MAIL.test(m))),
+    instagram: mostUsed(all(/instagram\.com\/([A-Za-z0-9_.]{2,30})/gi, s).map(h => igHandle(h).toLowerCase()).filter(h => h && !JUNK_IG.test(h))),
+    facebook: (p => p ? 'https://www.facebook.com/' + p : '')(mostUsed(all(/((?:www\.|m\.|[a-z]{2}-[a-z]{2}\.)?facebook\.com\/[^"'\s<>\\)]+)/gi, s).map(fbPage).filter(p => p && !JUNK_IG.test(p)))),
+    phone: tel ? '+' + tel.digits : '',
+  };
+}
+
+async function audit(site, lead = {}, country = '') {
   const siteAt = new Date().toISOString().slice(0, 10);
   const url = /^https?:\/\//i.test(site) ? site : 'https://' + site;
   const facts = [];
@@ -90,8 +110,9 @@ async function audit(site, lead = {}) {
   const bookUrl = [...links, ...routes].find(u => RE.bookPath.test(new URL(u).pathname) && !/contact/i.test(u))
     || [...links, ...routes].find(u => RE.bookPath.test(new URL(u).pathname));
   const priceUrl = [...links, ...routes].find(u => RE.pricePath.test(new URL(u).pathname));
+  const contactUrl = [...links, ...routes].find(u => u !== bookUrl && /contact|joindre|اتصل|تواصل|%D8%A7%D8%AA%D8%B5%D9%84|%D8%AA%D9%88%D8%A7%D8%B5%D9%84/i.test(new URL(u).pathname));
   const extra = {};
-  await Promise.all([['book', bookUrl], ['price', priceUrl]].filter(([, u]) => u).map(([k, u]) =>
+  await Promise.all([['book', bookUrl], ['price', priceUrl], ['contact', contactUrl]].filter(([, u]) => u).map(([k, u]) =>
     get(u, 10e3).then(r => { if (r.ok) extra[k] = r.text; }).catch(() => {})));
   const pages = code + '\n' + (extra.book || '') + '\n' + (extra.price || '');
 
@@ -152,12 +173,12 @@ async function audit(site, lead = {}) {
 
   // 6) Ad vs site: where the running ad sends people
   if (lead.adCta && !/موقع/.test(lead.adCta)) facts.push(`الإعلان يودي لـ${lead.adCta}، ماشي للموقع`);
-  return { siteAt, siteCheck: facts.join(' | ').slice(0, 1400) };
+  return { siteAt, siteCheck: facts.join(' | ').slice(0, 1400), contacts: contactsIn(pages + '\n' + (extra.contact || ''), country) };
 }
 
 async function auditMany(leads) {
-  const out = await Promise.all(leads.map(l => audit(l.website, l).then(r => [l.id, r]).catch(e => [l.id, { siteAt: new Date().toISOString().slice(0, 10), siteCheck: '' }])));
+  const out = await Promise.all(leads.map(l => audit(l.website, l, countryOf(l)).then(r => [l.id, r]).catch(e => [l.id, { siteAt: new Date().toISOString().slice(0, 10), siteCheck: '' }])));
   return Object.fromEntries(out);
 }
 
-module.exports = { audit, auditMany };
+module.exports = { audit, auditMany, contactsIn };

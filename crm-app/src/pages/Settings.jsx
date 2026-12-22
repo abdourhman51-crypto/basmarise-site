@@ -1,99 +1,74 @@
-import { useEffect, useState } from 'react';
-import { Bell, Smartphone, ExternalLink, LogOut, Save } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, Smartphone, ExternalLink, LogOut, Save, MessageCircle } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { Card, Field, Input, Select, Button, useToast } from '../ui.jsx';
+import { Card, Chip, Field, Input, Button, useToast } from '../ui.jsx';
 import { api } from '../api.js';
-import { DEFAULT_MEET } from '../lib.js';
+import { WA_HOW } from '../channels.jsx';
+import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, isPhone, ls } from '../lib.js';
 
-const pick = s => ({
-  name: s.name || '',
-  goal: String(s.goal || 10),
-  start: s.start || '',
-  meet: s.meet || DEFAULT_MEET,
-  market: s.market || 'الجزائر',
-});
+const pick = s => ({ name: s.name || '', total: String(s.total || 100), meet: s.meet || DEFAULT_MEET, market: s.market || DZ_MARKET });
+
+// Kept on this device only: a phone and a computer don't open WhatsApp the same way.
+function WhatsApp() {
+  const [how, setHow] = useState(() => ls.get('crm.wa')), pickHow = v => { ls.set('crm.wa', v); setHow(v); };
+  return (
+    <Card className="space-y-3">
+      <div className="flex gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wa/10 text-wa"><MessageCircle className="size-5" /></span>
+        <div><h2 className="font-extrabold">كيفاش يتحل واتساب</h2><p className="mt-0.5 text-sm text-muted">خليها على تلقائي. إذا واتساب ما يتحلش كي تضغط «ابعث» جرب وحدة أخرى. تتبدل في هاذ الجهاز برك</p></div>
+      </div>
+      <div className="flex flex-wrap gap-2">{[['', 'تلقائي'], ...Object.entries(WA_HOW).filter(([k]) => k !== 'desktop' || !isPhone())].map(([v, t]) => <Chip key={v} selected={how === v} aria-pressed={how === v} onClick={() => pickHow(v)}>{t}</Chip>)}</div>
+    </Card>
+  );
+}
 
 export default function Settings() {
-  const { settings, saveSettings } = useStore();
-  const toast = useToast();
-  const [form, setForm] = useState(() => pick(settings));
-  const [saving, setSaving] = useState(false);
-
-  // load saved values once the store has them
-  useEffect(() => { setForm(pick(settings)); }, [settings]);
-
-  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+  const { settings, saveSettings } = useStore(), toast = useToast();
+  const [form, setForm] = useState(() => pick(settings)), [saving, setSaving] = useState(false), touched = useRef(false);
+  useEffect(() => { if (!touched.current) setForm(pick(settings)); }, [settings]); // saved values arrive late: never over what is being typed
+  const put = (k, v) => { touched.current = true; setForm(f => ({ ...f, [k]: v })); }, set = k => e => put(k, e.target.value);
 
   const submit = async e => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await saveSettings({ ...form, goal: String(Math.max(1, Number(form.goal) || 10)) });
-      toast('تحفظ');
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally { setSaving(false); }
+    e.preventDefault(); setSaving(true);
+    try { await saveSettings({ ...form, total: String(Math.min(300, Math.max(1, Math.round(Number(form.total)) || 100))) }); touched.current = false; toast('تحفظ'); }
+    catch (err) { toast(err.message, 'error'); } finally { setSaving(false); }
   };
-
-  const logout = async () => { try { await api('logout', { body: {} }); } catch {} location.reload(); };
+  const logout = async () => { try { await api('logout', { body: {} }); } catch { /* the page reloads anyway */ } location.reload(); };
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-2xl font-extrabold">الإعدادات</h1>
-
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-4">
-          <Field label="اسمك في الرسائل">
-            <Input value={form.name} onChange={set('name')} placeholder="مثلاً: عبدالرحمن" autoComplete="off" />
-          </Field>
-          <Field label="هدف الرسائل الجديدة في اليوم" hint="كم رسالة جديدة تحب تبعث كل يوم">
-            <Input type="number" inputMode="numeric" min="1" value={form.goal} onChange={set('goal')} />
-          </Field>
-          <Field label="يوم بداية التحدي" hint="يوم 1 من تحدي الـ 14 يوم، يظهر في صفحة الأرقام">
-            <Input type="date" value={form.start} onChange={set('start')} />
-          </Field>
-          <Field label="رابط الحجز" hint="الرابط اللي ترسله للعيادة لما تتفق معها">
-            <Input type="url" dir="ltr" value={form.meet} onChange={set('meet')} />
-          </Field>
-          <Field label="السوق الافتراضي">
-            <Select value={form.market} onChange={set('market')}>
-              <option value="الجزائر">الجزائر</option>
-              <option value="الخليج">الخليج</option>
-            </Select>
-          </Field>
+          <Field label="اسمك في الرسائل"><Input value={form.name} onChange={set('name')} placeholder="عبد المعز" autoComplete="off" /></Field>
+          <Field label="شحال من رسالة في النهار" hint="الرسائل الجديدة والمتابعات مع بعض"><Input type="number" inputMode="numeric" min="1" max="300" value={form.total} onChange={set('total')} /></Field>
+          <div><div className="mb-1.5 text-sm font-bold">وين تحوس على العيادات</div><div className="flex gap-2">{[DZ_MARKET, GULF_MARKET].map(m => <Chip key={m} selected={form.market === m} aria-pressed={form.market === m} onClick={() => put('market', m)}>{m}</Chip>)}</div></div>
+          <Field label="رابط حجز المكالمة" hint="للعيادات الخليجية كي يوافقو على المكالمة"><Input type="url" dir="ltr" value={form.meet} onChange={set('meet')} /></Field>
         </Card>
         <Button type="submit" loading={saving} className="w-full"><Save className="size-5" />حفظ</Button>
       </form>
 
+      <WhatsApp />
+
       <Card className="flex gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-teal/15 text-brand"><Bell className="size-5" /></span>
-        <div>
-          <h2 className="font-extrabold">الإشعارات</h2>
-          <p className="mt-1 text-base leading-relaxed text-muted">الملخص اليومي يوصلك في تيليجرام 8:30 الصبح و9 الليل، وإشعار كي يكمّل البحث على العيادات وكي ترد عيادة في إنستغرام.</p>
-        </div>
+        <div><h2 className="font-extrabold">الإشعارات</h2><p className="mt-0.5 text-sm leading-relaxed text-muted">ملخص النهار يوصلك في تيليجرام على 8:30 الصبح و9 الليل بتوقيت السعودية، وإشعار كي يكمل البحث وكي ترد عليك عيادة في واتساب ولا إنستغرام</p></div>
       </Card>
 
       <Card className="space-y-3">
         <div className="flex gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue/10 text-blue"><Smartphone className="size-5" /></span>
-          <div>
-            <h2 className="font-extrabold">تطبيق على التيليفون</h2>
-            <p className="mt-1 text-sm text-muted">حطّ الـ CRM في الشاشة الرئيسية وافتحه مثل التطبيق.</p>
-          </div>
+          <div><h2 className="font-extrabold">حطو في التيليفون كيما تطبيق</h2><p className="mt-0.5 text-sm text-muted">يتحل بضغطة وحدة من الشاشة الرئيسية</p></div>
         </div>
-        <ul className="space-y-2 text-base leading-relaxed">
-          <li className="rounded-2xl bg-sand p-3"><b>أندرويد (Chrome):</b> اضغط ⋮ فوق، ثم "إضافة للشاشة الرئيسية".</li>
-          <li className="rounded-2xl bg-sand p-3"><b>آيفون (Safari):</b> اضغط زر المشاركة، ثم "إضافة للشاشة الرئيسية".</li>
+        <ul className="space-y-2 text-sm leading-relaxed">
+          <li className="rounded-2xl bg-sand p-3"><b>أندرويد (كروم):</b> اضغط ⋮ الفوق ومن بعد «إضافة إلى الشاشة الرئيسية»</li>
+          <li className="rounded-2xl bg-sand p-3"><b>آيفون (سفاري):</b> اضغط زر المشاركة ومن بعد «إضافة إلى الشاشة الرئيسية»</li>
         </ul>
       </Card>
 
-      <Card className="flex flex-col gap-2">
-        <a href="/crm-classic/" className="flex min-h-11 items-center gap-3 rounded-2xl px-2 font-bold text-navy hover:bg-sand">
-          <ExternalLink className="size-5 text-brand" />النسخة القديمة
-        </a>
-        <button onClick={logout} className="flex min-h-11 items-center gap-3 rounded-2xl px-2 font-bold text-red-700 hover:bg-red-50">
-          <LogOut className="size-5" />خروج
-        </button>
+      <Card className="flex flex-col gap-1 !p-2">
+        <a href="/crm-classic/" className="flex min-h-12 items-center gap-3 rounded-2xl px-3 font-bold hover:bg-sand"><ExternalLink className="size-5 text-brand" />النسخة القديمة</a>
+        <button onClick={logout} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 font-bold text-red-700 hover:bg-red-50"><LogOut className="size-5" />خروج</button>
       </Card>
     </div>
   );
