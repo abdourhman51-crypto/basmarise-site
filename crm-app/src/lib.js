@@ -4,7 +4,7 @@ import C from '../../api/_lib/clinic.js';
 
 export const {
   DZ_MARKET, GULF_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
-  today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf, marketOf, isDZ, contactsOf, channelsOf, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, phone, countryOf, url,
+  today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf, marketOf, isDZ, contactsOf, channelsOf, waState, numbersOf, noWa, fbPage, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, phone, countryOf, url,
   human, myName, NO_SITE_CLAIM, hooksOf, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, hasDrafts, wrongDialect, dialectOk,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, insights, applyMark,
 } = C;
@@ -58,7 +58,7 @@ export const researchStale = l => !l?.mapsAt || daysSince(l.mapsAt) > 30;
 export const adsStale = l => adsState(l) === 'unknown' || daysSince(l.adsAt) > 7;
 
 // Everything a mark can change on a clinic: what must be put back when it is undone.
-export const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead'];
+export const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo'];
 export const touchedOf = l => Object.fromEntries(TOUCHED.map(k => [k, l[k] || '']));
 
 // full-row snapshot restore: keys that exist now but not in the snapshot are blanked (the server merges)

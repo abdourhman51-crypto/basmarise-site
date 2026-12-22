@@ -29,7 +29,7 @@ async function mark(b) {
   if (!WHATS.includes(b.what)) throw Object.assign(new Error('خطوة مش معروفة'), { status: 400 });
   const day = await dayOf(b.day);
   const m = { what: b.what, day, ch: C.CH[b.ch] ? b.ch : '', version: ['أ', 'ب', 'ج'].includes(b.version) ? b.version : '', line: cut(b.line, 600), lineSrc: cut(b.lineSrc, 300),
-    next: isDay(b.next), callAt: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(b.callAt || '') ? b.callAt : '', text: cut(b.text, 2000), said: cut(b.said, 900) };
+    page: !!b.page, num: String(b.num || '').replace(/\D/g, '').slice(0, 15), next: isDay(b.next), callAt: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(b.callAt || '') ? b.callAt : '', text: cut(b.text, 2000), said: cut(b.said, 900) };
   let out;
   const lead = await updateOne('leads', String(b.id || ''), r => {
     out = C.applyMark(r, m);
@@ -41,16 +41,17 @@ async function mark(b) {
 }
 
 // Takes one mark back. `before` = the clinic's fields as they were. Does nothing when something new happened since (a reply).
-const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead'];
+const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo'];
 async function unmark(b) {
   const day = await dayOf(b.day), before = b.before || {}, was = k => cut(before[k], 4000);
   let state = '';
   const lead = await updateOne('leads', String(b.id || ''), r => {
     const cur = k => String(r[k] ?? '').trim();
-    if (TOUCHED.every(k => cur(k) === was(k))) { state = 'already'; return null; }
+    if (TOUCHED.every(k => ['waOk', 'waNo'].includes(k) || cur(k) === was(k))) { state = 'already'; return null; }
     if ((b.stage && cur('stage') !== b.stage) || (b.what !== 'replied' && cur('replyAt') !== was('replyAt'))) { state = 'moved'; return null; }
     state = 'undone';
-    for (const k of TOUCHED) if (k !== 'notes' || cur('notes').startsWith(was('notes'))) r[k] = was(k);
+    const keep = k => (k === 'notes' && !cur('notes').startsWith(was('notes'))) || (['waOk', 'waNo'].includes(k) && (!(k in before) || cur('waAt'))); // a number we looked up stays known
+    for (const k of TOUCHED) if (!keep(k)) r[k] = was(k);
     r.updated = new Date().toISOString();
     return r;
   });
@@ -87,7 +88,7 @@ async function inbound({ instagram, email, whatsapp, text, channel, conversation
     const st = r.stage || C.NEW, only = C.isAutoReply(said) ? 'رد تلقائي' : st === C.LOST && (C.isThanks(said) || (r.replyAt && !r.next && C.guessReply(said) === 'no')) ? 'رد' : ''; // a goodbye, or a second "no"
     auto = !!only; field = '';
     const next = only ? { ...r, notes: [r.notes, `${day}: ${only} (${channel || C.CH[ch].label}): ${said.slice(0, 160)}`].filter(Boolean).join('\n').slice(-3800) }
-      : (x => { field = x.field; return x.row; })(C.applyMark(r, { what: 'replied', day, at, text: said || 'بعثو صورة ولا صوت', ch }));
+      : (x => { field = x.field; return x.row; })(C.applyMark(r, { what: 'replied', day, at, text: said || 'بعثو صورة ولا صوت', ch, wa }));
     if (conversationId) next.dm = cut(conversationId, 80);
     return { ...next, updated: at };
   });
@@ -108,7 +109,7 @@ async function outbound({ whatsapp, text }) {
   const lead = await updateOne('leads', hit.id, r => {
     const st = r.stage || C.NEW, due = (!r.next || r.next <= day) && !(r.fuAt >= day), waits = C.repliesWaiting([r]).length > 0;
     const what = st === C.NEW ? 'sent' : st === C.SENT ? (due ? 'follow' : '') : waits ? 'answered' : [C.REPLIED, C.OFFER].includes(st) && due && !(r.later > day) && r.lastTouch !== day ? 'nudge' : '';
-    out = what ? C.applyMark(r, { what, day, ch: 'wa', said }) : { row: { ...r, lastTouch: day, ...(said ? { said } : {}) }, field: '' };
+    out = what ? C.applyMark(r, { what, day, ch: 'wa', said, wa }) : { row: { ...r, lastTouch: day, waOk: wa, ...(said ? { said } : {}) }, field: '' };
     return { ...out.row, updated: new Date().toISOString() };
   });
   if (!lead) return { matched: false, firstSend: false, lead: null };

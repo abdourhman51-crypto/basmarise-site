@@ -20,6 +20,7 @@ export const find = params => api('find', { body: params });
 export const adcheck = ids => api('adcheck', { body: { ids } });
 // Google Maps research (Apify). write: messages are written when the facts are in.
 export const research = (ids, opts = {}) => api('research', { body: { ids, ...opts } });
-// Reads the clinics' own websites for WhatsApp, email and Instagram (free, runs after the answer).
-export const contacts = ids => api('contacts', { body: { ids } });
+// Finds how to reach clinics: their own websites, then the number they really use on WhatsApp (runs after the answer).
+// force = one clinic, now, its Facebook page first.
+export const contacts = (ids, opts = {}) => api('contacts', { body: { ids, ...opts } });
 export const sendEmail = body => api('email', { body });

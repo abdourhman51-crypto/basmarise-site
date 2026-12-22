@@ -53,8 +53,9 @@ function onePhone(raw, hint) {
   return null; // not a number we can open safely
 }
 // A field can hold two numbers ("0555… / 021…"): the first mobile wins, else the first valid one.
+const phonesIn = (raw, hint) => String(raw || '').split(/[/|,;،\n]|\s(?:ou|et|أو|او|و|-)\s/).map(p => onePhone(p, hint)).filter(Boolean);
 function phone(raw, hint) {
-  const all = String(raw || '').split(/[/|,;،\n]|\s(?:ou|et|أو|او|و|-)\s/).map(p => onePhone(p, hint)).filter(Boolean);
+  const all = phonesIn(raw, hint);
   return all.find(x => x.mobile) || all[0] || null;
 }
 
@@ -116,7 +117,7 @@ const CH = {
   sms: { label: 'رسالة نصية', name: 'رسالة نصية', msg: true, cap: 30, rank: 2, off: 'الرقم ما يخدمش' },
   tel: { label: 'اتصال', name: 'مكالمة', rank: 1.5, cap: 99, off: 'الرقم ما يخدمش' },
   web: { label: 'الموقع', name: 'الموقع', copy: true, rank: 1, cap: 99, off: 'الموقع ما يخدمش' },
-  fb: { label: 'صفحة فيسبوك', name: 'فيسبوك', rank: 0, cap: 99, off: 'الصفحة ما تتحلش' },
+  fb: { label: 'صفحة فيسبوك', name: 'فيسبوك', copy: true, rank: 0, cap: 99, off: 'الصفحة ما تتحلش' },
   map: { label: 'الخريطة', name: 'الخريطة', rank: 0, cap: 99, off: '' },
 };
 const CH_ORDER = ['wa', 'ms', 'ig', 'em', 'sms', 'tel', 'web', 'fb', 'map'];
@@ -148,43 +149,61 @@ function fbPage(v) {
 }
 const email = v => { const m = String(v || '').trim().toLowerCase().match(/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/); return m ? m[0] : ''; };
 
+// A phone number is not always on WhatsApp. waOk = a number with proof (the WhatsApp button of their page, or a live check),
+// waNo = numbers a check, or the owner, said are not on WhatsApp. A clinic that answered us on WhatsApp needs no other proof.
+const digitsOf = v => String(v || '').replace(/\D/g, '');
+const noWa = l => String((l && l.waNo) || '').split(',').map(digitsOf).filter(Boolean);
+const numbersOf = l => { const hint = countryOf(l); return [...new Set([l.whatsapp, l.phone].flatMap(v => phonesIn(v, hint)).map(x => x.digits))]; };
+// 'yes' | 'no' | 'unknown', '' without any number
+function waState(l) {
+  const n = contactsOf(l).wa;
+  return !n ? '' : digitsOf(l.waOk) === n ? 'yes' : noWa(l).includes(n) ? 'no' : chOf(l.channel) === 'wa' && gotReply(l) ? 'yes' : 'unknown';
+}
+
 // Everything we know, cleaned and ready to open. Each value is '' when that way doesn't exist.
 function contactsOf(l) {
   const hint = countryOf(l), ph = phone(l.phone, hint), w = phone(l.whatsapp, hint);
   // the finder and the old form copied the phone into whatsapp: a landline that got there that way is not a WhatsApp number
   const copied = w && ph && w.digits === ph.digits;
-  const wa = w && !(copied && w.mobile === false) ? w : (ph && ph.mobile !== false ? ph : null);
+  const maybe = [w && !(copied && w.mobile === false) ? w.digits : '', ph && ph.mobile !== false ? ph.digits : ''].filter(Boolean), bad = noWa(l);
+  const wa = digitsOf(l.waOk) || maybe.find(d => !bad.includes(d)) || maybe[0] || '';
   const mob = [ph, w].find(x => x && x.mobile);
   const site = /(^|\/\/|\.)(instagram|facebook|fb|linktr)\.(com|me|ee)/i.test(l.website || '') ? '' : url(l.website);
   const book = site && (String(l.siteCheck || '').match(/صفحة حجز موعد \((\/[^)\s]+)\)/) || [])[1];
   const fb = url(l.facebook) && /facebook\.com|fb\.(com|me)/i.test(l.facebook) ? url(l.facebook) : fbPage(l.facebook) ? 'https://www.facebook.com/' + fbPage(l.facebook) : '';
   let web = site; if (book) { try { web = new URL(book, site).href; } catch (e) { /* keep the home page */ } }
   return {
-    wa: wa ? wa.digits : '', ms: fbPage(l.facebook) || fbPage(/facebook\.com/i.test(l.website || '') ? l.website : ''), ig: igHandle(l.instagram) || igHandle(/instagram\.com/i.test(l.website || '') ? l.website : ''),
+    wa, ms: fbPage(l.facebook) || fbPage(/facebook\.com/i.test(l.website || '') ? l.website : ''), ig: igHandle(l.instagram) || igHandle(/instagram\.com/i.test(l.website || '') ? l.website : ''),
     em: email(l.email), sms: mob && mob.country === 'DZ' ? mob.digits : '', // the owner's phone is Algerian: texts to the Gulf cost too much
     tel: (ph || w || {}).digits || '', web, fb, map: url(l.maps),
   };
 }
 const deadOf = l => String((l && l.dead) || '').split(',').map(s => s.trim()).filter(Boolean);
-// All the ways to reach the clinic, in the order we show them: [{ k, label, msg, dead }]
+// All the ways to reach the clinic, in the order we show them: [{ k, label, msg, dead, sure }]. sure = false: a phone number nobody
+// has seen on WhatsApp yet. It stays possible, after the channels that surely work.
 function channelsOf(l) {
-  const c = contactsOf(l), dead = deadOf(l);
-  return CH_ORDER.filter(k => c[k]).map(k => ({ k, ...CH[k], dead: dead.includes(k) }));
+  const c = contactsOf(l), dead = deadOf(l), wa = waState(l);
+  return CH_ORDER.filter(k => c[k]).map(k => ({ k, ...CH[k], dead: dead.includes(k) || (k === 'wa' && wa === 'no'), sure: k !== 'wa' || wa === 'yes' }));
 }
 // The best way for this clinic now. usage = messages already sent today per channel; prefer = the channel we already talk on.
 function pickChannel(l, { usage = {}, prefer = '', caps = {} } = {}) {
   const cta = String(l.adCta || ''), live = channelsOf(l).filter(c => !c.dead && !['fb', 'map'].includes(c.k));
-  const score = c => c.rank + (c.k === prefer ? 20 : 0) + (c.msg && cta.includes(c.label) ? 2 : 0) - (c.msg && num(usage[c.k]) >= (caps[c.k] || c.cap) ? 10 : 0);
+  const score = c => c.rank - (c.sure ? 0 : 2) + (c.k === prefer ? 20 : 0) + (c.msg && cta.includes(c.label) ? 2 : 0) - (c.msg && num(usage[c.k]) >= (caps[c.k] || c.cap) ? 10 : 0);
   return live.sort((a, b) => score(b) - score(a)).map(c => c.k)[0] || '';
 }
 const reachable = l => channelsOf(l).some(c => !c.dead && (c.msg || c.k === 'tel'));
 
 // The address that opens the app on this clinic with the message written. how: 'app' (phone), 'desktop', or '' (plain web link).
+// Messenger on Android: the plain m.me link is taken by Facebook Lite when it is installed, so the address names the Messenger app
+// itself ('app' = its m.me link, 'thread' = its own address, for pages known by number). Without Messenger the plain link opens.
 function linkFor(k, l, text, how) {
   const c = contactsOf(l), t = encodeURIComponent(text || ''), id = encodeURIComponent(c[k] || '');
   if (!c[k]) return '';
   if (k === 'wa') return how === 'app' ? `whatsapp://send?phone=${id}${t && '&text=' + t}` : how === 'desktop' ? `https://web.whatsapp.com/send?phone=${id}${t && '&text=' + t}` : `https://wa.me/${id}${t && '?text=' + t}`;
-  if (k === 'ms') return `https://m.me/${id}${t && '?text=' + t}`;
+  if (k === 'ms') {
+    const web = `https://m.me/${id}${t && '?text=' + t}`, inApp = (path, scheme) => `intent://${path}#Intent;scheme=${scheme};package=com.facebook.orca;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+    return how === 'thread' && /^\d+$/.test(c.ms) ? inApp('user-thread/' + id, 'fb-messenger') : how === 'app' || how === 'thread' ? inApp(web.slice(8), 'https') : web;
+  }
   if (k === 'ig') return `https://ig.me/m/${id}`;
   if (k === 'em') return `mailto:${c.em}?subject=${encodeURIComponent(emailSubject(l))}${t && '&body=' + t}`;
   if (k === 'sms') return `sms:+${id}${t && '?&body=' + t}`;
@@ -560,6 +579,9 @@ function applyMark(l, m = {}) {
   const note = t => { r.notes = [l.notes, `${day}: ${t}`].filter(Boolean).join('\n').slice(-3800); };
   const used = () => { if (CH[m.ch]) r.channel = CH[m.ch].name; ['version', 'line', 'lineSrc'].forEach(k => { if (m[k]) r[k] = String(m[k]); }); };
   if (m.said) r.said = String(m.said).slice(0, 900); // our last words to them: needed to answer well when they reply
+  // a message that left on WhatsApp proves the number (m.wa = the number WhatsApp itself reported). m.page: sent from their Facebook page, maybe to another number
+  const onWa = digitsOf(m.wa) || (m.ch === 'wa' && !m.page && ['sent', 'follow', 'nudge', 'answered'].includes(m.what) ? contactsOf(l).wa : '');
+  if (onWa) { r.waOk = onWa; r.waNo = noWa(l).filter(n => n !== onWa).join(','); r.dead = deadOf(l).filter(k => k !== 'wa').join(','); }
   const again = String(l.fuAt || '') >= day;
   switch (m.what) {
     case 'sent':
@@ -605,8 +627,15 @@ function applyMark(l, m = {}) {
     case 'won': Object.assign(r, { stage: WON, answered: '1', next: '', later: '', lastTouch: day }); return done();
     case 'no': if (st !== LOST) { Object.assign(r, { stage: LOST, answered: '1', next: '', later: '', lastTouch: day }); note('قالو لا، ما نعاودوش نراسلوهم'); } return done();
     case 'reject': if (st !== LOST) { Object.assign(r, { stage: LOST, next: '' }); note('مش مناسبة'); } return done();
-    case 'dead': r.dead = [...new Set([...deadOf(l), m.ch])].filter(k => CH[k]).join(','); return done();
-    case 'undead': r.dead = deadOf(l).filter(k => k !== m.ch).join(','); return done();
+    case 'dead': {
+      const n = m.ch === 'wa' ? digitsOf(m.num) || contactsOf(l).wa : ''; // num = the number they tried
+      if (n) {
+        r.waNo = [...new Set([...noWa(l), n])].join(','); if (digitsOf(l.waOk) === n) r.waOk = '';
+        const other = contactsOf(r).wa; if (other && !noWa(r).includes(other)) return done(); // that number has no WhatsApp, they still have another one to try
+      }
+      r.dead = [...new Set([...deadOf(l), m.ch])].filter(k => CH[k]).join(','); return done();
+    }
+    case 'undead': r.dead = deadOf(l).filter(k => k !== m.ch).join(','); if (m.ch === 'wa') r.waNo = ''; return done(); // the owner knows better
     default: return done();
   }
 }
@@ -614,7 +643,7 @@ function applyMark(l, m = {}) {
 module.exports = {
   DZ_MARKET, GULF_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
-  phone, samePhone, countryOf, cityCountry, marketOf, isDZ, contactsOf, channelsOf, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
+  phone, samePhone, countryOf, cityCountry, marketOf, isDZ, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
   dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, linesOf, autoHook, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, insights, applyMark,
 };

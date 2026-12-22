@@ -6,10 +6,11 @@ import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Texta
 import { ai, del, research } from '../api.js';
 import {
   LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, hasDrafts, wrongDialect, adsLibUrl, adsState,
-  researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, reachable, pickChannel, chOf, contactsOf,
+  researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, reachable, pickChannel, chOf, contactsOf, waState,
 } from '../lib.js';
-import { kindOf, modeOf, waysOf } from '../flow.js';
-import { hrefOf, LOOK, shownAs } from '../channels.jsx';
+import { kindOf, modeOf, optionsFor, stepsFor, waysOf } from '../flow.js';
+import { hrefOf, LOOK, markOf, shownAs, useTrip } from '../channels.jsx';
+import { AskSent, WaCheck } from '../ask.jsx';
 import { useStage } from '../stage.jsx';
 import { ResearchFacts } from '../research.jsx';
 import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
@@ -64,25 +65,37 @@ const Section = ({ icon: Icon, title, right, children }) => (
 
 // Every way to reach them, with what we know for each. A press opens the send page on this clinic and this channel.
 function Ways({ lead }) {
-  const { mark } = useStore(), kind = kindOf(lead), c = contactsOf(lead);
+  const { mark, findWa, settings } = useStore(), toast = useToast(), kind = kindOf(lead), c = contactsOf(lead), sure = waState(lead) === 'yes';
+  const [ask, setAsk] = useState(null), trip = useTrip(setAsk);
+  // their Facebook page can be where the message is sent from: it is copied, and we ask on the way back
+  const openPage = () => {
+    const opt = optionsFor(kind, lead, { version: lead.version, name: settings.name })[0] || {}, text = opt.text || '';
+    if (text) copyText(text).then(ok => ok && toast('نسخنا الرسالة'));
+    trip.start({ id: lead.id, name: lead.business, kind, ch: 'fb', was: markOf(lead), steps: stepsFor(kind, lead, { ch: 'fb', text, opt }) });
+  };
+  const sent = t => { mark(t.id, t.steps); if (t.ch === 'wa') findWa(t.id).catch(() => { /* a bonus */ }); setAsk(null); toast('تسجلت'); };
   const see = { ig: igProfile(lead.instagram) || igProfile(c.ig), web: c.web, fb: c.fb, ms: c.fb, map: c.map };
   const act = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-4 text-sm font-bold';
   return (
+    <>
     <ul className="divide-y divide-navy/5">
       {waysOf(lead).map(w => {
         const { icon: I, soft, solid } = LOOK[w.k], only = ['fb', 'map'].includes(w.k), shown = shownAs(w.k, lead), link = !only && see[w.k];
-        const name = <><b className={`block text-sm ${w.dead ? 'text-muted line-through' : ''}`}>{w.label}</b><bdi dir="ltr" className={`block truncate text-end text-sm text-muted ${link ? 'underline' : ''}`}>{w.dead && !link ? w.off : shown}</bdi></>;
+        const name = <><b className={`block text-sm ${w.dead ? 'text-muted line-through' : ''}`}>{w.label}{w.k === 'wa' && sure && <span className="text-wa"> ✓ مؤكد</span>}</b><bdi dir="ltr" className={`block truncate text-end text-sm text-muted ${link ? 'underline' : ''}`}>{w.dead && !link ? w.off : shown}</bdi></>;
         return (
           <li key={w.k} data-ch={w.k} className="flex min-h-14 items-center gap-3 py-1.5">
             <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${w.dead ? 'bg-sand text-muted' : soft}`}><I className="size-5" /></span>
             {link ? <a href={link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">{name}</a> : <span className="min-w-0 flex-1">{name}</span>}
             {w.dead ? <button type="button" onClick={() => mark(lead.id, { what: 'undead', ch: w.k })} className={`${act} border border-navy/10`}>رجعها</button>
-              : only || !kind ? <a href={hrefOf(w.k, lead, '')} target={['tel', 'sms', 'em'].includes(w.k) ? undefined : '_blank'} rel="noopener noreferrer" className={`${act} border border-navy/10`}>{w.k === 'tel' ? 'اتصل' : 'حل'}</a>
+              : only || !kind ? <a href={hrefOf(w.k, lead, '')} onClick={w.k === 'fb' && kind ? openPage : undefined} target={['tel', 'sms', 'em'].includes(w.k) ? undefined : '_blank'} rel="noopener noreferrer" className={`${act} border border-navy/10`}>{w.k === 'tel' ? 'اتصل' : 'حل'}</a>
               : <Link to={`/focus/${modeOf(lead)}/${lead.id}?ch=${w.k}`} className={`${act} ${solid} text-white`}>{w.k === 'tel' ? 'اتصل' : 'ابعث'}</Link>}
           </li>
         );
       })}
     </ul>
+    <WaCheck lead={lead} />
+    <Sheet open={!!ask} onClose={() => setAsk(null)} title={lead.business || 'العيادة'}>{ask && <AskSent trip={ask} onYes={sent} onNo={() => setAsk(null)} />}</Sheet>
+    </>
   );
 }
 

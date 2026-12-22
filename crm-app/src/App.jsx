@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from './api.js';
 import { StoreProvider, useStore } from './store.jsx';
-import { CH } from './lib.js';
-import { endTrip, leftTrip } from './channels.jsx';
+import { endTrip, leftTrip, markOf } from './channels.jsx';
+import { AskSent } from './ask.jsx';
 import { Button, Sheet, Spinner, ToastProvider, useToast } from './ui.jsx';
 import Login from './Login.jsx';
 import Layout from './Layout.jsx';
@@ -19,21 +19,26 @@ import Clients from './pages/Clients.jsx';
 
 // The phone closed the CRM while the owner was in WhatsApp: ask once whether that message left, so it is never lost nor sent twice.
 function PendingAsk() {
-  const { leads, loading, mark } = useStore(), nav = useNavigate(), toast = useToast();
+  const { leads, loading, mark, dropCh, findWa } = useStore(), nav = useNavigate(), toast = useToast();
   const [trip, setTrip] = useState(leftTrip);
   if (!trip || loading) return null;
   const lead = leads.find(l => l.id === trip.id), close = () => { endTrip(); setTrip(null); };
-  if (!lead) return null;
+  if (!lead || (trip.ch !== 'tel' && trip.was && markOf(lead) !== trip.was)) return null; // already seen by the server
   const call = trip.ch === 'tel';
   return (
-    <Sheet open onClose={close} title={call ? 'كلمتهم؟' : 'بعثتها؟'}>
-      <p className="mb-4 text-lg leading-relaxed">{call ? `كنت تعيط لـ ${lead.business}` : `كنت تبعث لـ ${lead.business} في ${(CH[trip.ch] || {}).label || 'القناة'}`}</p>
-      <div className="flex gap-2">
-        {call
-          ? <Button size="lg" className="flex-[2]" onClick={() => { close(); nav(`/focus/go/${lead.id}?ch=tel`); }}>إيه، نسجل واش صرا</Button>
-          : <Button size="lg" className="flex-[2]" onClick={() => { mark(trip.id, trip.steps); close(); toast('تسجلت'); }}>إيه، بعثتها</Button>}
-        <Button size="lg" variant="ghost" className="flex-1" onClick={close}>لا</Button>
-      </div>
+    <Sheet open onClose={close} title={lead.business || 'آخر عيادة'}>
+      {call ? (
+        <>
+          <p className="mb-4 text-lg leading-relaxed">كنت تعيطلهم. كلمتهم؟</p>
+          <div className="flex gap-2">
+            <Button size="lg" className="flex-[2]" onClick={() => { close(); nav(`/focus/go/${lead.id}?ch=tel`); }}>إيه، نسجل واش صرا</Button>
+            <Button size="lg" variant="ghost" className="flex-1" onClick={close}>لا</Button>
+          </div>
+        </>
+      ) : (
+        <AskSent trip={trip} onNo={close} onDead={k => { dropCh(lead.id, k); close(); toast('تسجلت'); }}
+          onYes={t => { mark(t.id, t.steps); if (t.page && t.ch === 'wa') findWa(t.id).catch(() => {}); close(); toast('تسجلت'); }} />
+      )}
     </Sheet>
   );
 }

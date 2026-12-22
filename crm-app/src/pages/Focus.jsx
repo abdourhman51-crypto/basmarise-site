@@ -3,14 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { X, SkipForward, Undo2, PartyPopper, MessageCircle, CloudOff, ArrowLeft } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { capsFor, CH, chOf, cnt, pickChannel, usageOf } from '../lib.js';
+import { capsFor, CH, chOf, cnt, pickChannel, today, usageOf } from '../lib.js';
 import { buildQueue, dayRow, doneOf, stale, target } from '../flow.js';
-import { Channels, useTrip } from '../channels.jsx';
+import { Channels, markOf, useTrip } from '../channels.jsx';
 import Composer from '../composer.jsx';
 import Supply from '../supply.jsx';
 import { Button, Card, ProgressBar, Spinner, useToast } from '../ui.jsx';
-
-const AWAY = 4000; // shorter than this, nobody had the time to send a message: we ask
 
 function Finish({ list, sent, again, more }) {
   const { due, outreach, settings } = useStore();
@@ -41,7 +39,7 @@ function Finish({ list, sent, again, more }) {
 
 export default function Focus() {
   const { mode = 'go', id = '' } = useParams(), [query] = useSearchParams(), nav = useNavigate(), toast = useToast();
-  const store = useStore(), { leads, outreach, settings, loading, error, due, unsaved, mark, undo, refresh } = store;
+  const store = useStore(), { leads, outreach, settings, loading, error, due, unsaved, mark, undo, refresh, sync, dropCh } = store;
   const wantCh = query.get('ch') || '';
   const [round, setRound] = useState(0), [over, setOver] = useState(false);
   const [list, setList] = useState(null), [at, setAt] = useState(0), [hist, setHist] = useState([]), [ask, setAsk] = useState(null);
@@ -50,7 +48,7 @@ export default function Focus() {
   useEffect(() => {
     if (loading) return;
     const q = buildQueue(leads, { outreach, settings, mode, first: round ? '' : id, ch: wantCh, over });
-    setList({ plan, held: q.held, items: q.items.map((x, i) => ({ ...x, key: `${plan}|${i}` })) }); setAt(0); setAsk(null);
+    setList({ plan, held: q.held, items: q.items.map((x, i) => ({ ...x, key: `${plan}|${i}`, at: new Date().toISOString() })) }); setAt(0); setAsk(null);
   }, [loading, plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const made = list && list.plan === plan ? list : null, items = made ? made.items : [];
@@ -65,21 +63,31 @@ export default function Focus() {
     const token = t.steps.length ? mark(t.id, t.steps) : null;
     setHist(h => [...h, { ...t, token }]); after(t.key);
   };
-  const trip = useTrip((t, away) => {
-    const it = now.current.items.find(x => x.key === t.key), l = now.current.leads.find(x => x.id === t.id);
-    if (t.ch === 'tel') return setAsk({ type: 'call', trip: t });
-    if (t.ch !== 'web' && (away >= AWAY || (it && stale(it, l)))) return record(t);
-    setAsk({ type: 'sent', trip: t });
-  });
+  // Back from the other app: opened is not sent, so we ask. Nothing is recorded without the owner's word...
+  const trip = useTrip(t => setAsk({ type: t.ch === 'tel' ? 'call' : 'sent', trip: t }));
+  // ...or without WhatsApp's: when the message really left, the watcher records it and the question goes away by itself.
+  const asking = ask?.type === 'sent' ? ask.trip : null, onWa = asking && ['wa', 'fb'].includes(asking.ch) ? asking.key : '';
+  useEffect(() => {
+    if (!onWa) return;
+    const look = () => sync().catch(() => { /* next time */ }); let n = 0; look();
+    const t = setInterval(() => (++n > 6 ? clearInterval(t) : look()), 4000);
+    return () => clearInterval(t);
+  }, [onWa, sync]);
+  const asked = asking && leads.find(l => l.id === asking.id), seen = !!asked && !!asking.was && markOf(asked) !== asking.was;
+  useEffect(() => {
+    if (!seen) return;
+    setAsk(null); after(asking.key);
+    if (asked.lastTouch === today() && chOf(asked.channel) === 'wa') toast('شفنا رسالتك راحت في واتساب، تسجلت وحدها');
+  }, [seen]); // eslint-disable-line react-hooks/exhaustive-deps
   const back = () => {
     const last = hist[hist.length - 1]; if (!last) return;
     undo(last.token); setHist(h => h.slice(0, -1)); setAsk(null); go(last.key); return last;
   };
   // recorded, but the app said the number has no WhatsApp: take it back and show the same clinic on its next channel
-  const wrong = () => { const last = back(); if (last) { mark(last.id, { what: 'dead', ch: last.ch }); toast(`${CH[last.ch].off}، بدلنا القناة`); } };
+  const wrong = () => { const last = back(); if (last) { const looking = dropCh(last.id, last.ch); toast(looking ? 'سجلناها، ونحوسو على الرقم الصحيح في صفحتهم' : `${CH[last.ch].off}، بدلنا القناة`); } };
   const answer = l => { // a reply came in while we were sending: it goes first
     const key = 'r|' + l.id + '|' + pos;
-    setList(x => ({ ...x, items: [...x.items.slice(0, pos), { id: l.id, kind: 'reply', ch: pickChannel(l, { prefer: chOf(l.channel) }), key }, ...x.items.slice(pos)] })); setAt(pos); setAsk(null);
+    setList(x => ({ ...x, items: [...x.items.slice(0, pos), { id: l.id, kind: 'reply', ch: pickChannel(l, { prefer: chOf(l.channel) }), key, at: new Date().toISOString() }, ...x.items.slice(pos)] })); setAt(pos); setAsk(null);
   };
 
   if (!made) return (

@@ -24,12 +24,12 @@ function sameClinic(lead, p) {
   return norm(lead.business).split(' ').filter(w => w.length >= 4 && !STOP.has(w)).some(w => title.includes(' ' + w + ' ') || title.includes(w));
 }
 
-async function apify(path, body) {
+async function apify(path, body, ms = 25e3) {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new Error('APIFY_TOKEN مازال مش مضاف في Vercel');
   const r = await fetch(`${APIFY}${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`, {
     method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(25e3),
+    signal: AbortSignal.timeout(ms),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Apify: ' + String(j?.error?.message || r.status).slice(0, 160));
@@ -107,4 +107,4 @@ function match(leads, items) {
   return leads.map(l => { const p = bySearch[norm(query(l))]; return { lead: l, place: p && sameClinic(l, p) ? p : null }; });
 }
 
-module.exports = { start, done, match, factsOf, FRESH_DAYS };
+module.exports = { start, done, match, factsOf, apify, FRESH_DAYS };

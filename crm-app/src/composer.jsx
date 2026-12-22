@@ -5,11 +5,12 @@ import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, 
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
-  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, ls, marketOf, DZ_MARKET, num, parseAI, pickChannel, chOf, pickVersion,
+  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, pickVersion,
   plain, seedOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
-import { ChannelPills, hrefOf, LOOK, shownAs, targetOf, WA_HOW, waOther } from './channels.jsx';
+import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, targetOf } from './channels.jsx';
+import { AskSent, WaCheck } from './ask.jsx';
 import { Outcomes } from './steps.jsx';
 import { AdsBadge, AdText } from './ads.jsx';
 import { Badge, Button, Card, Input, Sheet, Textarea, useToast } from './ui.jsx';
@@ -70,14 +71,15 @@ function Known({ lead }) {
 
 // ask = { type: 'sent' | 'call' } when the owner is back and we need their word for it.
 export default function Composer({ item, lead, trip, ask, setAsk, record, skip }) {
-  const { leads, settings, outreach, email, mark, updateLead, setAiPending } = useStore(), toast = useToast();
+  const { leads, settings, outreach, email, mark, updateLead, setAiPending, dropCh, findWa } = useStore(), toast = useToast();
   const kind = item.forced ? kindOf(lead) || 'new' : item.kind, dz = isDZ(lead), t = today();
   const [version] = useState(() => pickVersion(leads, seedOf(lead.id)));
   const day = dayRow(outreach), usage = usageOf(day), caps = capsFor(outreach);
   const all = waysOf(lead), seeOnly = w => ['fb', 'map'].includes(w.k), ways = all.filter(w => !seeOnly(w)), live = ways.filter(w => !w.dead);
   const views = all.filter(seeOnly).map(w => ({ ...w, href: hrefOf(w.k, lead, '') }));
   const best = () => pickChannel(lead, { usage, caps, prefer: chOf(lead.channel) });
-  const [chosen, setCh] = useState(item.ch), ch = live.some(w => w.k === chosen) ? chosen : best();
+  // a WhatsApp number found after the list was made: use it
+  const [chosen, setCh] = useState(() => (!item.forced && lead.waAt > item.at && waState(lead) === 'yes' ? best() : item.ch)), ch = live.some(w => w.k === chosen) ? chosen : best();
   const opts = useMemo(() => optionsFor(kind, lead, { version, name: settings.name }), [kind, lead, version, settings.name]);
   const [i, setI] = useState(0), [edited, setEdited] = useState(null), [editing, setEditing] = useState(false), [sheet, setSheet] = useState(false), [open, setOpen] = useState(false);
   const [subject, setSubject] = useState(''), [busy, setBusy] = useState(false), [stuck, setStuck] = useState(false), [paste, setPaste] = useState('');
@@ -91,13 +93,21 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
   useEffect(() => { if (confirmed && live.some(w => w.k === 'tel')) setCh('tel'); }, [confirmed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = lead.business || 'العيادة';
-  const payload = { key: item.key, id: lead.id, name, kind, ch, steps };
+  const payload = { key: item.key, id: lead.id, name, kind, ch, steps, was: markOf(lead) };
   const leave = () => {
     if (CH[ch].copy) copyText(text).then(ok => { if (!ok) toast('ما قدرناش ننسخو الرسالة، انسخها بيدك', 'error'); });
     trip.start(payload); setStuck(false);
-    if (ch === 'wa') setTimeout(() => trip.waiting() && setStuck(true), 1800);
+    if (otherHow(ch, lead)) setTimeout(() => trip.waiting() && setStuck(true), 1800);
   };
-  const other = waOther(), viaOther = () => { ls.set('crm.wa', other); trip.start(payload); setStuck(false); };
+  const other = otherHow(ch, lead), viaOther = () => { keepHow(ch, other); trip.start(payload); setStuck(false); setAsk(null); };
+  const another = label => other && <a href={hrefOf(ch, lead, text, other)} target={other === 'desktop' ? 'br_wa' : undefined} onClick={viaOther} className="flex min-h-11 items-center justify-center text-sm font-bold text-brand underline">{label} جرب {HOW[ch][other]}</a>;
+  // their Facebook page: the message is copied, and on the way back we ask where it was sent
+  const openView = k => {
+    if (k !== 'fb') return;
+    if (text) copyText(text).then(ok => ok && toast('نسخنا الرسالة'));
+    setStuck(false); setAsk(null); trip.start({ ...payload, ch: 'fb', steps: stepsFor(kind, lead, { ch: 'fb', text, opt, open }) });
+  };
+  const said = t => { setAsk(null); record(t); if (t.page && t.ch === 'wa') findWa(t.id).catch(() => { /* a bonus */ }); }; // the number behind their page's button is needed to recognise their answer
   const sendMail = async () => {
     setBusy(true);
     try {
@@ -106,7 +116,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
       record({ ...payload, steps: steps.slice(1) });
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
   };
-  const dead = k => { mark(lead.id, { what: 'dead', ch: k }); setAsk(null); setCh(''); toast(`${CH[k].off}، بدلنا القناة`); };
+  const dead = k => { const looking = dropCh(lead.id, k); setAsk(null); setCh(''); toast(looking ? 'سجلناها، ونحوسو على الرقم الصحيح في صفحتهم' : `${CH[k].off}، بدلنا القناة`); };
   const flip = () => updateLead({ id: lead.id, lang: dz === (marketOf(lead) === DZ_MARKET) ? (dz ? 'gulf' : 'dz') : '' }).then(() => { setI(0); setEdited(null); }).catch(e => toast(e.message, 'error'));
   const write = async task => {
     try { await askAI(lead.id, task, task === 'reply' ? lead.replyText : ''); setAiPending(lead.id, task === 'reply' ? 'aiReply' : 'ai'); setSheet(false); toast('راه يكتب، تبان وحدها بعد دقيقة ولا زوج'); }
@@ -166,8 +176,9 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
 
         {ways.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <ChannelPills ways={ways} views={views} value={ch} onPick={k => { setCh(k); setStuck(false); setAsk(null); }} onRevive={k => { mark(lead.id, { what: 'undead', ch: k }); setCh(k); }} />
-            {ch && <div className="text-sm text-muted"><bdi dir="ltr" className="font-bold text-navy">{shownAs(ch, lead)}</bdi> {kind === 'call' && ch === 'tel' ? '' : LOOK[ch].what}{ch === 'sms' && text ? ` (تقريبا ${smsParts(text)})` : ''}{CH[ch].msg && num(usage[ch]) > 0 && !full ? <span className="whitespace-nowrap"> · {usage[ch]} من {cap} اليوم</span> : ''}</div>}
+            <ChannelPills ways={ways} views={views} value={ch} onPick={k => { setCh(k); setStuck(false); setAsk(null); }} onRevive={k => { mark(lead.id, { what: 'undead', ch: k }); setCh(k); }} onView={openView} />
+            {ch && <div className="text-sm text-muted"><bdi dir="ltr" className="font-bold text-navy">{shownAs(ch, lead)}</bdi> {ch === 'wa' && waState(lead) === 'yes' && <span className="font-bold text-wa">✓ مؤكد </span>}{kind === 'call' && ch === 'tel' ? '' : LOOK[ch].what}{ch === 'sms' && text ? ` (تقريبا ${smsParts(text)})` : ''}{CH[ch].msg && num(usage[ch]) > 0 && !full ? <span className="whitespace-nowrap"> · {usage[ch]} من {cap} اليوم</span> : ''}</div>}
+            {(ch === 'wa' || waState(lead) !== 'unknown') && <WaCheck lead={lead} />}
             {full && <div className="text-sm font-bold text-amber-700">وصلت {cap} اليوم في {CH[ch].label}، الأحسن تبعث من قناة أخرى باش ما يتبلوكاش حسابك</div>}
           </div>
         )}
@@ -205,14 +216,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-navy/10 bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgba(11,26,42,.06)] backdrop-blur">
         <div className="mx-auto max-w-[40rem] pb-2">
           {waiting && waiting.type === 'sent' ? (
-            <div className="flex flex-col gap-2 pb-1" role="group" aria-label="بعثتها؟">
-              <div className="text-center text-lg font-extrabold">بعثتها؟</div>
-              <div className="flex gap-2">
-                <Button size="lg" variant="primary" className="flex-[2]" onClick={() => { setAsk(null); record(waiting.trip); }}><Check className="size-5" />إيه، اللي بعدها</Button>
-                <Button size="lg" variant="ghost" className="flex-1" onClick={() => setAsk(null)}>لا</Button>
-              </div>
-              {CH[waiting.trip.ch].off && <button type="button" onClick={() => dead(waiting.trip.ch)} className="min-h-11 text-sm font-bold text-red-700">{CH[waiting.trip.ch].off}</button>}
-            </div>
+            <AskSent trip={waiting.trip} onYes={said} onNo={() => setAsk(null)} onDead={dead}>{waiting.trip.ch === ch && another('ما تحلش مليح؟')}</AskSent>
           ) : !ch ? (
             <div className="flex flex-col gap-2 pb-1 text-center"><p className="font-bold">ما بقات حتى قناة تخدم مع هاذ العيادة</p><Button size="lg" variant="primary" onClick={skip}>اللي بعدها</Button></div>
           ) : (
@@ -221,7 +225,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
                 ? <button ref={main} type="button" disabled={busy || !text} onClick={sendMail} className={`${btn} ${B.solid} disabled:opacity-60`}>{busy ? <Loader2 className="size-6 animate-spin" /> : <B.icon className="size-6" />}{busy ? 'راه يبعث' : B.go}</button>
                 : needsText && !text ? <button type="button" onClick={() => setEditing(true)} className={`${btn} bg-navy`}><Pencil className="size-6" />اكتب الرسالة</button>
                 : <a ref={main} data-testid="go" href={hrefOf(ch, lead, text)} target={targetOf(ch)} onClick={leave} className={`${btn} ${B.solid}`}><B.icon className="size-6" />{B.go}</a>}
-              {stuck && <a href={hrefOf('wa', lead, text, other)} target={other === 'desktop' ? 'br_wa' : undefined} onClick={viaOther} className="mt-1 flex min-h-11 items-center justify-center text-sm font-bold text-brand underline">ما تحلش؟ جرب {WA_HOW[other]}</a>}
+              {stuck && another('ما تحلش؟')}
               <div className="mt-1 text-center text-sm text-muted">{ch === 'tel' ? '' : afterThat(kind, lead, steps)}
                 {kind === 'reply' && (steps.length > 1 || open) && <button type="button" onClick={() => setOpen(o => !o)} className="ms-1 min-h-11 px-1 font-bold text-brand underline">{open ? 'لا، سجلها كيما فهمناها' : 'الهدرة مازالت مفتوحة'}</button>}
               </div>

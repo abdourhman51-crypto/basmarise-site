@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Smartphone, ExternalLink, LogOut, Save, MessageCircle } from 'lucide-react';
+import { Bell, Smartphone, ExternalLink, LogOut, Save, MessageCircle, MessagesSquare } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { Card, Chip, Field, Input, Button, useToast } from '../ui.jsx';
 import { api } from '../api.js';
-import { WA_HOW } from '../channels.jsx';
+import { isAndroid, MS_HOW, WA_HOW } from '../channels.jsx';
 import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, isPhone, ls } from '../lib.js';
 
 const pick = s => ({ name: s.name || '', total: String(s.total || 100), meet: s.meet || DEFAULT_MEET, market: s.market || DZ_MARKET });
 
-// Kept on this device only: a phone and a computer don't open WhatsApp the same way.
-function WhatsApp() {
-  const [how, setHow] = useState(() => ls.get('crm.wa')), pickHow = v => { ls.set('crm.wa', v); setHow(v); };
+// Kept on this device only: a phone and a computer don't open WhatsApp the same way, and Facebook Lite can take Messenger's links.
+function Opening({ store, icon: Icon, tone, title, hint, ways }) {
+  const [how, setHow] = useState(() => ls.get(store)), pickHow = v => { ls.set(store, v); setHow(v); };
   return (
     <Card className="space-y-3">
       <div className="flex gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-wa/10 text-wa"><MessageCircle className="size-5" /></span>
-        <div><h2 className="font-extrabold">كيفاش يتحل واتساب</h2><p className="mt-0.5 text-sm text-muted">خليها على تلقائي. إذا واتساب ما يتحلش كي تضغط «ابعث» جرب وحدة أخرى. تتبدل في هاذ الجهاز برك</p></div>
+        <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-5" /></span>
+        <div><h2 className="font-extrabold">{title}</h2><p className="mt-0.5 text-sm text-muted">{hint}</p></div>
       </div>
-      <div className="flex flex-wrap gap-2">{[['', 'تلقائي'], ...Object.entries(WA_HOW).filter(([k]) => k !== 'desktop' || !isPhone())].map(([v, t]) => <Chip key={v} selected={how === v} aria-pressed={how === v} onClick={() => pickHow(v)}>{t}</Chip>)}</div>
+      <div className="flex flex-wrap gap-2">{[['', 'تلقائي'], ...ways].map(([v, t]) => <Chip key={v} selected={how === v} aria-pressed={how === v} onClick={() => pickHow(v)}>{t}</Chip>)}</div>
     </Card>
   );
 }
@@ -48,7 +48,10 @@ export default function Settings() {
         <Button type="submit" loading={saving} className="w-full"><Save className="size-5" />حفظ</Button>
       </form>
 
-      <WhatsApp />
+      <Opening store="crm.wa" icon={MessageCircle} tone="bg-wa/10 text-wa" title="كيفاش يتحل واتساب" ways={Object.entries(WA_HOW).filter(([k]) => k !== 'desktop' || !isPhone())}
+        hint="خليها على تلقائي. إذا واتساب ما يتحلش كي تضغط «ابعث» جرب وحدة أخرى. تتبدل في هاذ الجهاز برك" />
+      {isAndroid() && <Opening store="crm.ms" icon={MessagesSquare} tone="bg-ms/10 text-ms" title="كيفاش يتحل ماسنجر" ways={Object.entries(MS_HOW)}
+        hint="تلقائي يحل تطبيق ماسنجر مباشرة على محادثة العيادة. الرابط العادي يقدر يحلو فيسبوك لايت" />}
 
       <Card className="flex gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-teal/15 text-brand"><Bell className="size-5" /></span>

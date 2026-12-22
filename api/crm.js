@@ -3,7 +3,7 @@
 //   POST ?a=login {password} | ?a=logout | ?a=save&c=<collection> {row} | ?a=del&c=<collection> {id}
 //   Outreach: POST ?a=mark {id,what,ch,day,…} = one button press (saves the clinic and counts it) | POST ?a=unmark {id,before,…} takes it back
 //             POST ?a=email {id,subject,text,what,…} sends and marks | POST ?a=import {rows} | POST ?a=maps {queries,city,max} | GET ?a=mapsrun&run=<id>
-//             POST ?a=contacts {ids} reads the clinics' own websites for WhatsApp, email, Instagram (free)
+//             POST ?a=contacts {ids} reads the clinics' own websites (free), then finds the number they really use on WhatsApp | {ids:[one],force,no} one clinic, Facebook page first (no = the number that doesn't work)
 //   Research: POST ?a=research {ids,force,write} → Apify → POST ?a=researchdone (signed webhook) merges Maps facts, then writes messages
 //   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email|whatsapp,text,channel,conversationId} | POST ?a=outbound {whatsapp,text} (sent from the phone)
 //   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
@@ -16,6 +16,7 @@ const course = require('./_lib/course');
 const research = require('./_lib/research');
 const siteaudit = require('./_lib/siteaudit');
 const adcheck = require('./_lib/adcheck');
+const whatsapp = require('./_lib/whatsapp');
 // adCheck = facts about the running ad (hook, offer, call to action, copy, destination), rebuilt whenever its inputs change
 const withAdCheck = r => { try { r.adCheck = clean(adcheck.facts(r), 1500); } catch (e) {} return r; };
 // keep working after the answer is sent (Apify's webhook must get its answer fast, or it retries)
@@ -37,7 +38,9 @@ const FIELDS = {
     'siteAt', 'siteCheck', 'adCta', 'adCheck',
     // sending: dead = channels that don't work (wa,ig…), lang = dialect forced by hand (dz|gulf), fuAt = last follow-up day, nudge = messages since
     // their last reply, callAt = booked call "YYYY-MM-DD HH:MM", said = our last message, ctAt = the day their website was read for contacts
-    'dead', 'lang', 'fuAt', 'nudge', 'callAt', 'said', 'ctAt'],
+    'dead', 'lang', 'fuAt', 'nudge', 'callAt', 'said', 'ctAt',
+    // WhatsApp: waOk = the number we have proof for, waNo = numbers that are not on WhatsApp, waAt = when we looked (whatsapp.js)
+    'waOk', 'waNo', 'waAt'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],
@@ -127,6 +130,7 @@ function addContacts(l, c = {}) {
   const fill = (k, v, ch) => { if (!v || (l[k] && !dead.includes(ch)) || l[k] === v) return; l[k] = v; if (dead.includes(ch)) l.dead = C.deadOf(l).filter(x => x !== ch).join(','); };
   const wa = num('+' + String(c.whatsapp || '')), had = num(l.whatsapp);
   if (wa && wa !== had && (!had || had === num(l.phone) || dead.includes('wa'))) { l.whatsapp = '+' + wa; l.dead = C.deadOf(l).filter(x => x !== 'wa').join(','); }
+  if (wa && !l.waOk && num(l.whatsapp) === wa && !C.noWa(l).includes(wa)) l.waOk = wa; // the WhatsApp link of their own website
   fill('email', c.email, 'em'); fill('instagram', c.instagram, 'ig'); fill('facebook', c.facebook, 'ms'); fill('phone', c.phone, 'tel');
 }
 // Website check for leads that have a site and weren't checked this month. Free (our own requests).
@@ -246,8 +250,8 @@ module.exports = async (req, res) => {
     if (a === 'mark' && req.method === 'POST') return res.json({ ok: true, ...(await course.mark(body(req))) });
     if (a === 'unmark' && req.method === 'POST') return res.json({ ok: true, ...(await course.unmark(body(req))) });
     if (a === 'contacts' && req.method === 'POST') {
-      const ids = (body(req).ids || []).map(String).slice(0, 25);
-      later(checkSites(ids)); // the app sees the new contacts at its next refresh
+      const force = body(req).force === true, ids = (body(req).ids || []).map(String).slice(0, force ? 1 : 25), day = await course.dayOf(body(req).day);
+      later(force ? whatsapp.find(ids, { force, no: String(body(req).no || '').replace(/\D/g, '').slice(0, 15) }) : checkSites(ids).catch(() => {}).then(() => whatsapp.find(ids, { day }))); // the app sees the new contacts at its next refresh
       return res.json({ ok: true, started: ids.length });
     }
     if (!FIELDS[c]) return res.status(400).json({ ok: false });
@@ -262,6 +266,9 @@ module.exports = async (req, res) => {
       const inRow = body(req).row || {}, now = new Date().toISOString();
       const fill = r => {
         for (const k of FIELDS[c]) if (k in inRow && k !== 'adCheck') r[k] = clean(inRow[k], LONG[k]);
+        // a WhatsApp number typed by the owner is taken as it is
+        const typed = c === 'leads' && !machine && 'whatsapp' in inRow ? (C.phone(r.whatsapp, C.countryOf(r)) || {}).digits || '' : null;
+        if (typed !== null) { r.waOk = typed; if (typed) { r.waNo = C.noWa(r).filter(n => n !== typed).join(','); r.dead = C.deadOf(r).filter(k => k !== 'wa').join(','); } }
         if (c === 'leads' && ['adText', 'adCta', 'siteCheck', 'adsSince'].some(k => k in inRow)) withAdCheck(r);
         r.updated = now;
         return r;

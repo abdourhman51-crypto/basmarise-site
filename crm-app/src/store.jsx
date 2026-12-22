@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, list, save, adcheck, contacts, sendEmail } from './api.js';
-import { applyMark, channelsOf, dayWork, num, parseJSON, today, toSort, touchedOf, isNew, adsFresh } from './lib.js';
+import { applyMark, contactsOf, daysSince, dayWork, fbPage, num, numbersOf, parseJSON, today, toSort, touchedOf, isNew, waState } from './lib.js';
+import { quality } from './flow.js';
 import { outbox } from './outbox.js';
 
 const Ctx = createContext(null);
@@ -32,13 +33,14 @@ export function StoreProvider({ children }) {
   const [day, setDay] = useState(today); // the lists of the day start again after midnight
   const all = useRef([]); all.current = leads; // the latest rows for callbacks that must not be rebuilt at each change
   const upTo = useRef(''), lastSync = useRef(0);
-  const wait = useRef({}); // id -> { ai: { field, before, until }, ads: { before, until } }: results being prepared elsewhere
+  const wait = useRef({}); // id -> { ai: { field, before, until }, ads: { before, until }, wa: { before, until } }: results being prepared elsewhere
 
   const flag = useCallback(row => {
-    const w = wait.current[row.id], r = { ...row }; delete r.aiPending; delete r.adsPending;
+    const w = wait.current[row.id], r = { ...row }; delete r.aiPending; delete r.adsPending; delete r.waPending;
     if (!w) return r;
     if (w.ai) { if ((parseJSON(r[w.ai.field])?.at || '') > w.ai.before || Date.now() > w.ai.until) delete w.ai; else r.aiPending = true; }
     if (w.ads) { if ((r.adsAt || '') !== w.ads.before || Date.now() > w.ads.until) delete w.ads; else r.adsPending = true; }
+    if (w.wa) { if ((r.waAt || '') !== w.wa.before || Date.now() > w.wa.until) delete w.wa; else r.waPending = true; }
     return r;
   }, []);
   // rows from the server replace ours; an unchanged clinic keeps its object, so nothing is worked out again for it
@@ -46,7 +48,7 @@ export function StoreProvider({ children }) {
     const q = outbox.get(), have = new Map(old.map(x => [x.id, x])), put = row => flag(withQueue(row, q));
     if (whole) return rows.map(r => { const o = have.get(r.id); return o && o.updated === r.updated && !q.length && !wait.current[r.id] ? o : put(r); });
     const got = new Map(rows.map(r => [r.id, r]));
-    const next = old.map(o => (got.has(o.id) ? put(got.get(o.id)) : o.aiPending || o.adsPending ? flag(o) : o));
+    const next = old.map(o => (got.has(o.id) ? put(got.get(o.id)) : o.aiPending || o.adsPending || o.waPending ? flag(o) : o));
     rows.forEach(r => { if (!have.has(r.id)) next.push(put(r)); });
     return next;
   }), [flag]);
@@ -78,7 +80,7 @@ export function StoreProvider({ children }) {
   }, [merge, mergeDay, refresh, sync]);
 
   // back in the app after a while, and every minute while it is open: replies come in by themselves
-  const pending = leads.some(l => l.aiPending || l.adsPending);
+  const pending = leads.some(l => l.aiPending || l.adsPending || l.waPending);
   useEffect(() => {
     if (loading) return;
     const go = () => {
@@ -142,18 +144,47 @@ export function StoreProvider({ children }) {
     await adcheck(ids);
     ids.forEach(id => later(id, 'ads', { before: all.current.find(x => x.id === id)?.adsAt || '', until: Date.now() + 6 * 6e4 }));
   }, [later]);
-  // Once per visit: read the websites of clinics we are about to write to, for a WhatsApp, an email or an Instagram we don't have.
-  const looked = useRef(false);
+  // the answers come in the background: look a few times instead of waiting for the next minute
+  const timers = useRef([]);
+  const soon = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = [6, 14, 25, 45].map(sec => setTimeout(() => document.visibilityState === 'visible' && sync().catch(() => { /* next time */ }), sec * 1e3)); }, [sync]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // The number they really use on WhatsApp, for one clinic (its Facebook page is read). no = the number that didn't work.
+  const findWa = useCallback(async (id, no = '') => {
+    later(id, 'wa', { before: all.current.find(x => x.id === id)?.waAt || '', until: Date.now() + 15e4 });
+    try { await contacts([id], { force: true, no }); soon(); }
+    catch (e) { delete wait.current[id]?.wa; setLeads(ls => ls.map(x => (x.id === id ? flag(x) : x))); throw e; }
+  }, [later, flag, soon]);
+  // "This channel doesn't work for them." For WhatsApp we go and look for the right number. Returns true when we are looking.
+  const dropCh = useCallback((id, ch) => {
+    const l = all.current.find(x => x.id === id); if (!l) return false;
+    const no = ch === 'wa' ? contactsOf(l).wa : '';
+    mark(id, { what: 'dead', ch, ...(no ? { num: no } : {}) });
+    if (ch !== 'wa' || !fbPage(l.facebook)) return false;
+    findWa(id, no).catch(() => { /* a bonus */ });
+    return true;
+  }, [mark, findWa]);
+  // While the app is open: how to reach the clinics we are about to write to (their website, then their real WhatsApp number),
+  // a few at a time, each one once. The server keeps count of what costs credit.
+  const looked = useRef(new Set()), turns = useRef(0);
   useEffect(() => {
-    if (loading || looked.current || !leads.length) return;
-    looked.current = true;
-    const ids = leads.filter(l => l.website && !l.ctAt && isNew(l) && adsFresh(l, today())).sort((a, b) => channelsOf(a).filter(c => c.msg).length - channelsOf(b).filter(c => c.msg).length).slice(0, 25).map(l => l.id);
-    if (ids.length) contacts(ids).catch(() => { /* a bonus */ });
-  }, [loading, leads]);
+    if (loading) return;
+    const need = l => !looked.current.has(l.id) && ((isNew(l) && l.website && !l.ctAt) || (waState(l) !== 'yes' && (!l.waAt || daysSince(l.waAt) > 60) && (numbersOf(l).length || fbPage(l.facebook))));
+    const go = () => {
+      if (document.visibilityState !== 'visible' || turns.current >= 5) return;
+      const work = dayWork(all.current, today());
+      const ids = [...work.followups, ...work.warm, ...[...work.ready].sort((a, b) => quality(b) - quality(a))].filter(need).slice(0, 25).map(l => l.id);
+      if (!ids.length) return;
+      turns.current++; ids.forEach(x => looked.current.add(x));
+      contacts(ids, { day: today() }).then(soon).catch(() => { /* a bonus */ });
+    };
+    go();
+    const timer = setInterval(go, 45e3);
+    return () => clearInterval(timer);
+  }, [loading, soon]);
 
   const outreach = useMemo(() => countQueue(days, queue), [days, queue]);
   const due = useMemo(() => dayWork(leads, day), [leads, day]);
   const sortList = useMemo(() => toSort(leads), [leads]);
-  const value = { leads, settings, outreach, loading, error, notice, setNotice, unsaved: queue.length, refresh, sync, mark, undo, email, updateLead, dropLead, saveSettings, setAiPending, checkAds, due, sortList };
+  const value = { leads, settings, outreach, loading, error, notice, setNotice, unsaved: queue.length, refresh, sync, mark, undo, email, updateLead, dropLead, saveSettings, setAiPending, checkAds, findWa, dropCh, due, sortList };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

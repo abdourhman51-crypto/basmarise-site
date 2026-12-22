@@ -95,7 +95,8 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6">
+      {/* at the top: the bottom of the screen belongs to the send buttons */}
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(4.25rem+env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4">
         {items.map(t => (
           <div key={t.id} className={cx('pointer-events-auto rounded-2xl px-5 py-3 text-base font-bold text-white shadow-xl [animation:fade_.2s]', t.tone === 'error' ? 'bg-red-600' : 'bg-navy')}>{t.text}</div>
         ))}
