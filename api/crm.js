@@ -82,7 +82,7 @@ async function startFind(b) {
   const market = b.market === C.GULF_MARKET ? C.GULF_MARKET : C.DZ_MARKET;
   // all: the whole country (city can then be a Gulf country's name)
   const job = { market, all: !!b.all, city: clean(b.city, 80) || (b.all ? '' : market === C.DZ_MARKET ? 'الجزائر العاصمة' : 'الرياض'), kind: ['أسنان', 'تجميل'].includes(b.kind) ? b.kind : 'الكل', count: Math.min(40, Math.max(5, Number(b.count) || 15)) };
-  const known = (await readFields('leads', ['business'])).map(r => r.business).filter(Boolean).slice(-600);
+  const known = (await readFields('leads', ['business', 'facebook'])).slice(-600).flatMap(r => [r.business, r.facebook]).filter(Boolean); // a page can change its name, not its link
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ ...job, known }) });
   if (!r.ok) throw new Error('n8n ما جاوبش (' + r.status + ')');
   return { started: true, ...job };
