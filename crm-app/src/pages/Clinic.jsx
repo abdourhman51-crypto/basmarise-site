@@ -5,7 +5,7 @@ import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
 import { ai, del, research } from '../api.js';
 import {
-  LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, hasDrafts, wrongDialect, adsLibUrl, adsState,
+  LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, versionsFor, hasDrafts, wrongDialect, adsLibUrl, adsState,
   researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, reachable, pickChannel, chOf, contactsOf, waState,
 } from '../lib.js';
 import { kindOf, modeOf, optionsFor, stepsFor, waysOf } from '../flow.js';
@@ -123,7 +123,7 @@ export default function Clinic() {
   const copy = async x => toast(...(await copyText(x) ? ['تنسخت'] : ['ما قدرناش ننسخو', 'error']));
   const remove = async () => { try { await del('leads', l.id); dropLead(l.id); toast('انحذفت'); nav('/clinics'); } catch (e) { toast(e.message, 'error'); } };
 
-  const lines = res.lines || [], fus = [0, 1, 2], callTxt = plain(res.call), versions = ['أ', 'ب', 'ج'].map(v => [v, compose(l, { version: v, name: me }).text]).filter(([, m]) => m);
+  const lines = res.lines || [], fus = [0, 1, 2], callTxt = plain(res.call), versions = versionsFor(l).map(v => [v, compose(l, { version: v, name: me }).text]).filter(([, m]) => m);
   const go = `/focus/${modeOf(l)}/${l.id}`, Icon = best ? LOOK[best].icon : Send;
 
   return (

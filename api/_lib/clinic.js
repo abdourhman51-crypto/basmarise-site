@@ -384,6 +384,50 @@ const autoHook = l => (hooksOf(l)[0] || {}).line || '';
 // the most useful thing we noticed (never the vague "two remarks on your ad")
 const gapLine = (l, used = '') => (hooksOf(l).find(h => h.key !== 'ad' && norm(h.line) !== used) || {}).line || '';
 
+/* ---------- the free gift: one thing they can check with their own eyes in five seconds ---------- */
+// Facebook shows only the start of an ad, the rest is behind "See more". Around 125 letters; a wide margin is kept before we say
+// that something is hidden.
+const SHOWN = 125, HIDDEN_FROM = 170;
+const OFFER_RE = /\d+\s*%|%\s*\d+|\d[\d .]*\s*(da|dzd|dinars?|دج|د\.ج|دينار|ريال|درهم|sar|aed)(?![a-zà-ÿ\u0621-\u064A])|promo(tion)?s?(?![a-z])|r[ée]duction|remise|gratuite?s?|offre sp[ée]ciale|تخفيض|خصم|مجان/i;
+const BOOK_RE = /r[ée]serv|rendez|rdv|appel|contact|[ée]cri|envoy|cliqu|book|call|whats|احجز|حجز|موعد|اتصل|اتصال|عيط|راسل|ابعث|كلم|تواصل|اضغط|واتس|استفسار|\d{8,}|(\d{2,4}[ .-]?){4,}/i;
+const RATED_RE = /تقييم|مراجع|avis|★|⭐|google|قوقل|جوجل|\d[.,]\d\s*\/\s*5/i;
+// The first ad's own words, without what the Ad Library glues at the end (the site, the page's kind, the button). whole = not cut by us.
+function adOf(l) {
+  const raw = String(l.adText || '').split(/\n---\n/)[0].replace(/\s+/g, ' ').trim();
+  const text = raw.replace(/\s*(Send message|Send WhatsApp message|WhatsApp|Call now|Book now|Learn more|Contact us|Get quote|Sign up|Visit Instagram profile|إرسال رسالة|اتصل الآن)$/i, '').replace(/\s+[A-Z0-9.-]+\.(COM|DZ|SA|AE|NET|ME|KW|QA|OM|BH)(\/\S*)?(\s.*)?$/, '').trim();
+  return { text, whole: raw.length < 590 };
+}
+// Only claims anybody can check on a phone, the hardest to deny first. null when we have none: then we say nothing.
+// { key, ad, seen: letters of the ad a patient sees, mark: [from, to] in the ad, badge, title, fact, so, fix, check }
+function giftOf(l) {
+  if (!l || num(l.ads) <= 0) return null;
+  const dz = isDZ(l), { text: ad, whole } = adOf(l), all = String(l.adText || ''), n = num(l.reviews), rate = String(l.rating || '').replace(',', '.');
+  if (ad.length < 25) return null;
+  const say = (key, a, b, more = {}) => { const [title, fact, so, fix, check] = dz ? a : b; return { key, ad, seen: SHOWN, mark: null, badge: '', title, fact, so, fix, check, ...more }; };
+  const offer = ad.match(OFFER_RE);
+  if (offer && offer.index >= HIDDEN_FROM) return say('hidden',
+    ['العرض تاعكم مخبي', 'العرض اللي في إعلانكم ما يبانش غير كي يضغط المريض على عرض المزيد', 'يعني اللي يفوت بلا ما يضغط ما يعرفش بلي كاين عرض', 'طلعوه برك للسطر الأول', 'حلو إعلانكم في التيليفون وشوفو واش يبان قبل عرض المزيد'],
+    ['العرض حقكم مخفي', 'العرض اللي بإعلانكم ما يظهر إلا لما يضغط المريض على عرض المزيد', 'يعني اللي يمر بدون ما يضغط ما يدري إن فيه عرض', 'ارفعوه بس للسطر الأول', 'افتحوا إعلانكم بالجوال وشوفوا وش يظهر قبل عرض المزيد'],
+    { mark: [offer.index, offer.index + offer[0].length] });
+  if (num(rate) >= 4.4 && n >= 20 && !RATED_RE.test(all) && whole) return say('rating',
+    ['أقوى حاجة عندكم ما تبانش', `عندكم ${rate} من ${n} مراجعة في قوقل وما كاينش في كلام الإعلان`, 'يعني المريض اللي ما يعرفكمش يشوفكم كيما أي عيادة أخرى', 'زيدوها برك في السطر الأول', 'قارنو كلام إعلانكم مع صفحتكم في قوقل'],
+    ['أقوى شي عندكم ما يظهر', `عندكم ${rate} من ${n} مراجعة بقوقل ومو مذكورة بكلام الإعلان`, 'يعني المريض اللي ما يعرفكم يشوفكم مثل أي عيادة ثانية', 'أضيفوها بس بالسطر الأول', 'قارنوا كلام إعلانكم مع صفحتكم بقوقل'],
+    { badge: `${rate} ★ ${n}` });
+  const hello = ad.match(/^\W*(bienvenue|bienvenu|welcome|bonjour|السلام عليكم|مرحبا|أهلا|اهلا|cabinet|clinique|centre|عيادة|مركز|مجمع)/iu);
+  if (hello && ad.length > SHOWN && !OFFER_RE.test(ad.slice(0, SHOWN))) return say('welcome',
+    ['واش يشوف المريض الأول', 'أول حاجة تبان في إعلانكم هي اسم العيادة ولا الترحيب', 'والمريض يحوس على حل لمشكلتو في أول سطر', 'ابداو برك بالمشكل اللي تعالجوه ومن بعد اسم العيادة', 'حلو إعلانكم في التيليفون واقراو غير السطر الأول'],
+    ['وش يشوف المريض أول', 'أول شي يظهر بإعلانكم هو اسم العيادة أو الترحيب', 'والمريض يدور حل لمشكلته من أول سطر', 'ابدوا بس بالمشكلة اللي تعالجونها وبعدها اسم العيادة', 'افتحوا إعلانكم بالجوال واقروا أول سطر بس'],
+    { mark: [0, Math.min(ad.length, 60)] });
+  if (whole && !BOOK_RE.test(ad)) return say('cta',
+    ['المريض يقرا ومن بعد؟', 'قريت كلام إعلانكم للآخر وما فيهش كيفاش يحجز المريض', 'يعني اللي عجبو الإعلان لازم يحوس وحدو كيفاش يوصلكم', 'زيدو برك سطر في الأخير كيما ابعثلنا كلمة موعد', 'اقراو كلام إعلانكم للآخر وحوسو على كلمة احجز'],
+    ['المريض يقرأ وبعدين؟', 'قريت كلام إعلانكم للآخر ومو مكتوب كيف يحجز المريض', 'يعني اللي عجبه الإعلان لازم يدور بنفسه كيف يوصل لكم', 'أضيفوا بس سطر بالأخير مثل أرسل لنا كلمة موعد', 'اقروا كلام إعلانكم للآخر ودوروا كلمة احجز'],
+    { seen: ad.length });
+  return null;
+}
+const VERSIONS = ['أ', 'ب', 'ج', 'د'];
+// The wordings this clinic can get: د gives the thing itself, so it needs one.
+const versionsFor = l => (giftOf(l) ? VERSIONS : VERSIONS.slice(0, 3));
+
 const INTRO = {
   dz: [me => `معاك ${me} من بسمة رايز نعاونو العيادات تعمر مواعيدها بالإعلانات`, me => `أنا ${me} من بسمة رايز نعمرو مواعيد العيادات بالإعلانات`],
   gulf: [me => `معك ${me} من بسمة رايز نساعد العيادات تعبي مواعيدها بالإعلانات`, me => `أنا ${me} من بسمة رايز شغلنا نعبي مواعيد العيادات بالإعلانات`],
@@ -409,7 +453,8 @@ const fill = (t, me, line, line2) => String(t || '').replace(/«سطر»/g, line
 // dialect; otherwise our own wording. Returns { text, line, version, source: 'ai'|'free' }, text '' when we know nothing true.
 function compose(l, { version, line, name } = {}) {
   const dz = isDZ(l), me = myName(name), opts = linesOf(l), want = version || l.version || 'أ';
-  const v = want === 'ب' && !gapLine(l) ? 'أ' : want; // we only say "I noticed something" when we did
+  const g = want === 'د' || want === 'ب' ? giftOf(l) : null;
+  const v = (want === 'ب' && !g && !gapLine(l)) || (want === 'د' && !g) ? 'أ' : want; // we only say "I noticed something" when we did
   const chosen = line && okLine(String(line), dz) ? String(line) : (opts[0] || {}).line || '';
   if (!chosen) return { text: '', line: '', version: v, source: 'free' };
   const draft = str(((freshAI(l) || {}).drafts || {})[v]);
@@ -418,6 +463,7 @@ function compose(l, { version, line, name } = {}) {
     if (!HOLE.test(t) && dialectOk(t, dz)) return { text: human(t), line: chosen, version: v, source: 'ai' };
   }
   const seed = seedOf(l.id || l.business), o = String(l.owner || '').trim(), dr = o && o.length < 30 ? ' ' + (/^(د\.|د |دكتور|دكتورة)/.test(o) ? o : 'د. ' + o) : '';
+  if (v === 'د') return { text: human(`السلام عليكم${dr}\n${g.fact}\n${g.so}\n${g.fix}\n${pick(INTRO[dz ? 'dz' : 'gulf'], seed)(me)}\n${dz ? 'كنتو لاحظتوها من قبل ولا فاتتكم؟' : 'كنتوا ملاحظينها من قبل ولا فاتتكم؟'}`), line: g.fact, version: v, source: 'free' };
   return { text: human(`السلام عليكم${dr}\n${chosen}\n${pick(INTRO[dz ? 'dz' : 'gulf'], seed)(me)}\n${askOf(l, v, seed >>> 3)}`), line: chosen, version: v, source: 'free' };
 }
 const buildMessage = (l, o) => compose(l, o).text;
@@ -533,7 +579,7 @@ const SAID = { asks: 'إذا قالو يسقسيو على السعر برك', go
 const FR_WORDS = /(^| )(je|vous|nous|on|le|la|les|est|oui|non|merci|bonjour|bonsoir|svp|pour|quel|quels|combien|avez|avons|deja|msg|message|renvoie|pas|qui|agence|prix|tarifs?)( |$)/;
 const inFrench = t => !/[\u0621-\u064A]/.test(String(t || '')) && FR_WORDS.test(said(t));
 function quickReplies(l) {
-  const dz = isDZ(l), used = norm(l.line), at = whenOf(l.replyText), extra = gapLine(l, used), q = askOf(l, 'أ', seedOf(l.id || l.business) >>> 3), about = num(l.ads) > 0 ? (dz ? 'الإعلان اللي طالق عندكم\n' : 'الإعلان الشغال عندكم\n') : '';
+  const dz = isDZ(l), used = norm(l.line), at = whenOf(l.replyText), g = giftOf(l), gave = l.version === 'د', extra = g && !gave ? `${g.fact}\n${g.so}\n${g.fix}` : gapLine(l, used), q = askOf(l, 'أ', seedOf(l.id || l.business) >>> 3), about = num(l.ads) > 0 ? (dz ? 'الإعلان اللي طالق عندكم\n' : 'الإعلان الشغال عندكم\n') : '';
   const T = dz && inFrench(l.replyText) ? [
     ['asks', 'Je vois docteur souvent ce n\'est pas le prix c\'est ce que la pub promet au patient\nJe vous montre en 20 minutes ce que je changerais pour avoir de vrais rendez-vous\nDemain ou après-demain ça vous va ?'],
     ['good', 'Très bien docteur ça fait plaisir\nEt s\'il y avait un soin où vous aimeriez avoir plus de patients ce serait lequel ?'],
@@ -551,7 +597,7 @@ function quickReplies(l) {
     ['asks', 'فهمتك وهذا ماشي ديما مشكل سعر غالبا الإعلان ما يعطيش للمريض علاش يختاركم\nنوريك في 20 دقيقة واش نبدلو باش يجيوكم ناس يحجزو بصح\nغدوة ولا بعد غدوة واش يساعدك؟'],
     ['good', 'مليح ربي يزيد\nوإذا كاين علاج تحبو يجيكم عليه مرضى كثر واش يكون؟'],
     ['got', `صحيت على الرد\nسؤال واحد برك باش نفهم وضعكم\n${about}${q}`],
-    ['yes', extra ? `صحيت على الرد\n${extra}\nنوريك كيفاش نحلوها في مكالمة 20 دقيقة وبلا التزام\nغدوة ولا بعد غدوة واش يساعدك؟`
+    ['yes', extra ? `صحيت على الرد\n${extra}\n${g && !gave ? 'وإذا حبيتو نشوفو مع بعض وين تروح الحجوزات من بعد الإعلان نهدرو 20 دقيقة وبلا التزام' : 'نوريك كيفاش نحلوها في مكالمة 20 دقيقة وبلا التزام'}\nغدوة ولا بعد غدوة واش يساعدك؟`
       : `صحيت على الرد\nسؤال صغير باش ما نهدرش في الهوا\n${about}${q}`],
     ['price', 'السعر يتبدل من عيادة لعيادة على حساب شحال من حجز تحوسو تزيدو\nنهدرو 20 دقيقة نشوف وضعكم ونعطيك رقم واضح\nغدوة ولا بعد غدوة واش يساعدك؟'],
     ['later', 'مفهوم ماشي مشكل ونحترم وقتك\nبرك باش ما نرجعلكش في وقت غالط الموضوع ما يهمكش ولا غير الوقت ماشي مناسب؟'],
@@ -565,7 +611,7 @@ function quickReplies(l) {
     ['asks', 'واضح وغالبا المشكلة مو بالسعر الإعلان ما يعطي المريض سبب يختاركم\nأوريك في 20 دقيقة وش نغير عشان يجيكم ناس يحجزون فعلا\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['good', 'ما شاء الله الله يزيدكم\nوإذا فيه خدمة تبون يجيكم عليها ناس أكثر وش تكون؟'],
     ['got', `يعطيك العافية على الرد\nسؤال واحد بس عشان أفهم وضعكم\n${about}${q}`],
-    ['yes', extra ? `يعطيك العافية على الرد\n${extra}\nأوريك كيف نحلها بمكالمة 20 دقيقة وبدون التزام\nبكرة ولا بعد بكرة وش يناسبك؟`
+    ['yes', extra ? `يعطيك العافية على الرد\n${extra}\n${g && !gave ? 'وإذا تبون نشوف مع بعض وين تضيع الحجوزات بعد الإعلان نتكلم 20 دقيقة وبدون التزام' : 'أوريك كيف نحلها بمكالمة 20 دقيقة وبدون التزام'}\nبكرة ولا بعد بكرة وش يناسبك؟`
       : `يعطيك العافية على الرد\nسؤال بسيط بس عشان أفهم وضعكم\n${about}${q}`],
     ['price', 'السعر يختلف من عيادة لعيادة حسب كم حجز تبون تزيدون\nنتكلم 20 دقيقة أشوف وضعكم وأعطيك رقم واضح\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['later', 'مفهوم وأحترم وقتك\nبس عشان ما أرجع لك بوقت غلط الموضوع ما يهمك ولا بس الوقت مو مناسب؟'],
@@ -616,12 +662,12 @@ function capsFor(days = [], day = today()) {
   return { wa: Math.min(50, 20 + 5 * worked), ms: CH.ms.cap, ig: CH.ig.cap, em: CH.em.cap, sms: CH.sms.cap };
 }
 const gotReply = l => [REPLIED, CALL, OFFER, WON].includes(l.stage) || !!l.replyAt;
-// Which wording to send next: try the three evenly, then mostly the one that gets the most replies.
+// Which wording to send next: try them evenly, then mostly the one that gets the most replies.
 const NEW_WORDS = '2026-12-25'; // first full day of the messages that open with a fact and a question
 const oldWords = l => /^\d{4}-/.test(l.sent || '') && l.sent < NEW_WORDS;
-function pickVersion(all, seed = 0) {
+function pickVersion(all, seed = 0, can = VERSIONS.slice(0, 3)) {
   const leads = all.filter(l => !oldWords(l));
-  const s = ['أ', 'ب', 'ج'].map(v => { const x = leads.filter(l => l.sent && (l.version || 'أ') === v); return { v, n: x.length, r: x.filter(gotReply).length }; });
+  const s = can.map(v => { const x = leads.filter(l => l.sent && (l.version || 'أ') === v); return { v, n: x.length, r: x.filter(gotReply).length }; });
   const least = [...s].sort((a, b) => a.n - b.n)[0], best = [...s].sort((a, b) => b.r / (b.n || 1) - a.r / (a.n || 1))[0];
   return least.n < 25 || !best.r || seed % 5 === 0 ? least.v : best.v;
 }
@@ -639,7 +685,7 @@ function insights(leads) {
   const best = (list, min, say) => { const v = list.filter(x => x.s >= min).sort((a, b) => b.r / b.s - a.r / a.s); if (v.length > 1 && v[0].r && v[0].r / v[0].s > v[1].r / v[1].s) out.push(say(v[0])); };
   const now = sent.filter(l => !oldWords(l)), was = sent.filter(oldWords), got = x => x.filter(gotReply).length;
   if (now.length >= 20 && was.length >= 20) out.push(`الرسائل الجديدة: ${got(now)} ردود من ${now.length} (${Math.round(got(now) / now.length * 100)}%). القديمة: ${got(was)} من ${was.length} (${Math.round(got(was) / was.length * 100)}%)`);
-  best(replyBy(leads.filter(l => !oldWords(l)), versionOf, ['أ', 'ب', 'ج']), 20, b => `النسخة ${b.x} هي اللي تجيب ردود كثر (${b.r} من ${b.s})`);
+  best(replyBy(leads.filter(l => !oldWords(l)), versionOf, VERSIONS), 20, b => `النسخة ${b.x} هي اللي تجيب ردود كثر (${b.r} من ${b.s})`);
   best(replyBy(leads, l => chOf(l.channel), ['wa', 'ms', 'ig', 'em']), 20, b => `${CH[b.x].label} هو اللي يجاوبو فيه كثر (${b.r} من ${b.s})`);
   const late = replied.filter(l => num(l.fu) > 0).length;
   if (replied.length >= 3 && late) out.push(`${late} من ${cnt(replied.length, 'reply')} جاو من بعد متابعة، ما تفوتش المتابعات`);
@@ -721,6 +767,6 @@ module.exports = {
   DZ_MARKET, GULF_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
-  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, linesOf, autoHook, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
+  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, VERSIONS, versionsFor, linesOf, autoHook, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

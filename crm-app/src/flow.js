@@ -1,7 +1,7 @@
 // The day's work as one list: which clinic is next, why, and on which channel. Pure functions.
 import {
   NEW, SENT, REPLIED, CALL, OFFER, today, num, usageOf, capsFor, pickChannel, chOf, channelsOf, CH, CH_ORDER, topHook, dayWork,
-  compose, linesOf, isDZ, buildFollowup, buildNudge, quickReplies, parseReply, parseAI, human, dialectOk, guessReply, whenOf, atHour, norm, applyMark, addDays, when, LOST, repliesWaiting,
+  compose, linesOf, versionsFor, isDZ, buildFollowup, buildNudge, quickReplies, parseReply, parseAI, human, dialectOk, guessReply, whenOf, atHour, norm, applyMark, addDays, when, LOST, repliesWaiting,
 } from './lib.js';
 
 export const dayRow = (outreach, t = today()) => outreach.find(o => o.date === t) || {};
@@ -98,7 +98,7 @@ export function optionsFor(kind, l, { version, name } = {}) {
     return uniq([
       say({ version: v }, 'المقترحة'),
       ...lines.slice(1, 6).map(x => say({ version: v, line: x.line }, x.source ? 'من ' + x.source : '')),
-      ...['أ', 'ب', 'ج'].filter(x => x !== v).map(x => say({ version: x }, 'سؤال آخر')),
+      ...versionsFor(l).filter(x => x !== v).map(x => say({ version: x }, x === 'د' ? 'تعطيهم الملاحظة من الأول' : 'سؤال آخر')),
     ]);
   }
   if (kind === 'follow') {

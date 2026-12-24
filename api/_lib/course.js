@@ -28,7 +28,7 @@ const counter = (field, ch, by) => field ? { [field]: by, ...(C.CH[ch] ? { [ch =
 async function mark(b) {
   if (!WHATS.includes(b.what)) throw Object.assign(new Error('خطوة مش معروفة'), { status: 400 });
   const day = await dayOf(b.day);
-  const m = { what: b.what, day, ch: C.CH[b.ch] ? b.ch : '', version: ['أ', 'ب', 'ج'].includes(b.version) ? b.version : '', line: cut(b.line, 600), lineSrc: cut(b.lineSrc, 300),
+  const m = { what: b.what, day, ch: C.CH[b.ch] ? b.ch : '', version: C.VERSIONS.includes(b.version) ? b.version : '', line: cut(b.line, 600), lineSrc: cut(b.lineSrc, 300),
     page: !!b.page, num: String(b.num || '').replace(/\D/g, '').slice(0, 15), next: isDay(b.next), callAt: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(b.callAt || '') ? b.callAt : '', text: cut(b.text, 2000), said: cut(b.said, 900) };
   let out;
   const lead = await updateOne('leads', String(b.id || ''), r => {

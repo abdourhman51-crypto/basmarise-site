@@ -5,13 +5,14 @@ import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, 
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
-  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, pickVersion,
+  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, pickVersion, versionsFor,
   plain, seedOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
 import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, targetOf } from './channels.jsx';
 import { AskSent, WaCheck } from './ask.jsx';
 import { Outcomes } from './steps.jsx';
+import Gift from './gift.jsx';
 import { AdsBadge, AdText } from './ads.jsx';
 import { Badge, Button, Card, Input, Sheet, Textarea, useToast } from './ui.jsx';
 
@@ -73,7 +74,7 @@ function Known({ lead }) {
 export default function Composer({ item, lead, trip, ask, setAsk, record, skip }) {
   const { leads, settings, outreach, email, mark, updateLead, setAiPending, dropCh, findWa } = useStore(), toast = useToast();
   const kind = item.forced ? kindOf(lead) || 'new' : item.kind, dz = isDZ(lead), t = today();
-  const [version] = useState(() => pickVersion(leads, seedOf(lead.id)));
+  const [version] = useState(() => pickVersion(leads, seedOf(lead.id), versionsFor(lead)));
   const day = dayRow(outreach), usage = usageOf(day), caps = capsFor(outreach);
   const all = waysOf(lead), seeOnly = w => ['fb', 'map'].includes(w.k), ways = all.filter(w => !seeOnly(w)), live = ways.filter(w => !w.dead);
   const views = all.filter(seeOnly).map(w => ({ ...w, href: hrefOf(w.k, lead, '') }));
@@ -182,6 +183,8 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
             {full && <div className="text-sm font-bold text-amber-700">وصلت {cap} اليوم في {CH[ch].label}، الأحسن تبعث من قناة أخرى باش ما يتبلوكاش حسابك</div>}
           </div>
         )}
+
+        {['new', 'follow', 'reply', 'warm'].includes(kind) && <Gift lead={lead} start={kind === 'reply'} />}
 
         {kind === 'reply' && r.coach && (
           <Card className="flex flex-col gap-1 border-violet-200 bg-violet-50">
