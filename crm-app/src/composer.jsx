@@ -1,11 +1,11 @@
 // One clinic, one message, every way to send it. The same screen for first messages, follow-ups, replies and booked calls.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, Loader2, ThumbsDown, CalendarClock, AlertTriangle, Link2 } from 'lucide-react';
+import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, Loader2, ThumbsDown, CalendarClock, Lightbulb, AlertTriangle, Link2 } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
-  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, pickVersion, versionsFor,
+  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion, versionsFor,
   plain, seedOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
@@ -13,6 +13,8 @@ import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, ta
 import { AskSent, WaCheck } from './ask.jsx';
 import { Outcomes } from './steps.jsx';
 import Gift from './gift.jsx';
+import { Guide, useDraft, useMode } from './guide.jsx';
+import { tipsOn } from './coach.js';
 import { AdsBadge, AdText } from './ads.jsx';
 import { Badge, Button, Card, Input, Sheet, Textarea, useToast } from './ui.jsx';
 
@@ -84,7 +86,9 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
   const opts = useMemo(() => optionsFor(kind, lead, { version, name: settings.name }), [kind, lead, version, settings.name]);
   const [i, setI] = useState(0), [edited, setEdited] = useState(null), [editing, setEditing] = useState(false), [sheet, setSheet] = useState(false), [open, setOpen] = useState(false);
   const [subject, setSubject] = useState(''), [busy, setBusy] = useState(false), [stuck, setStuck] = useState(false), [paste, setPaste] = useState('');
-  const opt = opts[i] || opts[0] || {}, text = edited ?? opt.text ?? '';
+  const found = opts[i] || opts[0] || {}, [mode, setMode] = useMode(), guided = mode === 'guide' && kind !== 'call', [draft, setDraft] = useDraft(item.key);
+  const text = edited ?? (guided ? draft : found.text ?? ''), byHand = guided && text !== found.text, opt = byHand ? { ...found, version: OWN, line: '', lineSrc: '' } : found;
+  const type = v => { setEdited(guided ? null : v); if (guided) setDraft(v); }, pen = useRef(null);
   const steps = stepsFor(kind, lead, { ch, text, opt, open }), means = kind === 'reply' ? opt.kind || replyMeaning(lead) : '', plan = means === 'time' ? proposed(lead) : {};
   const mail = ch === 'em', subj = subject || emailSubject(lead), r = kind === 'reply' ? replyDoc(lead) : {};
   const confirmed = kind === 'call' && (String(lead.fuAt || '') >= t || String(lead.callAt || lead.next || '').slice(0, 10) !== t); // nothing to write: only the call and its result
@@ -108,12 +112,12 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
     if (text) copyText(text).then(ok => ok && toast('نسخنا الرسالة'));
     setStuck(false); setAsk(null); trip.start({ ...payload, ch: 'fb', steps: stepsFor(kind, lead, { ch: 'fb', text, opt, open }) });
   };
-  const said = t => { setAsk(null); record(t); if (t.page && t.ch === 'wa') findWa(t.id).catch(() => { /* a bonus */ }); }; // the number behind their page's button is needed to recognise their answer
+  const said = t => { setAsk(null); setDraft(''); record(t); if (t.page && t.ch === 'wa') findWa(t.id).catch(() => { /* a bonus */ }); }; // the number behind their page's button is needed to recognise their answer
   const sendMail = async () => {
     setBusy(true);
     try {
       const { version: v, line, lineSrc } = steps[0];
-      await email({ id: lead.id, what: MARK_OF[kind], subject: subj, text: emailBody(lead, text, settings.name), said: text, version: v, line, lineSrc });
+      await email({ id: lead.id, what: MARK_OF[kind], subject: subj, text: emailBody(lead, text, settings.name), said: text, version: v, line, lineSrc }); setDraft('');
       record({ ...payload, steps: steps.slice(1) });
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
   };
@@ -157,19 +161,25 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           </div>
         )}
 
+        {guided && !confirmed && <Guide lead={lead} kind={kind} />}
         {!confirmed && (
           <Card className="!p-0">
             {mail && <label className="block border-b border-navy/5 px-4 pt-3 pb-2"><span className="text-xs font-bold text-muted">الموضوع · يروح لـ {contactsOf(lead).em}</span><Input value={subj} onChange={e => setSubject(e.target.value)} className="!min-h-11 !border-0 !px-0 !py-1 font-bold focus:!ring-0" /></label>}
             <div className="px-4 pt-3">
-              {editing
+              {guided
+                ? <><Textarea ref={pen} rows={4} aria-label="الرسالة" data-testid="write" value={text} onChange={e => type(e.target.value)} placeholder="اكتب رسالتك هنا بكلامك" className="[field-sizing:content] min-h-28 !text-lg" />
+                  {tipsOn(text, kind).map(t => <p key={t} className="mt-1.5 text-sm font-bold text-amber-700">{t}</p>)}</>
+                : editing
                 ? <Textarea rows={Math.min(10, text.split('\n').length + 3)} aria-label="الرسالة" value={text} autoFocus onChange={e => setEdited(e.target.value)} />
                 : text ? <p data-testid="message" className="whitespace-pre-wrap text-lg leading-relaxed [overflow-wrap:anywhere]">{mail ? emailBody(lead, text, settings.name) : text}</p>
                 : <p className="py-2 text-muted">ما عندناش حاجة صحيحة نقولوها على هاذ العيادة مازال. اكتبها بيدك ولا خلي الذكاء الاصطناعي يبحث ويكتب.</p>}
             </div>
             <div className="flex flex-wrap items-center px-1.5 pb-1.5">
-              <Small icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>{editing ? 'خلاص' : text ? 'عدل' : 'اكتب'}</Small>
-              {(opts.length > 1 || kind !== 'call') && <Small icon={Shuffle} onClick={() => setSheet(true)}>بدل الكلام</Small>}
+              {!guided && <Small icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>{editing ? 'خلاص' : text ? 'عدل' : 'اكتب'}</Small>}
+              {guided && found.text && <Small icon={Lightbulb} onClick={() => setSheet(true)}>حبست؟ شوف مثال</Small>}
+              {!guided && (opts.length > 1 || kind !== 'call') && <Small icon={Shuffle} onClick={() => setSheet(true)}>بدل الكلام</Small>}
               <Small icon={Languages} onClick={flip} aria-label={`الرسالة ${dz ? 'بالدارجة' : 'بالخليجي'}، بدل اللهجة`} className="ms-auto !text-muted">{dz ? 'بالدارجة' : 'بالخليجي'}</Small>
+              {kind !== 'call' && <button type="button" onClick={() => { setMode(guided ? 'ready' : 'guide'); setEdited(null); setEditing(false); }} className="min-h-11 w-full rounded-xl px-2.5 text-start text-sm font-bold text-muted underline">{guided ? 'بدل: اكتبلي أنت الرسالة' : 'بدل: وجهني وأنا نكتب'}</button>}
             </div>
             {text && !dialectOk(text, dz) && <p className="flex items-center gap-2 border-t border-red-100 bg-red-50 px-4 py-2 text-sm font-bold text-red-700"><AlertTriangle className="size-4 shrink-0" />فيها كلام من اللهجة الأخرى، شوفها قبل ما تبعث</p>}
           </Card>
@@ -184,7 +194,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           </div>
         )}
 
-        {['new', 'follow', 'reply', 'warm'].includes(kind) && <Gift lead={lead} start={kind === 'reply'} />}
+        {['new', 'follow', 'reply', 'warm'].includes(kind) && <Gift lead={lead} start={guided || kind === 'reply'} />}
 
         {kind === 'reply' && r.coach && (
           <Card className="flex flex-col gap-1 border-violet-200 bg-violet-50">
@@ -192,7 +202,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{plain(typeof r.coach === 'object' ? Object.values(r.coach).filter(v => typeof v === 'string') : r.coach)}</p>
           </Card>
         )}
-        {kind === 'reply' && opts.length > 1 && (
+        {kind === 'reply' && !guided && opts.length > 1 && (
           <Card className="flex flex-col gap-2">
             <h3 className="text-sm font-bold text-muted">ردود أخرى بزوايا مختلفة</h3>
             {opts.map((o, k) => k === i && edited == null ? null : (
@@ -226,7 +236,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
             <>
               {mail
                 ? <button ref={main} type="button" disabled={busy || !text} onClick={sendMail} className={`${btn} ${B.solid} disabled:opacity-60`}>{busy ? <Loader2 className="size-6 animate-spin" /> : <B.icon className="size-6" />}{busy ? 'راه يبعث' : B.go}</button>
-                : needsText && !text ? <button type="button" onClick={() => setEditing(true)} className={`${btn} bg-navy`}><Pencil className="size-6" />اكتب الرسالة</button>
+                : needsText && !text ? <button type="button" onClick={() => (guided ? pen.current?.focus() : setEditing(true))} className={`${btn} bg-navy`}><Pencil className="size-6" />اكتب الرسالة</button>
                 : <a ref={main} data-testid="go" href={hrefOf(ch, lead, text)} target={targetOf(ch)} onClick={leave} className={`${btn} ${B.solid}`}><B.icon className="size-6" />{B.go}</a>}
               {stuck && another('ما تحلش؟')}
               <div className="mt-1 text-center text-sm text-muted">{ch === 'tel' ? '' : afterThat(kind, lead, steps)}
@@ -241,10 +251,10 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
         </div>
       </div>
 
-      <Sheet open={sheet} onClose={() => setSheet(false)} title="اختار الكلام">
+      <Sheet open={sheet} onClose={() => setSheet(false)} title={guided ? 'أمثلة، خوذ منها الفكرة' : 'اختار الكلام'}>
         <div className="flex flex-col gap-2">
           {opts.map((o, k) => (
-            <button key={o.text} type="button" onClick={() => { setI(k); setEdited(null); setEditing(false); setSheet(false); }} aria-pressed={k === i && edited == null}
+            <button key={o.text} type="button" onClick={() => { setI(k); setEdited(null); if (guided) setDraft(o.text); setEditing(false); setSheet(false); }} aria-pressed={k === i && edited == null}
               className={`rounded-2xl border p-3.5 text-start ${k === i && edited == null ? 'border-brand bg-teal/10' : 'border-navy/10 bg-white'}`}>
               {o.note && <span className="mb-1 block text-xs font-bold text-brand">{o.note}</span>}<span className="whitespace-pre-wrap leading-relaxed">{o.text}</span>
             </button>

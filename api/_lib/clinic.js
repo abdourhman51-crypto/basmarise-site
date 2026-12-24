@@ -424,9 +424,10 @@ function giftOf(l) {
     { seen: ad.length });
   return null;
 }
-const VERSIONS = ['أ', 'ب', 'ج', 'د'];
+const OWN = 'ه'; // the owner wrote it alone
+const VERSIONS = ['أ', 'ب', 'ج', 'د', OWN];
 // The wordings this clinic can get: د gives the thing itself, so it needs one.
-const versionsFor = l => (giftOf(l) ? VERSIONS : VERSIONS.slice(0, 3));
+const versionsFor = l => VERSIONS.slice(0, giftOf(l) ? 4 : 3);
 
 const INTRO = {
   dz: [me => `معاك ${me} من بسمة رايز نعاونو العيادات تعمر مواعيدها بالإعلانات`, me => `أنا ${me} من بسمة رايز نعمرو مواعيد العيادات بالإعلانات`],
@@ -452,7 +453,7 @@ const fill = (t, me, line, line2) => String(t || '').replace(/«سطر»/g, line
 // First message: hello, one true fact, who we are, one easy question. The AI's draft when it is recent and in the clinic's
 // dialect; otherwise our own wording. Returns { text, line, version, source: 'ai'|'free' }, text '' when we know nothing true.
 function compose(l, { version, line, name } = {}) {
-  const dz = isDZ(l), me = myName(name), opts = linesOf(l), want = version || l.version || 'أ';
+  const dz = isDZ(l), me = myName(name), opts = linesOf(l), want = version || (l.version === OWN ? '' : l.version) || 'أ';
   const g = want === 'د' || want === 'ب' ? giftOf(l) : null;
   const v = (want === 'ب' && !g && !gapLine(l)) || (want === 'د' && !g) ? 'أ' : want; // we only say "I noticed something" when we did
   const chosen = line && okLine(String(line), dz) ? String(line) : (opts[0] || {}).line || '';
@@ -685,7 +686,7 @@ function insights(leads) {
   const best = (list, min, say) => { const v = list.filter(x => x.s >= min).sort((a, b) => b.r / b.s - a.r / a.s); if (v.length > 1 && v[0].r && v[0].r / v[0].s > v[1].r / v[1].s) out.push(say(v[0])); };
   const now = sent.filter(l => !oldWords(l)), was = sent.filter(oldWords), got = x => x.filter(gotReply).length;
   if (now.length >= 20 && was.length >= 20) out.push(`الرسائل الجديدة: ${got(now)} ردود من ${now.length} (${Math.round(got(now) / now.length * 100)}%). القديمة: ${got(was)} من ${was.length} (${Math.round(got(was) / was.length * 100)}%)`);
-  best(replyBy(leads.filter(l => !oldWords(l)), versionOf, VERSIONS), 20, b => `النسخة ${b.x} هي اللي تجيب ردود كثر (${b.r} من ${b.s})`);
+  best(replyBy(leads.filter(l => !oldWords(l)), versionOf, VERSIONS), 20, b => `${b.x === OWN ? 'الرسائل اللي تكتبها بيدك' : 'النسخة ' + b.x} هي اللي تجيب ردود كثر (${b.r} من ${b.s})`);
   best(replyBy(leads, l => chOf(l.channel), ['wa', 'ms', 'ig', 'em']), 20, b => `${CH[b.x].label} هو اللي يجاوبو فيه كثر (${b.r} من ${b.s})`);
   const late = replied.filter(l => num(l.fu) > 0).length;
   if (replied.length >= 3 && late) out.push(`${late} من ${cnt(replied.length, 'reply')} جاو من بعد متابعة، ما تفوتش المتابعات`);
@@ -767,6 +768,6 @@ module.exports = {
   DZ_MARKET, GULF_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
-  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, VERSIONS, versionsFor, linesOf, autoHook, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
+  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, OWN, VERSIONS, versionsFor, linesOf, autoHook, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

@@ -53,7 +53,7 @@ export default function Stats() {
         {tips.length > 0 && <Card className="flex flex-col gap-2.5 md:col-span-2"><Title>واش تقول الأرقام</Title>{tips.map(x => <p key={x} className="flex gap-2 leading-relaxed"><Lightbulb className="mt-1 size-4 shrink-0 text-amber-700" />{x}</p>)}</Card>}
 
         <Rates title="شكون يجاوب كثر" hint="نسبة الردود في كل قناة" rows={replyBy(leads, l => chOf(l.channel), CH_ORDER).map(r => ({ ...r, name: CH[r.x].label }))} />
-        <Rates title="أي رسالة تخدم خير" hint="غير الرسائل الجديدة. يبعثهم بالتساوي ومن بعد يكثر من اللي تجاوب" rows={replyBy(leads.filter(l => !oldWords(l)), versionOf, VERSIONS).map(r => ({ ...r, name: { 'أ': 'أ: يجيبلكم مواعيد ولا غير السعر', 'ب': 'ب: لاحظت حاجة نبعثهالك', 'ج': 'ج: على واش تحبو مرضى كثر', 'د': 'د: تعطيهم الملاحظة من الأول' }[r.x] }))} />
+        <Rates title="أي رسالة تخدم خير" hint="غير الرسائل الجديدة. يبعثهم بالتساوي ومن بعد يكثر من اللي تجاوب" rows={replyBy(leads.filter(l => !oldWords(l)), versionOf, VERSIONS).map(r => ({ ...r, name: { 'أ': 'أ: يجيبلكم مواعيد ولا غير السعر', 'ب': 'ب: لاحظت حاجة نبعثهالك', 'ج': 'ج: على واش تحبو مرضى كثر', 'د': 'د: تعطيهم الملاحظة من الأول', 'ه': 'كتبتها بيدك' }[r.x] }))} />
         <Rates title="الجزائر ولا الخليج" rows={replyBy(leads, marketOf, [DZ_MARKET, GULF_MARKET]).map(r => ({ ...r, name: r.x }))} />
 
         <Card className="flex flex-col gap-3">
