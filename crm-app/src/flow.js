@@ -93,7 +93,7 @@ const text = v => typeof v === 'string' ? v : (v && (v.draft || v.text)) || '';
 // Every wording we can offer for this step, the recommended one first: [{ text, note, version, line, lineSrc, ai }]
 export function optionsFor(kind, l, { version, name } = {}) {
   if (kind === 'new') {
-    const lines = linesOf(l), say = (o, note) => { const m = compose(l, { ...o, name }); return { text: m.text, note, version: o.version, line: m.line, lineSrc: (lines.find(x => x.line === m.line) || {}).source || '', ai: m.source === 'ai' }; };
+    const lines = linesOf(l), say = (o, note) => { const m = compose(l, { ...o, name }); return { text: m.text, note, version: m.version || o.version, line: m.line, lineSrc: (lines.find(x => x.line === m.line) || {}).source || '', ai: m.source === 'ai' }; };
     const v = version || l.version || 'أ';
     return uniq([
       say({ version: v }, 'المقترحة'),

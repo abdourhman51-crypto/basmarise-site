@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Lightbulb, BarChart3 } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { Card, Empty, ProgressBar, Spinner } from '../ui.jsx';
-import { CALL, CH, CH_ORDER, chOf, cnt, DZ_MARKET, GULF_MARKET, gotReply, insights, isNew, LOST, marketOf, OFFER, reachable, replyBy, versionOf, WON, adsState } from '../lib.js';
+import { CALL, CH, CH_ORDER, chOf, cnt, DZ_MARKET, GULF_MARKET, gotReply, insights, isNew, LOST, marketOf, OFFER, reachable, replyBy, oldWords, versionOf, WON, adsState } from '../lib.js';
 import { target } from '../flow.js';
 import { Days } from '../chart.jsx';
 
@@ -53,7 +53,7 @@ export default function Stats() {
         {tips.length > 0 && <Card className="flex flex-col gap-2.5 md:col-span-2"><Title>واش تقول الأرقام</Title>{tips.map(x => <p key={x} className="flex gap-2 leading-relaxed"><Lightbulb className="mt-1 size-4 shrink-0 text-amber-700" />{x}</p>)}</Card>}
 
         <Rates title="شكون يجاوب كثر" hint="نسبة الردود في كل قناة" rows={replyBy(leads, l => chOf(l.channel), CH_ORDER).map(r => ({ ...r, name: CH[r.x].label }))} />
-        <Rates title="أي رسالة تخدم خير" hint="النظام يبعث الثلاثة بالتساوي ومن بعد يكثر من اللي تجاوب" rows={replyBy(leads, versionOf, ['أ', 'ب', 'ج']).map(r => ({ ...r, name: { 'أ': 'أ: نبعثلك واش لقيت', 'ب': 'ب: راضيين على الحجوزات', 'ج': 'ج: زوج أفكار' }[r.x] }))} />
+        <Rates title="أي رسالة تخدم خير" hint="غير الرسائل الجديدة. يبعث الثلاثة بالتساوي ومن بعد يكثر من اللي تجاوب" rows={replyBy(leads.filter(l => !oldWords(l)), versionOf, ['أ', 'ب', 'ج']).map(r => ({ ...r, name: { 'أ': 'أ: يجيبلكم مواعيد ولا غير السعر', 'ب': 'ب: لاحظت حاجة نبعثهالك', 'ج': 'ج: على واش تحبو مرضى كثر' }[r.x] }))} />
         <Rates title="الجزائر ولا الخليج" rows={replyBy(leads, marketOf, [DZ_MARKET, GULF_MARKET]).map(r => ({ ...r, name: r.x }))} />
 
         <Card className="flex flex-col gap-3">
