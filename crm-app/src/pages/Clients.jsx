@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import { norm, today, WON } from '../lib.js';
 import { Plus, Pencil, Trash2, Phone, Building2, PartyPopper } from 'lucide-react';
 import { list, save, del } from '../api.js';
+import { desk, DeskButton } from '../clinicdesk.jsx';
 import { Card, Empty, Button, Badge, Sheet, Field, Input, Select, Textarea, Spinner, useToast } from '../ui.jsx';
 
 const STATUS = ['نشط', 'متوقف', 'منتهي'];
@@ -12,6 +13,9 @@ const EMPTY = { business: '', owner: '', phone: '', fee: '', start: '', status: 
 export default function Clients() {
   const toast = useToast(), { leads } = useStore();
   const [rows, setRows] = useState(null); // null = loading
+  const [desks, setDesks] = useState(null); // clinics that have their own appointment desk
+  const loadDesks = useCallback(() => desk('clinics').then(setDesks, () => {}), []);
+  useEffect(() => { loadDesks(); }, [loadDesks]);
   const [editing, setEditing] = useState(null); // row object (new rows have no id) or null
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
@@ -96,6 +100,7 @@ export default function Clients() {
                 <div className="rounded-xl bg-sand p-2.5"><div className="text-muted">تاريخ البداية</div><div className="text-base font-bold">{r.start || '—'}</div></div>
               </div>
               {r.notes && <p className="line-clamp-2 text-sm text-muted">{r.notes}</p>}
+              {desks && <DeskButton client={r} clinic={desks.find(d => d.client === r.id)} onChange={loadDesks} />}
               <div className="mt-auto flex gap-2">
                 {r.phone && (
                   <a href={`tel:${r.phone}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border border-navy/10 bg-white font-bold"><Phone className="size-4" />اتصل</a>

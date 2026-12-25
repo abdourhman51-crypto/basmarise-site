@@ -123,6 +123,20 @@ async function insert(c, rows) {
   if (sb()) return sbUpsert(c, rows);
   await update(c, all => ({ rows: [...all, ...rows], result: null }));
 }
+// Creates a row only if its id is not there yet (an existing one is never touched).
+async function ensure(c, row) {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  const now = new Date().toISOString();
+  if (sb()) return void await sbFetch(c, { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify([{ id: String(row.id), data: row, created_at: row.created || now, updated_at: now }]) });
+  await update(c, rows => ({ rows: rows.some(r => String(r.id) === String(row.id)) ? rows : [...rows, row], result: null }));
+}
+// Rows whose fields equal `eq`, and (optionally) whose `date` is between from and to. The database does the filtering.
+async function readWhere(c, eq, { from, to } = {}) {
+  if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  if (!sb()) return (await read(c)).rows.filter(r => Object.entries(eq).every(([k, v]) => String(r[k] ?? '') === String(v)) && (!from || r.date >= from) && (!to || r.date <= to));
+  const q = Object.entries(eq).map(([k, v]) => `&data->>${k}=eq.${encodeURIComponent(v)}`).join('') + (from ? `&data->>date=gte.${from}` : '') + (to ? `&data->>date=lte.${to}` : '');
+  return sbRead(c, q);
+}
 async function remove(c, rowId) {
   if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
   if (sb()) return sbDelete(c, [rowId]);
@@ -211,4 +225,4 @@ async function update(c, fn) {
 }
 
 const id = () => crypto.randomBytes(8).toString('hex');
-module.exports = { COLLECTIONS, read, readSince, readFields, readMany, readOne, insert, remove, update, updateOne, bumpDay, id, migrateFromBlob, usingSupabase: () => !!sb() };
+module.exports = { COLLECTIONS, read, readSince, readFields, readMany, readOne, insert, remove, ensure, readWhere, update, updateOne, bumpDay, id, migrateFromBlob, usingSupabase: () => !!sb() };

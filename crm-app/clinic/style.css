@@ -1,0 +1,5 @@
+@import "../src/index.css";
+@source "./";
+@source "../src/ui.jsx";
+@keyframes land { 0% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1.06); opacity: 1; box-shadow: 0 0 0 10px rgba(34,211,197,.35); } 100% { transform: none; box-shadow: none; } }
+.land { animation: land 1.1s ease-out; z-index: 5; }

@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": { "dev": "vite", "build": "vite build && vite build -c vite.clinic.config.js" },
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",

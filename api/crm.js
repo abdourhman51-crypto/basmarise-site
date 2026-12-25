@@ -207,7 +207,7 @@ module.exports = async (req, res) => {
       if (t.length < 20) return res.status(404).json({ ok: false });
       const client = (await read('clients')).rows.find(x => x.token && x.token === t);
       if (!client) return res.status(404).json({ ok: false });
-      const patients = (await read('patients')).rows.filter(p => p.client === client.id)
+      const patients = (await read('patients')).rows.filter(p => p.client === client.id && !p.kind)
         .map(({ name, phone, service, source, stage, appt, created }) => ({ name, phone: phone ? '•••• ' + String(phone).slice(-3) : '', service, source, stage, appt, created }));
       return res.json({ ok: true, clinic: client.business, patients });
     }
@@ -257,10 +257,12 @@ module.exports = async (req, res) => {
     if (!FIELDS[c]) return res.status(400).json({ ok: false });
 
     if (a === 'list') {
+      if (c === 'patients') return res.json({ ok: true, rows: [] }); // patients belong to the clinic, not to the agency's screen
       const now = new Date(Date.now() - 5000).toISOString(), since = String(req.query.since || ''); // a little overlap: nothing saved meanwhile is missed
       return sendJSON(req, res, { ok: true, now, rows: (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(since) ? await readSince(c, since) : (await read(c)).rows).map(unslash) });
     }
     if (req.method !== 'POST') return res.status(405).json({ ok: false });
+    if (c === 'patients') return res.status(403).json({ ok: false }); // the clinic desk owns this table: /api/clinic
 
     if (a === 'save') {
       const inRow = body(req).row || {}, now = new Date().toISOString();
@@ -287,6 +289,7 @@ module.exports = async (req, res) => {
       return res.json({ ok: true, row });
     }
     if (a === 'del') {
+      if (c === 'clients' && await readOne('patients', 'clinic-' + String(body(req).id || ''))) return res.status(409).json({ ok: false, error: 'هاذ العيادة عندها نظام وفيه مرضى. ديرها «منتهي» وما تحذفهاش' });
       await remove(c, String(body(req).id || ''));
       return res.json({ ok: true });
     }
