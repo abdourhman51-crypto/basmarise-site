@@ -1,5 +1,5 @@
 {
- "status": "مسودة جاهزة. لم يُنشر ولم يُبرمج شيء على يوتيوب.",
+ "status": "مبرمج على قناة «حكايات أسنان»: 14 فيديو، من 27 ديسمبر 2026 إلى 2 يناير 2027. كل فيديو له رد آلي على كلمته.",
  "timezone": "Asia/Riyadh (+03:00)",
  "publish_rule": "المواعيد هي نفسها في إنستغرام وتيك توك. إذا رُبطت القناة بعد 27 ديسمبر، نبدأ من order=1 في أول يوم بعد الربط، ونؤخر كل المواعيد بعدد الأيام نفسه. فيديوهان في اليوم فقط، ولا ننشر المتأخر دفعة واحدة.",
  "defaults": {
@@ -13,7 +13,7 @@
   "containsSyntheticMedia_reason": "رسوم متحركة واضحة، لا تشبه الواقع. صفحة يوتيوب تعفي الرسوم غير الواقعية، لكنها لا تذكر الصوت المولّد لراوٍ عام صراحة. يؤكدها صاحب القناة."
  },
  "first_comment_note": "ينشره Zernio كتعليق أول، لكن لا يثبته. التثبيت يدوي، ويحتاج الميزات المتقدمة في القناة. إن لم تُفتح بعد، يبقى التعليق بلا تثبيت.",
- "reply_note": "لا رسائل خاصة في يوتيوب. نرد في التعليقات علناً. reply_when_keyword هو النص المختصر الموجود في week.json (الحقل tt).",
+ "reply_note": "لا رسائل خاصة في يوتيوب. نرد في التعليقات علناً. reply_when_keyword هو النص المختصر الموجود في week.json (الحقل tt). الرد الآلي يعمل فقط حين يكون التعليق هو الكلمة وحدها. باقي التعليقات نرد عليها يدوياً.",
  "episodes": [
   {
    "n": 2,
@@ -39,7 +39,9 @@
    "keyword": "سكر",
    "reply_when_keyword": "الاسم واضح؟ أول زيارة مشروحة؟ الرد سريع؟ ابدأ بالجواب الذي هو «لا»",
    "cover": "content/covers/ep02.jpg",
-   "order": 1
+   "order": 1,
+   "zernio_post_id": "6b3048bf26948d36da74b4ca",
+   "reply_automation_id": "6b3048fbf0ba83248447fa76"
   },
   {
    "n": 1,
@@ -64,7 +66,9 @@
    "keyword": "ليل",
    "reply_when_keyword": "ارفع رأسك بوسادة ثانية، وكمادة باردة على الخد. مع تورم أو حرارة: طبيب فوراً",
    "cover": "content/covers/ep01.jpg",
-   "order": 2
+   "order": 2,
+   "zernio_post_id": "6b3048d14f3cc1a07db8b6e0",
+   "reply_automation_id": "6b3048fc2cf046ddc2fbf5e1"
   },
   {
    "n": 4,
@@ -90,7 +94,9 @@
    "keyword": "سيرك",
    "reply_when_keyword": "بدل «بلا ألم 100%» اكتب: نخدّر المكان، ونتوقف حين ترفع يدك",
    "cover": "content/covers/ep04.jpg",
-   "order": 3
+   "order": 3,
+   "zernio_post_id": "6b3048d5bf676d12ffe0224e",
+   "reply_automation_id": "6b3048fda68d9261054277b3"
   },
   {
    "n": 3,
@@ -116,7 +122,9 @@
    "keyword": "دودة",
    "reply_when_keyword": "اكتب جواباً سهلاً لأكثر سؤال يتكرر عندك، بلا كلمات طبية، وانشره اليوم",
    "cover": "content/covers/ep03.jpg",
-   "order": 4
+   "order": 4,
+   "zernio_post_id": "6b3048d821ebbab43975adca",
+   "reply_automation_id": "6b3048fec746b28a59b1942e"
   },
   {
    "n": 5,
@@ -142,7 +150,9 @@
    "keyword": "حلاق",
    "reply_when_keyword": "ابحث عن «طبيب أسنان» قرب عيادتك. هل تظهر؟ هل الرقم يرد؟ ابدأ من هنا",
    "cover": "content/covers/ep05.jpg",
-   "order": 5
+   "order": 5,
+   "zernio_post_id": "6b3048dbd6f86c7dd17c41af",
+   "reply_automation_id": "6b3048fe0085c15749d6e8e6"
   },
   {
    "n": 6,
@@ -168,7 +178,9 @@
    "keyword": "طقم",
    "reply_when_keyword": "قبل أن يسأل المريض: ماذا ستضع، وكم سيبقى، وماذا يشمل السعر. قلها أنت أولاً",
    "cover": "content/covers/ep06.jpg",
-   "order": 6
+   "order": 6,
+   "zernio_post_id": "6b3048de4810aa584cd50f11",
+   "reply_automation_id": "6b3048ff1b9fa06258627737"
   },
   {
    "n": 8,
@@ -195,7 +207,9 @@
    "keyword": "رائحة",
    "reply_when_keyword": "لا تكتب «علاج العصب». اكتب: ألم قوي يوقظك من النوم؟ هكذا يبحث المريض",
    "cover": "content/covers/ep08.jpg",
-   "order": 7
+   "order": 7,
+   "zernio_post_id": "6b3048e1d1e32e83f8dde8c1",
+   "reply_automation_id": "6b3048ff8041a30a8e6d5a5d"
   },
   {
    "n": 7,
@@ -220,7 +234,9 @@
    "keyword": "فرشاة",
    "reply_when_keyword": "امشِ من باب عيادتك إلى الكرسي كأنك مريض. اكتب أول شيء أزعجك، وأصلحه اليوم",
    "cover": "content/covers/ep07.jpg",
-   "order": 8
+   "order": 8,
+   "zernio_post_id": "6b3048e42bcc1e9780377a2e",
+   "reply_automation_id": "6b304900480b5faf81fd530e"
   },
   {
    "n": 10,
@@ -245,7 +261,9 @@
    "keyword": "ضحك",
    "reply_when_keyword": "أول سؤال في أول زيارة: ما أكثر شيء يزعجك اليوم؟ ثم اسمع قبل أن تفحص",
    "cover": "content/covers/ep10.jpg",
-   "order": 9
+   "order": 9,
+   "zernio_post_id": "6b3048e8f9d0e2f00ac7237f",
+   "reply_automation_id": "6b30490094b62a792e76f58c"
   },
   {
    "n": 9,
@@ -270,7 +288,9 @@
    "keyword": "شمس",
    "reply_when_keyword": "قبل الموعد أرسل للأم: قولوا له إن الطبيب سيعدّ أسنانك. ولا تقولوا: لن يؤلمك",
    "cover": "content/covers/ep09.jpg",
-   "order": 10
+   "order": 10,
+   "zernio_post_id": "6b3048ebaba936a33200fdc9",
+   "reply_automation_id": "6b304901910c92815358c0b3"
   },
   {
    "n": 12,
@@ -296,7 +316,9 @@
    "keyword": "معجون",
    "reply_when_keyword": "أرسل لمريض لم تره منذ 6 أشهر: حان وقت فحص قصير، الثلاثاء 5 أو الخميس 7؟",
    "cover": "content/covers/ep12.jpg",
-   "order": 11
+   "order": 11,
+   "zernio_post_id": "6b3048ef92c9cbee7508d137",
+   "reply_automation_id": "6b304901ffd6f9f44f1fddae"
   },
   {
    "n": 11,
@@ -322,7 +344,9 @@
    "keyword": "أسود",
    "reply_when_keyword": "قبل أن تقترح أي علاج اسأل: ماذا تحب أن يتغير في ابتسامتك؟ ثم اسمع دقيقة كاملة",
    "cover": "content/covers/ep11.jpg",
-   "order": 12
+   "order": 12,
+   "zernio_post_id": "6b3048f321ebbab43975add1",
+   "reply_automation_id": "6b304902be0c8afce6c8619f"
   },
   {
    "n": 14,
@@ -348,7 +372,9 @@
    "keyword": "شمع",
    "reply_when_keyword": "رد جاهز: سلامتك. نستطيع أن نراك اليوم الساعة 5. هل عندك تورم أو حرارة؟",
    "cover": "content/covers/ep14.jpg",
-   "order": 13
+   "order": 13,
+   "zernio_post_id": "6b3048f64810aa584cd50f19",
+   "reply_automation_id": "6b304903457a4cdfdf61f44d"
   },
   {
    "n": 13,
@@ -373,7 +399,9 @@
    "keyword": "صورة",
    "reply_when_keyword": "لا تقل: لماذا تأخرت؟ قل: جيد أنك جئت اليوم. جملة واحدة تغيّر الزيارة",
    "cover": "content/covers/ep13.jpg",
-   "order": 14
+   "order": 14,
+   "zernio_post_id": "6b3048f9d8778e2a7c7c910e",
+   "reply_automation_id": "6b304904ee745e20295b9a96"
   }
  ]
 }
