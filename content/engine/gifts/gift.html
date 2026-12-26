@@ -1,0 +1,15 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
+@font-face{font-family:L;src:url(fonts/lalezar.ttf)}@font-face{font-family:Th;src:url(fonts/th-m.woff2);font-weight:500}@font-face{font-family:Th;src:url(fonts/th-b.woff2);font-weight:800}
+*{box-sizing:border-box;margin:0}body{width:1080px;background:#0B1A2A;font:500 37px/1.5 Th;color:#d9e8f2}
+#g{width:1080px;min-height:1350px;display:flex;flex-direction:column}
+header{background:#22D3C5;color:#0B1A2A;height:470px;position:relative;overflow:hidden;padding:56px 64px 0 430px}
+header img.c{position:absolute;left:0;bottom:-24px;height:480px}
+h1{font:96px/1.08 L;text-wrap:balance}header p{font-weight:800;font-size:36px;line-height:1.45;margin-top:18px;text-wrap:balance}
+main{flex:1;padding:44px 64px 12px;display:flex;flex-direction:column;justify-content:space-evenly;gap:26px}
+.i{display:grid;grid-template-columns:76px 1fr;gap:26px;align-items:start}.i b.n{font:52px/76px L;height:76px;text-align:center;color:#0B1A2A;background:#22D3C5;border-radius:50%;padding-top:5px}
+.i h2{font:50px/1.25 L;color:#fff}.i p{text-wrap:pretty}
+.two .i{grid-template-columns:1fr 1.45fr;align-items:center;gap:30px}.two .i h2{color:#8fa6b8;font-size:44px;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#8b6cff}.two .i p{color:#fff;font-weight:800;font-size:39px}
+footer{margin:22px 64px 48px;padding-top:26px;border-top:3px solid #1d3a50;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:34px;color:#fff}footer span:first-child{display:flex;align-items:center;gap:16px}footer img{height:56px}footer .h{color:#22D3C5;direction:ltr}
+</style></head><body><div id="g"></div><script>
+window.ready=1;window.show=async(e)=>{const two=e.kw==='رائحة';g.innerHTML=`<header><img class="c" src="cc/${e.n}.png"><h1>${e.gift}</h1><p>${e.sub}</p></header><main class="${two?'two':''}">${e.items.map((x,i)=>`<div class="i">${two?`<h2>${x[0]}</h2><p>«${x[1]}»</p>`:`<b class="n">${i+1}</b><div><h2>${x[0]}</h2><p>${x[1]}</p></div>`}</div>`).join('')}</main><footer><span><img src="fonts/logo-mark.webp">بسمة رايز</span><span class="h">@basmarise.sa</span></footer>`;await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));const h=document.querySelector('header'),p=h.querySelector('p');return [e.n,g.offsetHeight,Math.round(h.getBoundingClientRect().bottom-p.getBoundingClientRect().bottom)]}
+</script></body></html>
