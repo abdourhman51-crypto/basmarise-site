@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0B1A2A">
+<title>BasmaRise · المداخل</title>
+<link rel="icon" href="/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/img/app/start-180.png">
+<link rel="manifest" href="/start/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Tajawal,"Segoe UI",system-ui,sans-serif;background:#F5F8F8;color:#0B1A2A;min-height:100dvh;line-height:1.5}
+header{background:#0B1A2A;padding:28px 20px 84px;text-align:center}
+header img{height:44px;filter:brightness(0) invert(1)}
+main{max-width:760px;margin:-60px auto 0;padding:0 16px 40px}
+ul{list-style:none;padding:0;display:grid;gap:12px}
+@media(min-width:640px){ul{grid-template-columns:1fr 1fr}}
+li{background:#fff;border-radius:22px;box-shadow:0 8px 24px rgba(11,26,42,.08);display:flex;align-items:stretch}
+li a{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:16px;color:inherit;text-decoration:none;border-radius:22px}
+li img,li .w{width:60px;height:60px;border-radius:16px;flex:none}
+.w{background:#EAF0EF;display:grid;place-items:center}.w img{width:44px;height:auto;border-radius:0}
+b{display:block;font-size:20px;font-weight:800;line-height:1.3}
+span.d{color:#4A5B6B;font-size:15px}
+button{font:inherit;font-weight:700;border:0;background:none;color:#0B7A72;cursor:pointer;min-width:64px;min-height:48px;padding:0 14px;border-radius:22px}
+a:focus-visible,button:focus-visible{outline:3px solid #22D3C5;outline-offset:2px}
+#add{display:block;width:100%;background:#22D3C5;color:#0B1A2A;font-size:18px;font-weight:800;margin-top:18px;min-height:56px}
+#add[hidden]{display:none}
+.how{margin-top:18px;background:#EAF0EF;border-radius:22px;padding:16px 18px;font-size:16px}
+.how[hidden]{display:none}
+.how p+p{margin-top:8px}
+</style>
+</head>
+<body>
+<header><img src="/img/logo.webp" alt="BasmaRise"></header>
+<main>
+<ul>
+  <li><a href="/crm/"><img src="/img/app/crm-192.png" alt=""><div><b>CRM تاعي</b><span class="d">العيادات والرسائل والمتابعات</span></div></a></li>
+  <li><a href="/clinic/"><img src="/img/app/clinic-192.png" alt=""><div><b>نظام العيادات</b><span class="d">يدخلو ليه زبائني لمواعيدهم</span></div></a><button data-copy="/clinic/">انسخ</button></li>
+  <li><a href="/jo/"><img src="/img/app/jo-192.png" alt=""><div><b>واجهة شريكي</b><span class="d">عيادات الأردن</span></div></a><button data-copy="/jo/">انسخ</button></li>
+  <li><a href="/"><span class="w"><img src="/img/logo-mark.webp" alt=""></span><div><b>الموقع</b><span class="d">اللي يشوفوه الناس</span></div></a><button data-copy="/">انسخ</button></li>
+</ul>
+<button id="add" hidden>حطها في الشاشة الرئيسية</button>
+<div class="how" id="how">
+  <p><b style="font-size:17px">باش ما تكتبش الرابط كل مرة</b></p>
+  <p>في كروم: اضغط ⋮ الفوق ومن بعد «إضافة إلى الشاشة الرئيسية». تولي عندك أيقونة تفتح هاذ الصفحة مباشرة</p>
+  <p>في الكمبيوتر: اضغط على النجمة في شريط العنوان وتتسجل فوق</p>
+</div>
+</main>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){navigator.clipboard.writeText(location.origin+b.dataset.copy).then(function(){b.textContent='تنسخ';setTimeout(function(){b.textContent='انسخ'},1800)},function(){prompt('الرابط',location.origin+b.dataset.copy)})}});
+var ask;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ask=e;document.getElementById('add').hidden=false});
+document.getElementById('add').onclick=function(){ask&&ask.prompt()};
+if(matchMedia('(display-mode: standalone)').matches)document.getElementById('how').hidden=true;
+</script>
+</body>
+</html>

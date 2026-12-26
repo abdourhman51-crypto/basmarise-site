@@ -6,7 +6,7 @@ import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Texta
 import { ai, del, research } from '../api.js';
 import {
   LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, versionsFor, hasDrafts, wrongDialect, adsLibUrl, adsState,
-  researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, reachable, pickChannel, chOf, contactsOf, waState,
+  researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, isJO, reachable, pickChannel, chOf, contactsOf, waState,
 } from '../lib.js';
 import { kindOf, modeOf, optionsFor, stepsFor, waysOf } from '../flow.js';
 import { hrefOf, LOOK, markOf, shownAs, useTrip } from '../channels.jsx';
@@ -19,10 +19,10 @@ const FIELDS = [
   ['business', 'اسم العيادة'], ['owner', 'اسم الدكتور ولا صاحب العيادة'], ['city', 'المدينة'], ['district', 'الحي'],
   ['phone', 'الهاتف', 'tel'], ['whatsapp', 'واتساب (إذا رقم آخر)', 'tel'], ['email', 'الإيميل', 'email'],
   ['instagram', 'إنستغرام (بلا @)'], ['facebook', 'صفحة فيسبوك'], ['website', 'الموقع'], ['maps', 'رابط الخريطة'],
-  ['market', 'السوق', 'select', [['', 'يتعرف وحدو'], [DZ_MARKET, DZ_MARKET], [GULF_MARKET, GULF_MARKET]]], ['lang', 'لهجة الرسائل', 'select', [['', 'على حساب البلاد'], ['dz', 'دارجة جزائرية'], ['gulf', 'خليجية']]],
+  ['market', 'السوق', 'select', [['', 'يتعرف وحدو'], [DZ_MARKET, DZ_MARKET], [GULF_MARKET, GULF_MARKET], [JO_MARKET, JO_MARKET]]], ['lang', 'لهجة الرسائل', 'select', [['', 'على حساب البلاد'], ['dz', 'دارجة جزائرية'], ['gulf', 'خليجية']]],
   ['next', 'المتابعة الجاية', 'date'], ['line', 'السطر الأول في الرسالة'], ['line2', 'ملاحظة ثانية (للمتابعة)'],
   ['source', 'منين جات'], ['gap', 'وين راهي تروح الحجوزات', 'area'], ['notes', 'ملاحظات', 'area'],
-];
+].filter(([k]) => !JO || !['market', 'lang', 'email'].includes(k));
 const AUDIT = [['site', 'الموقع'], ['ads', 'الإعلانات'], ['offer', 'العرض'], ['size', 'الحجم'], ['why', 'علاش مناسبة']];
 const d10 = s => String(s || '').slice(0, 10);
 
@@ -134,7 +134,7 @@ export default function Clinic() {
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-extrabold [overflow-wrap:anywhere]">{l.business || 'بلا اسم'}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted [overflow-wrap:anywhere]">
-              {l.owner && <span>{l.owner}</span>}{l.city && <span>{l.city}</span>}<Badge>{marketOf(l)}</Badge><Badge tone="teal">{isDZ(l) ? 'نكتبولها بالدارجة' : 'نكتبولها بالخليجي'}</Badge>
+              {l.owner && <span>{l.owner}</span>}{l.city && <span>{l.city}</span>}<Badge>{marketOf(l)}</Badge><Badge tone="teal">{isDZ(l) ? 'نكتبولها بالدارجة' : isJO(l) ? 'نكتبولها بالأردني' : 'نكتبولها بالخليجي'}</Badge>
             </div>
           </div>
           <Select aria-label="المرحلة" value={l.stage || NEW} onChange={e => move(l, e.target.value)} className="!w-auto font-bold">
@@ -164,15 +164,15 @@ export default function Clinic() {
           <Section icon={Contact} title="كيفاش نوصلولهم">
             {ways.length ? <Ways lead={l} /> : <p className="text-muted">ما عندنا حتى رقم ولا صفحة، زيدهم من «تعديل»</p>}
           </Section>
-          <Section icon={MessageSquareText} title="الرسائل" right={<Button variant="ghost" loading={busy || !!l.aiPending} onClick={rewrite} className="!min-h-11 !px-3 text-sm"><Sparkles className="size-4" />{hasDrafts(l) ? 'عاود اكتب' : 'اكتب لي الرسائل'}</Button>}>
+          <Section icon={MessageSquareText} title="الرسائل" right={!isJO(l) && <Button variant="ghost" loading={busy || !!l.aiPending} onClick={rewrite} className="!min-h-11 !px-3 text-sm"><Sparkles className="size-4" />{hasDrafts(l) ? 'عاود اكتب' : 'اكتب لي الرسائل'}</Button>}>
             {l.aiPending && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-700">راه يكتب، تبان وحدها بعد دقيقة ولا زوج</p>}
             {wrongDialect(l) && !l.aiPending && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">المسودة القديمة كانت بلهجة أخرى، ما نستعملوهاش. الرسائل اللي تحت مكتوبة باللهجة الصحيحة</p>}
-            {!versions.length ? <p className="text-muted">مازال ما عندنا حاجة صحيحة نقولوها عليهم. «اكتب لي الرسائل» يبحث ويكتب</p> : (
+            {!versions.length ? <p className="text-muted">مازال ما عندنا حاجة صحيحة نقولوها عليهم. {isJO(l) ? 'اكتبها بيدك من صفحة الإرسال' : '«اكتب لي الرسائل» يبحث ويكتب'}</p> : (
               <div className="space-y-4">
                 {versions.map(([v, m]) => (
                   <div key={v}><div className="mb-1 flex items-center justify-between"><h3 className="font-bold">رسالة {v}</h3>
                     <button onClick={() => copy(m)} className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-bold text-brand"><Copy className="size-4" />نسخ</button></div>
-                    <p className="whitespace-pre-wrap rounded-xl border border-navy/10 p-3 text-base leading-relaxed">{m}</p></div>
+                    <p data-raw="" className="whitespace-pre-wrap rounded-xl border border-navy/10 p-3 text-base leading-relaxed">{m}</p></div>
                 ))}
                 {lines.length > 0 && <div><h3 className="mb-1 font-bold">سطور لقاها عليهم</h3>
                   <ul className="space-y-2">{lines.map((x, i) => <li key={i} className="rounded-xl bg-sand p-3 text-sm"><div className="text-base">{plain(x.line)}</div>{x.source && <div className="mt-1 text-muted">المصدر: {plain(x.source)}</div>}</li>)}</ul></div>}

@@ -1,16 +1,17 @@
 // The outreach work as server logic: what happened today, replies coming in, messages seen going out, the Telegram brief,
 // and the AI writer in n8n. The rules themselves (stages, dialect, channels) live in clinic.js, shared with the app.
-const { read, readFields, readOne, updateOne, bumpDay } = require('./store');
+const { read, readFields, readOne, updateOne, bumpDay, scope } = require('./store');
 const C = require('./clinic');
 
 const n = v => Number(v || 0) || 0;
 const settings = async () => (await read('settings')).rows[0] || {};
 // The owner's own day. The app saves its clock offset in the settings, so the phone and the server never disagree on "today".
 const dayIn = (set, t = Date.now()) => new Date(t + (set && set.tz !== undefined && set.tz !== '' ? Number(set.tz) || 0 : 180) * 6e4).toISOString().slice(0, 10);
-let clock = null;
+let clock = {}; // one per person: the owner, each partner
 async function dayNow() {
-  if (!clock || Date.now() - clock.at > 6e5) clock = { at: Date.now(), set: await settings().catch(() => ({})) };
-  return dayIn(clock.set);
+  const k = scope() || '';
+  if (!clock[k] || Date.now() - clock[k].at > 6e5) clock[k] = { at: Date.now(), set: await settings().catch(() => ({})) };
+  return dayIn(clock[k].set);
 }
 // A day sent by the app is trusted only when it is today, give or take a time zone.
 async function dayOf(day) {
@@ -74,7 +75,7 @@ async function findClinic(test) {
   const hits = [...index.rows.values()].filter(test);
   return hits[0] || null;
 }
-const forget = () => { index = null; clock = null; };
+const forget = () => { index = null; clock = {}; };
 
 // A message from the clinic: it moves to "replied" and counts once. A shop's automatic answer is only noted.
 async function inbound({ instagram, email, whatsapp, text, channel, conversationId }) {

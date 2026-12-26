@@ -5,6 +5,7 @@ import { StoreProvider, useStore } from './store.jsx';
 import { endTrip, leftTrip, markOf } from './channels.jsx';
 import { AskSent } from './ask.jsx';
 import { Button, Sheet, Spinner, ToastProvider, useToast } from './ui.jsx';
+import { JO } from './space.js';
 import Login from './Login.jsx';
 import Layout from './Layout.jsx';
 import Today from './pages/Today.jsx';
@@ -80,7 +81,7 @@ export default function App() {
             <Route path="clinic/:id" element={<Clinic />} />
             <Route path="stats" element={<Stats />} />
             <Route path="settings" element={<Settings />} />
-            <Route path="clients" element={<Clients />} />
+            {!JO && <Route path="clients" element={<Clients />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, List, Columns3, CalendarClock, Building2, Megaphone } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { Button, Badge, Chip, Empty, Input, Select, Spinner, useToast } from '../ui.jsx';
-import { LEAD_STAGES, STAGE_LABEL, STAGE_TONE, stageLabel, NEW, today, adsState, adsStale, cnt, ls, marketOf, DZ_MARKET, GULF_MARKET, norm, when } from '../lib.js';
+import { LEAD_STAGES, STAGE_LABEL, STAGE_TONE, stageLabel, NEW, today, adsState, adsStale, cnt, ls, marketOf, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, say, norm, when } from '../lib.js';
 import { kindOf, waysOf } from '../flow.js';
 import { LOOK } from '../channels.jsx';
 import { useStage } from '../stage.jsx';
@@ -42,7 +42,7 @@ export default function Clinics() {
   const checkAll = async () => {
     const ids = rows.filter(l => adsStale(l) && !l.adsPending).map(l => l.id);
     if (!ids.length) return toast('كامل العيادات مفحوصين');
-    if (!window.confirm(`نفحصو إعلانات ${cnt(ids.length, 'clinic')}؟`)) return;
+    if (!window.confirm(say(`نفحصو إعلانات ${cnt(ids.length, 'clinic')}؟`))) return;
     try { await checkAds(ids); toast('الفحص بدا، النتائج تبان وحدها'); } catch (e) { toast(e.message, 'error'); }
   };
 
@@ -66,7 +66,7 @@ export default function Clinics() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {[['', 'الكل'], [DZ_MARKET, DZ_MARKET], [GULF_MARKET, GULF_MARKET]].map(([v, t]) => <Chip key={v} selected={market === v} onClick={() => setMarket(v)}>{t}</Chip>)}
+        {!JO && [['', 'الكل'], [DZ_MARKET, DZ_MARKET], [GULF_MARKET, GULF_MARKET], ...(market === JO_MARKET || leads.some(l => marketOf(l) === JO_MARKET) ? [[JO_MARKET, JO_MARKET]] : [])].map(([v, t]) => <Chip key={v} selected={market === v} onClick={() => setMarket(v)}>{t}</Chip>)}
         <Chip selected={onlyAds} onClick={() => setOnlyAds(o => !o)}>إعلانها شغال</Chip>
         <Button variant="ghost" onClick={checkAll} className="ms-auto"><Megaphone className="size-5" />افحص الإعلانات</Button>
       </div>

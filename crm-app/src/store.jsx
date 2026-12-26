@@ -28,6 +28,7 @@ export function StoreProvider({ children }) {
   const [days, setDays] = useState([]); // outreach rows as the server has them
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState(null); // a partner's searches: { running, last, left }
   const [notice, setNotice] = useState(''); // something the owner must know about a record (refused, changed since)
   const [queue, setQueue] = useState(outbox.get); // plain state on purpose: it changes in the same render as the rows and the counts
   const [day, setDay] = useState(today); // the lists of the day start again after midnight
@@ -59,7 +60,7 @@ export function StoreProvider({ children }) {
     const since = full ? '' : upTo.current;
     lastSync.current = Date.now();
     const [l, o] = await Promise.all([api('list', { c: 'leads', query: since ? { since } : {} }), list('outreach')]);
-    upTo.current = l.now || '';
+    upTo.current = l.now || ''; if (l.search) setSearch(l.search);
     merge(l.rows || [], !since); setDays(o); setError('');
   }, [merge]);
   const refresh = useCallback(async () => {
@@ -80,7 +81,7 @@ export function StoreProvider({ children }) {
   }, [merge, mergeDay, refresh, sync]);
 
   // back in the app after a while, and every minute while it is open: replies come in by themselves
-  const pending = leads.some(l => l.aiPending || l.adsPending || l.waPending);
+  const pending = leads.some(l => l.aiPending || l.adsPending || l.waPending) || !!search?.running.length;
   useEffect(() => {
     if (loading) return;
     const go = () => {
@@ -185,6 +186,6 @@ export function StoreProvider({ children }) {
   const outreach = useMemo(() => countQueue(days, queue), [days, queue]);
   const due = useMemo(() => dayWork(leads, day), [leads, day]);
   const sortList = useMemo(() => toSort(leads), [leads]);
-  const value = { leads, settings, outreach, loading, error, notice, setNotice, unsaved: queue.length, refresh, sync, mark, undo, email, updateLead, dropLead, saveSettings, setAiPending, checkAds, findWa, dropCh, due, sortList };
+  const value = { search, leads, settings, outreach, loading, error, notice, setNotice, unsaved: queue.length, refresh, sync, mark, undo, email, updateLead, dropLead, saveSettings, setAiPending, checkAds, findWa, dropCh, due, sortList };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

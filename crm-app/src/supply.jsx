@@ -4,14 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { Megaphone, Search, Loader2 } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { find } from './api.js';
-import { cnt, ls, reachable, NEW, qFailed } from './lib.js';
+import { cnt, ls, reachable, NEW, qFailed, JO, JO_MARKET } from './lib.js';
 import { dayRow, doneOf, target } from './flow.js';
 import { Button, Card, useToast } from './ui.jsx';
 
 export const CITIES = {
   'الجزائر': ['الجزائر العاصمة', 'وهران', 'قسنطينة', 'سطيف', 'البليدة', 'عنابة', 'تيزي وزو', 'باتنة', 'بجاية', 'تلمسان', 'الشلف', 'مستغانم', 'سيدي بلعباس', 'برج بوعريريج', 'بسكرة'],
   'الخليج': ['الرياض', 'جدة', 'الدمام', 'الخبر', 'مكة', 'المدينة', 'دبي', 'أبوظبي', 'الشارقة', 'الكويت', 'الدوحة', 'المنامة', 'مسقط'],
+  'الأردن': ['عمّان', 'إربد', 'الزرقاء', 'العقبة', 'السلط', 'مادبا', 'الكرك', 'جرش', 'المفرق'],
 };
+export const marketFor = s => (JO ? JO_MARKET : s.market || 'الجزائر');
 export const FIND_MAX = 40;
 export const readFinds = () => { const f = ls.json('finds', []); return Array.isArray(f) ? f : []; };
 export const noteFind = f => { const next = [{ date: Date.now(), ...f }, ...readFinds()].slice(0, 20); ls.set('finds', JSON.stringify(next)); return next; };
@@ -33,7 +35,7 @@ export function useSupply() {
 export default function Supply({ className = '' }) {
   const { settings, checkAds } = useStore(), s = useSupply(), toast = useToast(), nav = useNavigate();
   const [busy, setBusy] = useState(''), [run, setRun] = useState(() => finding());
-  const market = settings.market || 'الجزائر', city = nextCity(market);
+  const market = marketFor(settings), city = nextCity(market);
   const check = async () => { setBusy('ads'); try { await checkAds(s.unchecked.map(l => l.id)); toast('الفحص بدا، يبانو هنا وحدهم'); } catch (e) { toast(e.message, 'error'); } finally { setBusy(''); } };
   const more = async () => {
     setBusy('find');

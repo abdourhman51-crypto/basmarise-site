@@ -4,13 +4,14 @@ import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu,
 import { useStore } from './store.jsx';
 import { Sheet, Badge } from './ui.jsx';
 import { api } from './api.js';
+import { JO } from './space.js';
 
 const NAV = {
   home: { to: '/', label: 'اليوم', icon: House, end: true }, clinics: { to: '/clinics', label: 'العيادات', icon: Building2 },
   send: { to: '/focus/go', label: 'ابعث', icon: Send, badge: 'now' }, find: { to: '/find', label: 'جيب', long: 'جيب عيادات', icon: Search },
   stats: { to: '/stats', label: 'الأرقام', icon: BarChart3 }, sort: { to: '/sort', label: 'فرز', icon: ListChecks, badge: 'sort' }, clients: { to: '/clients', label: 'الزبائن', icon: Users }, settings: { to: '/settings', label: 'الإعدادات', icon: Settings },
 };
-const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [NAV.stats, NAV.sort, NAV.clients, NAV.settings];
+const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [NAV.stats, NAV.sort, !JO && NAV.clients, NAV.settings].filter(Boolean);
 const Count = ({ n, dark }) => n > 0 ? <Badge tone="teal" className={`min-w-6 justify-center ${dark ? '!bg-white/15 !text-white' : ''}`}>{n}</Badge> : null;
 
 export default function Layout() {
@@ -21,7 +22,8 @@ export default function Layout() {
     <div className="min-h-dvh md:flex">
       {/* desktop sidebar (right side in RTL) */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 bg-navy p-4 md:flex">
-        <img src="/img/logo.webp" alt="BasmaRise" className="mx-auto mb-6 mt-2 h-10 w-auto brightness-0 invert" />
+        <img src="/img/logo.webp" alt="BasmaRise" className={`mx-auto mt-2 h-10 w-auto brightness-0 invert ${JO ? 'mb-1' : 'mb-6'}`} />
+        {JO && <p className="mb-5 text-center text-sm font-bold text-teal">الأردن</p>}
         {[...TABS, ...MORE].map(n => (
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${n === NAV.send ? 'bg-teal text-navy' : isActive ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/8'}`}>

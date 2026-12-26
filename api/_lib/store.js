@@ -3,6 +3,17 @@
 // Auth: BLOB_STORE_ID + Vercel OIDC (new stores) or BLOB_READ_WRITE_TOKEN. Without either (local dev) it falls back to JSON files in CRM_LOCAL_DIR or /tmp/basmarise-crm.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
+// Who is asking. Leads, daily counters and settings carry `agent` when they belong to a partner. as(id, fn): inside fn every function
+// below sees only that partner's rows; as('', fn): only the owner's. Outside as() (n8n, webhooks) leads are all reachable by id,
+// and counters and settings are the owner's.
+const { AsyncLocalStorage } = require('async_hooks');
+const als = new AsyncLocalStorage(), as = (who, fn) => als.run({ who }, fn), scope = () => (als.getStore() || {}).who;
+const SCOPED = ['leads', 'outreach', 'settings'];
+const whoFor = c => !SCOPED.includes(c) ? undefined : scope() === undefined && c !== 'leads' ? '' : scope();
+const own = (c, r) => { const w = whoFor(c); return w === undefined || (r.agent || '') === w; };
+const ownQ = c => { const w = whoFor(c); return w === undefined ? '' : w ? `&data->>agent=eq.${encodeURIComponent(w)}` : '&data->>agent=is.null'; };
+const stamp = (c, r) => { const w = whoFor(c); if (w) r.agent = w; else if (w === '') delete r.agent; return r; };
+
 const COLLECTIONS = ['leads', 'clients', 'freelancers', 'tasks', 'payments', 'patients', 'outreach', 'settings'];
 const useBlob = () => {
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return true;
@@ -14,7 +25,11 @@ const file = c => `crm/${c}.json`;
 
 async function read(c, fromBlob) {
   if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
-  if (sb() && !fromBlob) return { rows: await sbRead(c), etag: null };
+  if (sb() && !fromBlob) return { rows: await sbRead(c, ownQ(c)), etag: null };
+  const all = await readFile(c);
+  return fromBlob ? all : { ...all, rows: all.rows.filter(r => own(c, r)) };
+}
+async function readFile(c) {
   if (!useBlob()) {
     try { return { rows: JSON.parse(fs.readFileSync(path.join(localDir(), c + '.json'), 'utf8')), etag: null }; }
     catch { return { rows: [], etag: null }; }
@@ -92,7 +107,7 @@ const orElse = (light, heavy) => light().catch(e => { if (!/^supabase 4\d\d/.tes
 // Rows changed after `since` (ISO time). File stores just filter on `updated`.
 async function readSince(c, since) {
   const all = async () => (await read(c)).rows.filter(r => String(r.updated || r.created || '') > since);
-  return sb() ? orElse(() => sbRead(c, `&updated_at=gt.${encodeURIComponent(since)}`), all) : all();
+  return sb() ? orElse(() => sbRead(c, ownQ(c) + `&updated_at=gt.${encodeURIComponent(since)}`), all) : all();
 }
 // Only some text fields of every row (plus id), for lookups and duplicate checks.
 async function readFields(c, fields, since = '') {
@@ -102,7 +117,7 @@ async function readFields(c, fields, since = '') {
   return orElse(async () => {
     const rows = [], select = ['id', ...fields.map(k => `${k}:data->>${k}`)].join(',');
     for (let from = 0; ; from += 1000) {
-      const page = await (await sbFetch(`${c}?select=${encodeURIComponent(select)}&order=created_at.asc${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}`, { headers: { Range: `${from}-${from + 999}` } })).json();
+      const page = await (await sbFetch(`${c}?select=${encodeURIComponent(select)}&order=created_at.asc${ownQ(c)}${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}`, { headers: { Range: `${from}-${from + 999}` } })).json();
       rows.push(...page.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ?? '']))));
       if (page.length < 1000) return rows;
     }
@@ -114,12 +129,13 @@ async function readMany(c, ids) {
   if (!sb()) return (await read(c)).rows.filter(r => want.includes(String(r.id)));
   const rows = [];
   for (let i = 0; i < want.length; i += 50)
-    rows.push(...(await (await sbFetch(`${c}?select=data&id=in.(${want.slice(i, i + 50).map(x => `"${encodeURIComponent(x.replace(/["\\]/g, ''))}"`).join(',')})`)).json()).map(x => x.data));
+    rows.push(...(await (await sbFetch(`${c}?select=data&id=in.(${want.slice(i, i + 50).map(x => `"${encodeURIComponent(x.replace(/["\\]/g, ''))}"`).join(',')})`)).json()).map(x => x.data).filter(r => own(c, r)));
   return rows;
 }
 async function insert(c, rows) {
   if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
   if (!rows.length) return;
+  rows.forEach(r => stamp(c, r));
   if (sb()) return sbUpsert(c, rows);
   await update(c, all => ({ rows: [...all, ...rows], result: null }));
 }
@@ -139,6 +155,7 @@ async function readWhere(c, eq, { from, to } = {}) {
 }
 async function remove(c, rowId) {
   if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
+  if (SCOPED.includes(c) && scope() !== undefined && !(await readOne(c, rowId))) return; // somebody else's
   if (sb()) return sbDelete(c, [rowId]);
   await update(c, rows => ({ rows: rows.filter(x => x.id !== rowId), result: null }));
 }
@@ -146,7 +163,7 @@ async function readOne(c, rowId) {
   if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
   if (!sb()) return (await read(c)).rows.find(r => String(r.id) === String(rowId)) || null;
   const got = await (await sbFetch(`${c}?select=data&id=eq.${encodeURIComponent(rowId)}`)).json();
-  return got[0] ? got[0].data : null;
+  return got[0] && own(c, got[0].data) ? got[0].data : null;
 }
 // Changes one row, by id. fn gets a copy and returns the new row (or null to leave it as it is). Returns the row, or null if the id is unknown.
 // The write only goes through if nobody saved the row in between (updated_at unchanged); otherwise it reads again and retries.
@@ -154,7 +171,7 @@ async function updateOne(c, rowId, fn) {
   if (!COLLECTIONS.includes(c)) throw new Error('bad collection');
   const whole = () => update(c, rows => {
     const i = rows.findIndex(r => String(r.id) === String(rowId));
-    if (i < 0) return { rows, result: null };
+    if (i < 0 || !own(c, rows[i])) return { rows, result: null };
     rows[i] = fn({ ...rows[i] }) || rows[i];
     return { rows, result: rows[i] };
   });
@@ -163,7 +180,7 @@ async function updateOne(c, rowId, fn) {
     const where = `${c}?id=eq.${encodeURIComponent(rowId)}`;
     for (let i = 0; i < 5; i++) {
       const got = (await (await sbFetch(`${where}&select=data,updated_at`)).json())[0];
-      if (!got) return null;
+      if (!got || !own(c, got.data)) return null;
       const next = fn({ ...got.data });
       if (!next || JSON.stringify(next) === JSON.stringify(got.data)) return got.data;
       const same = got.updated_at ? `&updated_at=eq.${encodeURIComponent(got.updated_at)}` : '&updated_at=is.null';
@@ -176,19 +193,20 @@ async function updateOne(c, rowId, fn) {
 }
 // Adds numbers to one day of the outreach counters ({ count: 1, wa: 1 }); never below zero. Returns the day's row.
 async function bumpDay(day, add) {
+  const w = whoFor('outreach'), rowId = 'day-' + (w ? w + '-' : '') + day, fresh = now => stamp('outreach', { id: rowId, date: day, created: now });
   const plus = d => { for (const [k, v] of Object.entries(add)) if (v) d[k] = String(Math.max(0, (Number(d[k]) || 0) + v)); d.updated = new Date().toISOString(); return d; };
   const whole = () => update('outreach', rows => {
-    let d = rows.find(x => x.date === day);
-    if (!d) { d = { id: 'day-' + day, date: day, created: new Date().toISOString() }; rows.push(d); }
+    let d = rows.find(x => x.date === day && own('outreach', x));
+    if (!d) { d = fresh(new Date().toISOString()); rows.push(d); }
     return { rows, result: { ...plus(d) } };
   });
   if (!sb()) return whole();
   return orElse(async () => {
-    const find = async () => (await (await sbFetch(`outreach?select=id&data->>date=eq.${encodeURIComponent(day)}&order=created_at.asc&limit=1`)).json())[0];
+    const find = async () => (await (await sbFetch(`outreach?select=id&data->>date=eq.${encodeURIComponent(day)}${ownQ('outreach')}&order=created_at.asc&limit=1`)).json())[0];
     let row = await find();
     if (!row) {
       const now = new Date().toISOString();
-      await sbFetch('outreach', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify([{ id: 'day-' + day, data: { id: 'day-' + day, date: day, created: now }, created_at: now, updated_at: now }]) });
+      await sbFetch('outreach', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify([{ id: rowId, data: fresh(now), created_at: now, updated_at: now }]) });
       row = await find();
     }
     return updateOne('outreach', row.id, plus);
@@ -214,7 +232,7 @@ async function update(c, fn) {
   if (sb()) return sbUpdate(c, fn);
   // The blob read can return a stale ETag, so ifMatch may keep failing; the last try re-reads and writes without it.
   for (let i = 0; i < 4; i++) {
-    const { rows, etag } = await read(c);
+    const { rows, etag } = await readFile(c);
     const out = fn(rows);
     try { await write(c, out.rows, i < 3 ? etag : null); return out.result; }
     catch (e) {
@@ -225,4 +243,4 @@ async function update(c, fn) {
 }
 
 const id = () => crypto.randomBytes(8).toString('hex');
-module.exports = { COLLECTIONS, read, readSince, readFields, readMany, readOne, insert, remove, ensure, readWhere, update, updateOne, bumpDay, id, migrateFromBlob, usingSupabase: () => !!sb() };
+module.exports = { as, scope, COLLECTIONS, read, readSince, readFields, readMany, readOne, insert, remove, ensure, readWhere, update, updateOne, bumpDay, id, migrateFromBlob, usingSupabase: () => !!sb() };

@@ -3,7 +3,7 @@
 //   1. a live check: is a number we already have on WhatsApp? (Apify, about $0.0002 a number)
 //   2. if none is: the clinic's Facebook page, whose WhatsApp button gives the number (Apify, $0.012 a page, a few a day)
 // Results on the clinic: waOk = the proven number, waNo = numbers that are not on WhatsApp, waAt = when we looked.
-const { read, readMany, updateOne, bumpDay } = require('./store');
+const { read, readMany, updateOne, bumpDay, scope } = require('./store');
 const { apify } = require('./research');
 const C = require('./clinic');
 
@@ -60,7 +60,7 @@ async function find(ids, { force = false, no = '', day = '' } = {}) {
   let ask = jobs.filter(j => !j.ok && C.fbPage(j.l.facebook));
   if (ask.length && !force && day) {
     const read1 = ((await read('outreach')).rows.find(x => x.date === day) || {}).pages; // the others wait for tomorrow
-    ask = ask.slice(0, Math.max(0, PAGES_A_DAY - (Number(read1) || 0)));
+    ask = ask.slice(0, Math.max(0, (scope() ? PAGES_A_DAY / 2 : PAGES_A_DAY) - (Number(read1) || 0)));
     if (ask.length) await bumpDay(day, { pages: ask.length });
   }
   if (ask.length) {
