@@ -71,40 +71,40 @@ put(boom(),0,-8,fo=.5);put(chime(),.02,-17,fo=.5);put(cloth(),.42,-17);put(squea
 put(boom(40,1.2),X(3.44),-14,fo=.6);put(ding(660,1.4),X(3.44)+.2,-20,fo=.8);put(cloth(.7),X(5.26),-13)
 for i in range(7): put(knock(170+i*14),X(5.26)+.28+i*.045,-14,pan=(i%3-1)*.3)
 # before
-for a,b in((6.5,9.46),): put(fire(X(b)-X(a)),X(a),-15,fi=.05,fo=.1)
-for i in range(4): put(cloth(.3),X(6.6)+i*.4,-20,pan=-.3+.2*i)
-put(squeak(),X(8.3),-22);put(ding(1568),X(9.5),-17,fo=.5);put(ding(1976),X(9.5)+.35,-20,pan=.4,fo=.5);put(crowd(1.3),X(9.46),-26,fi=.1,fo=.2)
-put(gears(X(14.1)-X(10.9)),X(10.9),-17,fo=.05);put(blow(),X(10.9)+.75,-15,pan=-.5);put(blow(),X(10.9)+1.1,-15,pan=.5);put(riser(1.4),X(12.75)-.65,-17,fo=.02);put(boom(44,1.3),X(12.75)+.78,-4,fo=.6);put(knock(120,.3),X(12.75)+.78,-8)
+for a,b in((10.05,13.01),): put(fire(X(b)-X(a)),X(a),-15,fi=.05,fo=.1)
+for i in range(4): put(cloth(.3),X(10.15)+i*.4,-20,pan=-.3+.2*i)
+put(squeak(),X(11.85),-22);put(ding(1568),X(13.05),-17,fo=.5);put(ding(1976),X(13.05)+.35,-20,pan=.4,fo=.5);put(crowd(1.3),X(13.01),-26,fi=.1,fo=.2)
+put(gears(X(17.65)-X(14.45)),X(14.45),-17,fo=.05);put(blow(),X(14.45)+.75,-15,pan=-.5);put(blow(),X(14.45)+1.1,-15,pan=.5);put(riser(1.4),X(16.3)-.65,-17,fo=.02);put(boom(44,1.3),X(16.3)+.78,-4,fo=.6);put(knock(120,.3),X(16.3)+.78,-8)
 # friends
-put(ding(1760),X(14.36)+.2,-19,fo=.5);put(ding(2093),X(14.36)+.8,-15,fo=.6);put(pop(700),X(14.36)+.8,-15)
-for i in range(6): put(step(),X(16.3)+.05+i*.15,-14,pan=.5-.07*i)
-put(knock(150),X(17.8)+.05,-13);[put(key(),X(17.8)+.25+i*.05,-19,pan=(i%5-2)*.2) for i in range(12)]
-put(motor(X(22.36)-X(19.0),.4,1.3),X(19.0),-15,fi=.05,fo=.15);[put(knock(140,.1),X(19.0)+i*.23,-17,pan=-.3) for i in range(8)];put(fizz(X(22.4)-X(20.95)),X(20.95),-19,fi=.1,fo=.2)
-put(ding(1568),X(22.36)+.1,-15,fo=.5);put(ding(1175),X(22.36)+.92,-15,fo=.5);put(pop(420),X(23.6)+.05,-10);put(chime(),X(23.6)+.1,-17,fo=.5)
+put(ding(1760),X(20.07)+.2,-19,fo=.5);put(ding(2093),X(20.07)+.8,-15,fo=.6);put(pop(700),X(20.07)+.8,-15)
+for i in range(6): put(step(),X(22.01)+.05+i*.15,-14,pan=.5-.07*i)
+put(knock(150),X(23.51)+.05,-13);[put(key(),X(23.51)+.25+i*.05,-19,pan=(i%5-2)*.2) for i in range(12)]
+put(motor(X(28.07)-X(24.71),.4,1.3),X(24.71),-15,fi=.05,fo=.15);[put(knock(140,.1),X(24.71)+i*.23,-17,pan=-.3) for i in range(8)];put(fizz(X(28.11)-X(26.66)),X(26.66),-19,fi=.1,fo=.2)
+put(ding(1568),X(28.07)+.1,-15,fo=.5);put(ding(1175),X(28.07)+.92,-15,fo=.5);put(pop(420),X(29.31)+.05,-10);put(chime(),X(29.31)+.1,-17,fo=.5)
 # fair
-for a,b,g in((24.38,29.82,-19),(29.82,32.1,-24),(33.0,34.68,-17),(38.6,40.0,-16)): put(crowd(X(b)-X(a)),X(a),g,fi=.12,fo=.15)
-put(boom(),X(24.38),-11,fo=.5);put(boom(),X(26.42)+.05,-12,fo=.5);[put(ding(1318*r),X(28.45)+.1+i*.13,-19,fo=.4) for i,r in enumerate((1,1.26,1.5))]
-[put(knock(90,.08),X(28.45)+i*.17,-18) for i in range(7)]
-put(sad(),X(29.82)+.05,-15,fo=.2);put(whoosh(.5,0),X(29.82)+1.15,-11,pan=.5);put(knock(180),X(29.82)+1.2,-9)
-put(flt(nz(.7),2500,8000),X(32.2),-25,fi=.1,fo=.3)
-put(riser(.6),X(33.0)-.6,-15,fo=.02);put(boom(),X(33.0)+.12,-6,fo=.5);put(chime(),X(33.0)+.15,-12,fo=.6);put(chime(),X(33.9),-18,pan=.3,fo=.5)
-put(cloth(.45),X(34.68)+.1,-17);put(knock(130,.3),X(34.68)+.85,-6);put(boom(60,.5),X(34.68)+.85,-10,fo=.3)
-put(snip(),X(36.46)+.18,-15);put(snip(),X(36.46)+.62,-8);put(cloth(.35),X(36.46)+.8,-18);put(ding(1568),X(36.46)+1.05,-13,fo=.5)
-[put(knock(200+30*(i%4)),X(38.6)+.05+i*.15,-13,pan=(i%4-1.5)*.35) for i in range(9)]
-[put(key(),X(40.0)+.08+i*.045,-15,pan=(i%3-1)*.4) for i in range(25)];[put(knock(110+rg.integers(90)),X(40.0)+.1+i*.085,-16,pan=(i%5-2)*.3) for i in range(12)]
-put(riser(1.1),X(40.0)+.05,-17,fo=.02);put(boom(42,1.4),X(40.0)+1.15,-4,fo=.6);put(ding(1046,1.4),X(40.0)+1.15,-11,fo=.6);put(chime(),X(41.3)+.1,-17,fo=.5)
+for a,b,g in((30.09,35.53,-19),(35.53,37.81,-24),(38.71,40.39,-17),(44.31,45.71,-16)): put(crowd(X(b)-X(a)),X(a),g,fi=.12,fo=.15)
+put(boom(),X(30.09),-11,fo=.5);put(boom(),X(32.13)+.05,-12,fo=.5);[put(ding(1318*r),X(34.16)+.1+i*.13,-19,fo=.4) for i,r in enumerate((1,1.26,1.5))]
+[put(knock(90,.08),X(34.16)+i*.17,-18) for i in range(7)]
+put(sad(),X(35.53)+.05,-15,fo=.2);put(whoosh(.5,0),X(35.53)+1.15,-11,pan=.5);put(knock(180),X(35.53)+1.2,-9)
+put(flt(nz(.7),2500,8000),X(37.91),-25,fi=.1,fo=.3)
+put(riser(.6),X(38.71)-.6,-15,fo=.02);put(boom(),X(38.71)+.12,-6,fo=.5);put(chime(),X(38.71)+.15,-12,fo=.6);put(chime(),X(39.61),-18,pan=.3,fo=.5)
+put(cloth(.45),X(40.39)+.1,-17);put(knock(130,.3),X(40.39)+.85,-6);put(boom(60,.5),X(40.39)+.85,-10,fo=.3)
+put(snip(),X(42.17)+.18,-15);put(snip(),X(42.17)+.62,-8);put(cloth(.35),X(42.17)+.8,-18);put(ding(1568),X(42.17)+1.05,-13,fo=.5)
+[put(knock(200+30*(i%4)),X(44.31)+.05+i*.15,-13,pan=(i%4-1.5)*.35) for i in range(9)]
+[put(key(),X(45.71)+.08+i*.045,-15,pan=(i%3-1)*.4) for i in range(25)];[put(knock(110+rg.integers(90)),X(45.71)+.1+i*.085,-16,pan=(i%5-2)*.3) for i in range(12)]
+put(riser(1.1),X(45.71)+.05,-17,fo=.02);put(boom(42,1.4),X(45.71)+1.15,-4,fo=.6);put(ding(1046,1.4),X(45.71)+1.15,-11,fo=.6);put(chime(),X(47.01)+.1,-17,fo=.5)
 # lesson
-put(ding(523,1.2),X(42.92)+.1,-17,fo=.6);put(cloth(.8),X(42.92)+.1,-22);[put(boom(50-3*i,.9),X(44.62)+a,-6,fo=.5) or put(knock(150-15*i,.25),X(44.62)+a,-9) for i,a in enumerate((.38,1.02,1.62))]
-put(ding(1760),X(47.46)+.2,-17,fo=.5);put(ding(2093),X(47.46)+.7,-19,fo=.5);[put(key(),X(47.46)+i*.35,-19) for i in range(7)]
-put(crowd(X(52.05)-X(50.0)),X(50.0),-18,fi=.1,fo=.2);[put(step(),X(50.0)+i*.13,-17,pan=(i%3-1)*.5) for i in range(13)]
-put(ding(392,1.2),X(52.05)+.1,-18,fo=.6);put(pop(300),X(52.05)+.55,-13);[put(boom(52,.3),X(53.42)+a,-11) for a in(.05,.3)]
-put(knock(240),X(54.44),-9);put(chime(),X(54.44)+.08,-12,fo=.6);[put(step(),X(54.44)+.2+i*.16,-15,pan=-.3+.08*i) for i in range(8)];put(ding(1318),X(54.44)+1.25,-14,fo=.5)
-# offer
-put(pop(480),X(56.34)+.15,-11);put(squeak(),X(56.34)+.2,-19);put(boom(66,.5),X(56.34)+.72,-12,fo=.3);put(squeak()[::-1],X(56.34)+.75,-16)
-put(pop(360),X(58.42)+.08,-11);[put(key(),X(58.42)+a,-7) for a in(.5,.7,.88)];put(ding(1318),X(58.42)+1.15,-11,fo=.5);put(pop(620),X(58.42)+1.15,-11)
-put(vib(.4),X(59.9),-14);put(ding(1568),X(59.9)+.08,-13,fo=.5);[put(pop(500+90*i),X(59.9)+.42+i*.24,-12) for i in range(3)]
-put(crunch(),X(61.46)+.15,-13);put(crunch(),X(61.46)+.6,-15,pan=.3);put(chime(),X(62.7)+.3,-18,fo=.5)
-put(squeak(),X(62.7)+.9,-19);put(riser(D-X(64.6)),X(64.6),-12,fo=.01);put(cloth(.6),D-.62,-13)
+put(ding(523,1.2),X(48.63)+.1,-17,fo=.6);put(cloth(.8),X(48.63)+.1,-22);[put(boom(50-3*i,.9),X(50.33)+a,-6,fo=.5) or put(knock(150-15*i,.25),X(50.33)+a,-9) for i,a in enumerate((.38,1.02,1.62))]
+put(chime(),X(6.37)+.1,-19,fo=.5);put(pop(420),X(7.57)+.12,-13);put(ding(1175),X(7.57)+.15,-17,fo=.5)
+[put(knock(95,.08),X(17.87)+i*.14,-17,pan=.5-.06*i) for i in range(12)];put(ding(784,1.3),X(17.87)+.12,-15,fo=.7)
+put(boom(48,.9),X(53.105)+.12,-10,fo=.4);put(ding(1046,1.2),X(53.105)+.14,-15,fo=.6);put(knock(150),X(53.105)+.6,-15)
+put(ding(1760),X(55.825)+.2,-18,fo=.5);put(sad(),X(57.025)+.05,-20,fo=.2);put(pop(300),X(57.805)+.42,-13)
+[put(pop(460+80*i),X(a)+.06,-9) or put(ding(1046*r,.9),X(a)+.08,-12,fo=.5) for i,(a,r) in enumerate(((59.655,1),(60.955,1.26),(62.215,1.5)))];put(chime(),X(59.655)+.2,-17,fo=.5);put(boom(70,.4),X(62.215)+.38,-9,fo=.2)
+put(knock(140),X(63.685)+.05,-13);put(cloth(.7),X(63.685)+.2,-20);put(riser(.5),X(65.735)-.4,-17,fo=.02);put(pop(420),X(65.735)+.1,-9);put(chime(),X(65.735)+.12,-13,fo=.6)
+put(whoosh(.3),X(67.585)+.08,-16);put(pop(520),X(67.585)+.3,-13)
+put(pop(360),X(69.145)+.08,-11);[put(key(),X(69.145)+a,-7) for a in(.6,.8,.98)];put(ding(1318),X(69.145)+1.25,-11,fo=.5);put(pop(620),X(69.145)+1.25,-11)
+put(vib(.4),X(70.855),-14);put(ding(1568),X(70.855)+.08,-13,fo=.5);[put(pop(500+90*i),X(70.855)+.51+i*.23,-12) for i in range(3)]
+put(crowd(1.7),X(72.845),-20,fi=.1,fo=.3);[put(step(),X(72.845)+i*.15,-16,pan=-.3+.05*i) for i in range(10)];put(chime(),X(72.845)+.1,-14,fo=.6);put(ding(1318,1.4),D-1.0,-15,fo=.6)
 # ---- music: one tempo, one key, the colours change with the story
 hz=lambda n:440*2**((n-69)/12);B=60/116
 def pluck(n,d=.7,br=.5):
@@ -117,7 +117,7 @@ def kick(): t=tt(.22);return np.sin(2*np.pi*(48*t+3*(1-np.exp(-t*45))))*np.exp(-
 def snap(): t=tt(.14);return flt(nz(.14),1300,6500)*np.exp(-t*32)
 def shk(): t=tt(.06);return flt(nz(.06),6500,14000)*np.exp(-t*55)
 PR={'maj':[(48,(60,64,67)),(55,(59,62,67)),(57,(60,64,69)),(53,(60,65,69))],'min':[(45,(57,60,64)),(41,(57,60,65)),(50,(57,62,65)),(52,(56,59,64))],'emo':[(41,(57,60,65)),(48,(55,60,64)),(43,(55,59,62)),(45,(57,60,64))]}
-SEC=[(0,'maj','play'),(3.44,'min','myst'),(6.5,'min','old'),(10.9,'min','clock'),(14.36,'maj','curio'),(19.0,'maj','build'),(24.38,'maj','fair'),(29.82,'min','myst'),(33.0,'maj','fair'),(40.0,'maj','full'),(42.92,'emo','think'),(47.46,'emo','piano'),(54.44,'maj','full'),(56.34,'maj','play')]
+SEC=[(0.0,'maj','play'),(3.44,'min','myst'),(10.05,'min','old'),(14.45,'min','clock'),(20.07,'maj','curio'),(24.71,'maj','build'),(30.09,'maj','fair'),(35.53,'min','myst'),(38.71,'maj','fair'),(45.71,'maj','full'),(48.63,'emo','think'),(53.105,'emo','piano'),(59.655,'maj','curio'),(65.735,'maj','full'),(69.145,'maj','play')]
 st=[X(a) for a,_,_ in SEC]
 MEL=[7,4,0,4,7,9,7,4]
 nb=int(D/B)+1
@@ -174,11 +174,16 @@ af='highpass=f=70,atempo=%s,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3500:t=q:
 vo=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','a/vo_tight.wav','-af',af,'-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).reshape(-1,2).astype(float)
 v=np.zeros((N,2));v[:min(N,len(vo))]=vo[:N];v*=db(-3)/np.abs(v).max()
 env=sosfilt(butter(1,5,fs=SR,output='sos'),np.abs(v).max(1));k=np.clip(env/.06,0,1)
-lv=np.sqrt(np.maximum(1e-9,sosfilt(butter(1,.5,fs=SR,output='sos'),(mu**2).mean(1))));mu=mu/np.maximum(lv.max()*.35,lv)[:,None]*.066
-mix=v+mu/(1+k*.85)[:,None]+fxw*.62/(1+k*.5)[:,None]
+lv=np.sqrt(np.maximum(1e-9,sosfilt(butter(1,.5,fs=SR,output='sos'),(mu**2).mean(1))));mu=mu/np.maximum(lv.max()*.35,lv)[:,None]*.03
+mu=mu-.45*sosfilt(butter(1,[900,4200],'band',fs=SR,output='sos'),mu,axis=0) # leave the speech band to the narrator
+kk=np.clip(sosfilt(butter(1,2.2,fs=SR,output='sos'),(np.abs(v).max(1)>.02).astype(float)),0,1)
+M=mu/(1+kk*2.6)[:,None]; F=fxw*.46/(1+kk*1.0)[:,None]
+mix=v+M+F
 mix=np.tanh(mix*1.05)*.8;sf.write('mix.wav',mix,SR,subtype='PCM_24')
 r=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9)
-print('voice %.1f music %.1f fx %.1f'%(r(v),r(mu/(1+k*.85)[:,None]),r(fxw*.62/(1+k*.5)[:,None])))
+print('voice %.1f music %.1f fx %.1f'%(r(v),r(M),r(F)))
 subprocess.run('ffmpeg -v error -y -i mix.wav -af loudnorm=I=-14:TP=-1.2:LRA=9 -ar 48000 master.wav'.split(),check=True)
 w=int(.25*SR);L=np.array([r(mix[i:i+w]) for i in range(0,N-w,w//2)]);print('quietest 250ms %.1f dB at %.2fs, loudest %.1f'%(L.min(),L.argmin()*.125,L.max()))
 print(subprocess.run('ffmpeg -hide_banner -i master.wav -af silencedetect=n=-32dB:d=0.1,ebur128=peak=true -f null -'.split(),capture_output=True,text=True).stderr[-460:])
+b=lambda x:sosfilt(butter(2,[300,4000],'band',fs=SR,output='sos'),x,axis=0)
+sp=np.abs(v).max(1)>.05;print('in speech, speech band: voice over music %.1f dB, voice over fx %.1f dB'%(r(b(v)[sp])-r(b(M)[sp]),r(b(v)[sp])-r(b(F)[sp])))
