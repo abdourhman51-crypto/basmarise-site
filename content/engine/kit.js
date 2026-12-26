@@ -92,7 +92,7 @@ export function drawFace(x, W, H, f) {
   }
   const my = 348, mo = f.mo ?? .5; x.strokeStyle = ink; x.lineWidth = 15; x.fillStyle = '#5b0f1e';
   const m = f.mouth || 'flat';
-  if (m === 'smile') { x.beginPath(); x.arc(256, my - 60, 82, Math.PI * .2, Math.PI * .8); x.stroke(); }
+  if (m === 'none') { } else if (m === 'smile') { x.beginPath(); x.arc(256, my - 60, 82, Math.PI * .2, Math.PI * .8); x.stroke(); }
   else if (m === 'sad') { x.beginPath(); x.arc(256, my + 62, 70, Math.PI * 1.22, Math.PI * 1.78); x.stroke(); }
   else if (m === 'flat') { x.beginPath(); x.moveTo(212, my); x.lineTo(300, my - 4); x.stroke(); }
   else if (m === 'wavy') { x.beginPath(); x.moveTo(186, my); for (let i = 0; i <= 20; i++) x.lineTo(186 + i * 7, my + Math.sin(i * .95 + (f.ph || 0)) * 12); x.stroke(); }

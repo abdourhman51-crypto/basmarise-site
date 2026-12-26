@@ -2,8 +2,10 @@
 import { T, V, M, G, at, box, sph, cyl, cylG, clamp, lerp, sm, seg, back, elastic, L3, rnd, noise, beat, toon, flat, label, glow, canvasTex, rr, txt, Man, Blob, Tooth, Limb, stars, moon, inst } from './kit.js';
 export * from './kit.js';
 await Promise.all([document.fonts.load('100px Lalezar', 'ليل'), document.fonts.load('800 100px Th', '3:00z')]);
+export const EP = new URLSearchParams(location.search).get('n');
+export const WORDS = await (await fetch('w/'+EP+'/words.json')).json();
 export const CFG = { sp: 1.05, key: {}, hot: [], kw: [], kwx: [0, 90, 190, 290], hookEnd: 0 };
-const MAP = await (await fetch('map.json')).json();
+const MAP = await (await fetch('w/'+EP+'/map.json')).json();
 export const X = (r) => { let i = 0; while (i < MAP.length - 2 && MAP[i + 1][0] < r) i++; const [a, b] = MAP[i], [c, d] = MAP[i + 1]; return (c > a ? b + (d - b) * Math.min(1, (r - a) / (c - a)) : d) / CFG.sp; };
 const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 R.setSize(1080, 1920, false); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
@@ -17,7 +19,7 @@ export function C(u, o) { // continuous camera move, never fully at rest
   const e = o.lin ? u : u * .55 + sm(u) * .45, p = V(...L3(o.p[0], o.p[1], e)), l = V(...L3(o.l[0], o.l[1] || o.l[0], e)); const T0 = window.TT, h = o.hh ?? .012;
   p.x += noise(T0 * 1.3, 1) * h; p.y += noise(T0 * 1.3, 5) * h; l.x += noise(T0 * 1.1, 9) * h * .7; l.y += noise(T0 * 1.2, 13) * h * .7;
   if (o.sh) { p.x += (rnd(Math.floor(T0 * 30)) - .5) * o.sh; p.y += (rnd(Math.floor(T0 * 30) + 99) - .5) * o.sh; }
-  cam.up.set(...(o.up || [0, 1, 0])); cam.position.copy(p); cam.lookAt(l); const f = o.f || [40]; cam.fov = lerp(f[0], f[1] ?? f[0], e); const r = o.r || [0]; cam.rotateZ(lerp(r[0], r[1] ?? r[0], e) + noise(T0, 21) * h * .25); cam.updateProjectionMatrix();
+  cam.up.set(...(o.up || [0, 1, 0])); cam.position.copy(p); cam.lookAt(l); const f = o.f || [40]; cam.fov = lerp(f[0], f[1] ?? f[0], e) + (window.KICK || 0); const r = o.r || [0]; cam.rotateZ(lerp(r[0], r[1] ?? r[0], e) + noise(T0, 21) * h * .25); cam.updateProjectionMatrix();
 }
 export const sets = {}; export const set = (n, f) => { const g = new T.Group(); g.visible = false; S.add(g); sets[n] = { g, ...f(g) }; };
 export const add = (g, ...a) => { a.forEach(x => g.add(x)); return a[0]; };
@@ -92,17 +94,21 @@ function buildCaps(w) { // phrases split at punctuation, then balanced groups of
   const mg = []; ph.forEach(p => { const l = mg[mg.length - 1]; if (l && !l.end && (p.length === 1 || l.length === 1) && l.length + p.length <= 3 && p[0].a - l[l.length - 1].b < .3 && !/[؟!]/.test(l[l.length - 1].s)) { l.push(...p); l.end = p.end; } else { const q = [...p]; q.end = p.end; mg.push(q); } });
   const out = []; mg.forEach(p => { const n = Math.ceil(p.length / 3); for (let i = 0, k = 0; i < n; i++) { const e = Math.round(p.length * (i + 1) / n); out.push(p.slice(k, e)); k = e; } }); return out;
 }
-export function play(SH, end, hookFn) {
-  const DUR = window.DUR = MAP[MAP.length - 1][1] / CFG.sp; let CH = [];
+
+export const pool = [];
+export function play(SH, cover, hookFn) {
+  const DUR = window.DUR = MAP[MAP.length - 1][1] / CFG.sp; const CH = buildCaps(WORDS), COV = 4 / 30;
+  const A = SH.map((x, i) => i ? X(x[0]) - .05 : 0); window.SHOTS = A; 
   window.render = (t) => {
-    window.TT = t; let i = SH.length - 1; while (i > 0 && X(SH[i][0]) > t + 1e-6) i--; const a = X(SH[i][0]), b = i + 1 < SH.length ? X(SH[i + 1][0]) : DUR; flc = []; bg = null;
-    Object.values(sets).forEach(q => q.g.visible = false); sets[SH[i][1]].g.visible = true; SH[i][2](clamp((t - a) / (b - a)), t - a, t); R.render(S, cam);
+    window.TT = t; flc = []; bg = null; pool.forEach(o => o.visible = false); Object.values(sets).forEach(q => q.g.visible = false); $('cov').style.display = 'none'; $('stamp').style.display = 'none'; hook.style.display = 'none'; $('lg').style.display = 'flex'; window.KICK = 0;
+    if (t < COV) { cap.innerHTML = big.innerHTML = ''; fl.style.background = 'none'; $('cov').style.display = 'flex'; cover(); R.render(S, cam); return; }
+    let i = SH.length - 1; while (i > 0 && A[i] > t + 1e-6) i--; const a = A[i], b = i + 1 < SH.length ? A[i + 1] : DUR, l = t - a;
+    window.KICK = 7 * Math.exp(-l * 13) * (i % 2 ? 1 : -1); SH[i][1](clamp(l / (b - a)), l, t, b - a); R.render(S, cam);
     fl.style.background = flc.length ? flc.map(([c, o]) => { const h = parseInt(c.slice(1), 16), q = `rgba(${h >> 16},${h >> 8 & 255},${h & 255},${o})`; return `linear-gradient(${q},${q})`; }).join(',') : 'none';
     big.innerHTML = bg && bg[1] > 0 ? bg[0] : ''; if (bg) { big.style.top = bg[2] + 'px'; big.style.transform = `scale(${bg[1]}) rotate(${bg[3]}deg)`; }
-    if (t < CFG.hookEnd) { hook.style.display = 'flex'; hookFn(hook, t); cap.innerHTML = ''; return; } hook.style.display = 'none';
+    if (t < CFG.hookEnd) { hook.style.display = 'flex'; hookFn(hook, t); cap.innerHTML = ''; return; }
     let g = null; for (let k = 0; k < CH.length; k++) { const q = CH[k], n = CH[k + 1]; if (t >= q[0].a - .04 && t < Math.min(n ? n[0].a - .04 : 99, q[q.length - 1].b + .35)) g = q; }
-    if (!g) cap.innerHTML = ''; else { cap.innerHTML = g.map(x => `<span class="${t >= x.a - .03 && t < x.b + .06 ? 'on' : ''} ${CFG.key[x.s] || ''} ${CFG.hot.includes(x.s.replace(/[!؟]/g, '')) ? 'hot' : ''}">${x.s}</span>`).join(' '); const k = back((t - g[0].a + .04) / .16); cap.style.transform = `scale(${.82 + .18 * k})`; }
+    if (!g) cap.innerHTML = ''; else { cap.innerHTML = g.map(x => `<span class="${t >= x.a - .03 && t < x.b + .06 ? 'on' : ''} ${CFG.hot.includes(x.s.replace(/[!؟]/g, '')) ? 'hot' : ''}">${x.s}</span>`).join(' '); const k = back((t - g[0].a + .04) / .16); cap.style.transform = `scale(${.82 + .18 * k})`; }
   };
-  window.SHOTS = SH.map(x => X(x[0])); window.RAW = SH.map(x => x[0]);
-  window.ready = (async () => { await document.fonts.ready; CH = buildCaps(await (await fetch('words.json')).json()); window.CH = CH; await document.querySelector('#lg img').decode(); })();
+  window.ready = (async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode())); })();
 }

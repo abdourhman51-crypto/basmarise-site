@@ -1,7 +1,8 @@
 # Cut every pause in the narration down to KEEP seconds; write vo_tight.wav + map.json (raw time -> tight time)
+import sys;D='w/'+sys.argv[1]
 import subprocess,numpy as np,json,soundfile as sf
 SR=48000;KEEP=.17;MINL=.2
-x=np.frombuffer(subprocess.run('ffmpeg -v error -i a/vo2.mp3 -ac 1 -ar 48000 -f f32le -'.split(),capture_output=True).stdout,np.float32).astype(float)
+x=np.frombuffer(subprocess.run(('ffmpeg -v error -i '+D+'/vo.mp3 -ac 1 -ar 48000 -f f32le -').split(),capture_output=True).stdout,np.float32).astype(float)
 h=480;e=np.array([np.sqrt((x[i:i+h]**2).mean()) for i in range(0,len(x)-h,h)]);q=e<10**(-43/20)
 runs=[];i=0
 while i<len(q):
@@ -19,5 +20,5 @@ for a,b in runs+[(len(x)/SR,len(x)/SR)]:
         if len(sg)>2*f: sg[:f]*=np.linspace(0,1,f);sg[-f:]*=np.linspace(1,0,f)
         out.append(sg);cur+=len(sg)/SR;pts.append([s,cur])
     pos=max(pos,k,s);pts.append([pos,cur])
-y=np.concatenate(out);sf.write('a/vo_tight.wav',y,SR);json.dump(pts,open('map.json','w'))
+y=np.concatenate(out);sf.write(D+'/vo_tight.wav',y,SR);json.dump(pts,open(D+'/map.json','w'))
 print('gaps',len(runs),'removed',round(len(x)/SR-len(y)/SR,2),'now',round(len(y)/SR,2),'max gap was',max(b-a for a,b in runs))
