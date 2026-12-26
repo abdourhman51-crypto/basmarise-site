@@ -1,7 +1,7 @@
 // The free gift: their own ad, drawn the way a patient sees it, with one thing marked. Drawn on the phone: no cost, no server.
 import { useEffect, useState } from 'react';
 import { ChevronDown, Copy, Download, ExternalLink, Gift as GiftIcon, Share2 } from 'lucide-react';
-import { giftOf, isDZ, isPhone } from './lib.js';
+import { giftOf, isDZ, isJO, toJO, isPhone } from './lib.js';
 import { pictureOf } from './coach.js';
 import { Button, useToast } from './ui.jsx';
 
@@ -46,7 +46,7 @@ export async function drawGift(lead) {
   c.fillStyle = '#F5F8F8'; c.fillRect(0, 0, W, cv.height); c.fillStyle = '#0B7A72'; c.fillRect(0, 0, W, 14);
   c.textBaseline = 'middle';
   const put = (t, x, y, color, dir = 'rtl', align = 'right') => { c.direction = dir; c.textAlign = align; c.fillStyle = color; c.fillText(t, x, y); };
-  let y = 74; font(700, 34); put(dz ? 'إعلانكم كيما يشوفو المريض' : 'إعلانكم مثل ما يشوفه المريض', right, y, '#0B7A72'); y += 76;
+  let y = 74; font(700, 34); put(dz ? 'إعلانكم كيما يشوفو المريض' : isJO(lead) ? toJO('إعلانكم مثل ما يشوفه المريض') : 'إعلانكم مثل ما يشوفه المريض', right, y, '#0B7A72'); y += 76;
   font(800, 64); for (const l of title) { put(l.t, right, y, '#0B1A2A'); y += 80; }
   // the ad
   box(c, PAD, y, W - PAD * 2, adH, 32, '#FFFFFF'); c.strokeStyle = '#D5DEE0'; c.lineWidth = 2; c.stroke();
@@ -67,7 +67,7 @@ export async function drawGift(lead) {
     ty += 30; font(400, 38); rest.forEach(l => line(l, '#6B7A88'));
   }
   y += adH + 40;
-  if (g.badge) { box(c, PAD, y, W - PAD * 2, 120, 24, '#FFF6D6'); font(800, 58); put(g.badge.split(' ').slice(0, 2).join(' '), PAD + 40, y + 63, '#8A5A00', 'ltr', 'left'); font(700, 38); put(dz ? `هاذي في قوقل: ${g.badge.split(' ')[2]} مراجعة` : `هذي بقوقل: ${g.badge.split(' ')[2]} مراجعة`, right - 40, y + 63, '#0B1A2A'); y += 150; }
+  if (g.badge) { box(c, PAD, y, W - PAD * 2, 120, 24, '#FFF6D6'); font(800, 58); put(g.badge.split(' ').slice(0, 2).join(' '), PAD + 40, y + 63, '#8A5A00', 'ltr', 'left'); font(700, 38); put(dz ? `هاذي في قوقل: ${g.badge.split(' ')[2]} مراجعة` : `${isJO(lead) ? 'هاي على جوجل' : 'هذي بقوقل'}: ${g.badge.split(' ')[2]} مراجعة`, right - 40, y + 63, '#0B1A2A'); y += 150; }
   box(c, PAD, y, W - PAD * 2, hFact, 24, '#0B1A2A'); let fy = y + 62; font(700, 44); for (const l of fact) { put(l.t, right - 40, fy, '#FFFFFF'); fy += 62; }
   y += hFact + 44; font(400, 36); for (const l of check) { put(l.t, right, y, '#4A5B6B'); y += 50; }
   font(700, 32); put('بسمة رايز', right, cv.height - 48, '#0B7A72');

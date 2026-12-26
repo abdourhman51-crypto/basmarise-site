@@ -3,7 +3,7 @@
 // as the truth and the CRM app bundles the same file, so the screen and the database always agree.
 
 /* ---------- small helpers ---------- */
-const DZ_MARKET = 'الجزائر', GULF_MARKET = 'الخليج';
+const DZ_MARKET = 'الجزائر', GULF_MARKET = 'الخليج', JO_MARKET = 'الأردن';
 const NEW = 'عميل محتمل', SENT = 'تواصلنا', REPLIED = 'رد علينا', CALL = 'مكالمة محجوزة', OFFER = 'عرض مرسل', WON = 'عميل', LOST = 'ما زبط';
 const STAGES = [NEW, SENT, REPLIED, CALL, OFFER, WON, LOST];
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -30,6 +30,7 @@ const COUNTRY = {
   QA: { code: '974', mobile: /^[3567]\d{7}$/, land: /^4\d{7}$/ },
   BH: { code: '973', mobile: /^(3\d{7}|6[36]\d{6})$/, land: /^[178]\d{7}$/ },
   OM: { code: '968', mobile: /^[79]\d{7}$/, land: /^2\d{7}$/ },
+  JO: { code: '962', mobile: /^7[789]\d{7}$/, land: /^([2356]\d{7}|800\d{5})$/ },
 };
 const GULF = ['SA', 'AE', 'KW', 'QA', 'BH', 'OM'];
 
@@ -46,10 +47,10 @@ function onePhone(raw, hint) {
   }
   if (intl) return d.length <= 15 ? { country: '', digits: d, mobile: null, sure: true } : null;
   const n = d.replace(/^0+/, '');
-  for (const c of !hint || hint === 'DZ' ? ['DZ'] : [hint, ...GULF.filter(x => x !== hint)]) {
+  for (const c of !hint || hint === 'DZ' ? ['DZ'] : hint === 'JO' ? ['JO'] : [hint, ...GULF.filter(x => x !== hint)]) {
     const r = COUNTRY[c]; if (r && (r.mobile.test(n) || r.land.test(n))) return { country: c, digits: r.code + n, mobile: r.mobile.test(n), sure: false };
   }
-  if (/^[67]\d{8}$/.test(n)) return { country: 'DZ', digits: '213' + n, mobile: true, sure: false }; // 06/07 + 8 digits exists only in Algeria
+  if (hint !== 'JO' && /^[67]\d{8}$/.test(n)) return { country: 'DZ', digits: '213' + n, mobile: true, sure: false }; // 06/07 + 8 digits exists only in Algeria
   return null; // not a number we can open safely
 }
 // A field can hold two numbers ("0555… / 021…"): the first mobile wins, else the first valid one.
@@ -77,6 +78,7 @@ const CITY = {
   AE: 'الامارات|دبي|ابوظبي|ابو ظبي|الشارقه|عجمان|راس الخيمه|الفجيره|uae|united arab emirates|dubai|abu dhabi|sharjah|ajman|al ain|ras al khaimah|fujairah',
   KW: 'الكويت|مدينه الكويت|حولي|السالميه|الفروانيه|الاحمدي|الجهراء|kuwait|kuwait city|salmiya|hawally',
   QA: 'قطر|الدوحه|الوكره|لوسيل|qatar|doha|lusail', BH: 'البحرين|المنامه|المحرق|الرفاع|bahrain|manama', OM: 'عمان|سلطنه عمان|مسقط|صلاله|صحار|oman|muscat|salalah|sohar',
+  JO: 'الاردن|المملكه الاردنيه|عمان الاردن|اربد|الزرقاء|العقبه|السلط|مادبا|الكرك|جرش|المفرق|عجلون|معان|الطفيله|الرمثا|الرصيفه|ماركا|خلدا|الصويفيه|عبدون|دابوق|تلاع العلي|مرج الحمام|ناعور|jordan|amman|irbid|zarqa|aqaba|salt|as salt|madaba|karak|jerash|mafraq|ajloun|maan|tafilah|ramtha|russeifa|khalda|sweifieh|abdoun|dabouq',
 };
 const CITIES = Object.entries(CITY).flatMap(([c, s]) => s.split('|').map(n => [norm(n), c])).sort((a, b) => b[0].length - a[0].length);
 function cityCountry(v) {
@@ -85,26 +87,39 @@ function cityCountry(v) {
   const hit = CITIES.find(([n]) => s.includes(' ' + n + ' '));
   return hit ? hit[1] : '';
 }
-const TLD = { dz: 'DZ', sa: 'SA', ae: 'AE', kw: 'KW', qa: 'QA', bh: 'BH', om: 'OM' };
+const TLD = { dz: 'DZ', sa: 'SA', ae: 'AE', kw: 'KW', qa: 'QA', bh: 'BH', om: 'OM', jo: 'JO' };
 const FRENCH = /(^|[^a-z])(cabinet|clinique|dentaire|docteur|esth[ée]tique|chirurgien|m[ée]decin|orthodont\w*|centre\s+(dentaire|m[ée]dical|d[' ])|soins)([^a-z]|$)/i;
 
 // Country of a clinic. The number's own code is the strongest proof, then the city, then the saved market, then smaller signs.
 function countryOf(l) {
   if (!l) return '';
   for (const p of [l.whatsapp, l.phone]) { const x = phone(p); if (x && x.sure && x.country) return x.country; }
-  const city = cityCountry(l.city) || cityCountry(l.district);
+  // "عمان" is Jordan's capital and also the country next to the Emirates: the market saved with the clinic decides
+  const city = [l.city, l.district].map(cityCountry).map(c => c === 'OM' && l.market === JO_MARKET ? 'JO' : c).find(Boolean) || '';
   if (city) return city;
   if (l.market === DZ_MARKET) return 'DZ';
-  const tld = [l.website, l.email].map(v => (String(v || '').match(/\.(dz|sa|ae|kw|qa|bh|om)(?=[/:?#]|$)/i) || [])[1]).find(Boolean);
+  if (l.market === JO_MARKET) return 'JO';
+  const tld = [l.website, l.email].map(v => (String(v || '').match(/\.(dz|sa|ae|kw|qa|bh|om|jo)(?=[/:?#]|$)/i) || [])[1]).find(Boolean);
   if (tld) return TLD[tld.toLowerCase()];
   if (l.market === GULF_MARKET) return 'SA';
   if ([l.whatsapp, l.phone].some(p => /^0[567]\d{8}$/.test(String(p || '').replace(/\D/g, '')))) return 'DZ';
   if (FRENCH.test(`${l.business || ''} ${l.category || ''}`)) return 'DZ';
   return '';
 }
-const marketOf = l => { const c = countryOf(l); return c ? (c === 'DZ' ? DZ_MARKET : GULF_MARKET) : (l && l.market) || GULF_MARKET; };
+const marketOf = l => { const c = countryOf(l); return c ? (c === 'DZ' ? DZ_MARKET : c === 'JO' ? JO_MARKET : GULF_MARKET) : (l && l.market) || GULF_MARKET; };
 // The dialect to write in. `lang` is set only when the owner corrects it by hand.
 const isDZ = l => (l && (l.lang === 'dz' || l.lang === 'gulf')) ? l.lang === 'dz' : marketOf(l) === DZ_MARKET;
+
+const isJO = l => !(l && (l.lang === 'dz' || l.lang === 'gulf')) && marketOf(l) === JO_MARKET;
+// Jordan speaks close to the Gulf wording but not with its words. Our Gulf sentences are said in Jordanian with this list (whole
+// words, longest first); the messages that matter most (first, follow-ups, answers) are written in Jordanian by hand further down.
+const JO_WORDS = Object.fromEntries(`يقول إن ما حد رد عليه=بحكي إنه ما حدا رد عليه|تقول ما ردوا علينا=بتحكي ما ردوا علينا|فيه مراجعة=في مراجعة|يعني فيه=يعني في|وفيه اللي يطلع=وفي ناس بتطلع|يطلع=بطلع|يستفيد=بستفيد|وهنا=وهون|تضيع=بتضيع|يشوفه=بشوفه|يشوفها=بشوفها|يشوفكم=بشوفكم|يشوف=بشوف|يضغط=بضغط|يقرأ=بقرأ|يشرح=بشرح|يعطي=بعطي|ما يعطي=ما بعطي|ما يرجع=ما برجع|يبدأ=ببدأ|يخاف=بخاف|يتعب=بتعب|هذا=هاد|للجوال=للموبايل|ويأجله=وبأجله|ما يدري إن فيه=ما بعرف إنه في|ممكن يطلعون=ممكن يطلعوا|ممكن يطلع=ممكن يطلع|تحجزون=تحجزوا|ما رد عليه أحد=ما حدا رد عليه|من جوال ثاني=من تلفون ثاني|الجوال=الموبايل|قبل ما يشوف=قبل ما تشوف
+قبل ما يوصلون لكم=قبل ما يوصلوكم|كيف يوصل لكم=كيف يوصلكم|ما فتح عندي=ما فتح معي|واللي يبي=واللي بده|بس اللي يبي=بس اللي بده|يبيها=بده ياها|يبي=بده|تبون=بدكم|وش=شو|الحين=هلأ|بقوقل=على جوجل|في قوقل=على جوجل|قوقل=جوجل|مو=مش|شي=إشي|فلوس=مصاري|بالجوال=على الموبايل|من الجوال=من الموبايل
+يدورون=بدوروا|يدور=بدور|دوروا=دوروا على|يسوي=يعمل|يتكلم=بحكي|يعديه=يمر عنه|يعدونه=بمروا عنه|تعديه=تمر عنه|ويعدي=وبمر|يكملون=يكملوا|يحبون=بحبوا|ما يحب=ما بحب|حقكم=تبعكم|ما يظهر=ما بظهر|يظهر=بظهر|ما يلقى=ما بلاقي|يلقى=بلاقي|يلقاكم=بلاقيكم|ما يعرفكم=ما بعرفكم|ما يعرف=ما بعرف|ما يقول=ما بحكي|ما يذكر=ما بذكر|ما يوضح=ما بوضح|ما يكمل=ما بكمل|يسأل=بسأل
+ثانية=ثانية|لسه=لسا|يترك=يترك|تعالجونها=بتعالجوها|واقروا=واقرأوا|اقروا=اقرأوا|بكلام=في كلام|بإعلانكم=في إعلانكم|بالإعلان=في الإعلان|بموقعكم=في موقعكم|بالموقع=في الموقع|بالصفحة=في الصفحة|بالأخير=في الآخر|بالسطر=في السطر|أرسل لنا=ابعثلنا|كثير ناس=كثير ناس
+يناير=كانون الثاني|فبراير=شباط|مارس=آذار|أبريل=نيسان|مايو=أيار|يونيو=حزيران|يوليو=تموز|أغسطس=آب|سبتمبر=أيلول|أكتوبر=تشرين الأول|نوفمبر=تشرين الثاني|ديسمبر=كانون الأول`.split(/[|\n]/).map(x => x.split('=')));
+const JO_RE = new RegExp(`(?<![\\u0621-\\u0652])(و?)(${Object.keys(JO_WORDS).sort((a, b) => b.length - a.length).join('|')})(?![\\u0621-\\u0652])`, 'g');
+const toJO = t => String(t || '').replace(JO_RE, (_, w, k) => w + JO_WORDS[k]);
 
 /* ---------- ways to reach a clinic ---------- */
 // msg: a message can be sent there. copy: the app can't be opened with the text already written, so we copy it.
@@ -161,6 +176,7 @@ function waState(l) {
 }
 
 // Everything we know, cleaned and ready to open. Each value is '' when that way doesn't exist.
+// (no email for a partner's clinic: our mailbox is the owner's, the answers would come to the wrong person)
 function contactsOf(l) {
   const hint = countryOf(l), ph = phone(l.phone, hint), w = phone(l.whatsapp, hint);
   // the finder and the old form copied the phone into whatsapp: a landline that got there that way is not a WhatsApp number
@@ -174,7 +190,7 @@ function contactsOf(l) {
   let web = site; if (book) { try { web = new URL(book, site).href; } catch (e) { /* keep the home page */ } }
   return {
     wa, ms: fbPage(l.facebook) || fbPage(/facebook\.com/i.test(l.website || '') ? l.website : ''), ig: igHandle(l.instagram) || igHandle(/instagram\.com/i.test(l.website || '') ? l.website : ''),
-    em: email(l.email), sms: mob && mob.country === 'DZ' ? mob.digits : '', // the owner's phone is Algerian: texts to the Gulf cost too much
+    em: l.agent ? '' : email(l.email), sms: mob && mob.country === 'DZ' ? mob.digits : '', // the owner's phone is Algerian: texts to the Gulf cost too much
     tel: (ph || w || {}).digits || '', web, fb, map: url(l.maps),
   };
 }
@@ -251,8 +267,8 @@ const NO_ANSWER = /(ما|لا|محد|ماحد)\s*(حد\s*|أحد\s*|احد\s*)?(
 // clinic's website, Google Maps), said in terms of bookings and money, never naming a tool. Two wordings each, so that two
 // clinics with the same problem don't get the same text.
 function hooksOf(l) {
-  const dz = isDZ(l), seed = seedOf(l.id || l.business), out = [];
-  const add = (key, source, dzTexts, gulfTexts) => out.push({ key, source, line: pick(dz ? dzTexts : gulfTexts, seed + key.length) });
+  const dz = isDZ(l), jo = isJO(l), seed = seedOf(l.id || l.business), out = [];
+  const add = (key, source, dzTexts, gulfTexts) => { const t = pick(dz ? dzTexts : gulfTexts, seed + key.length); out.push({ key, source, line: jo ? toJO(t) : t }); };
   const running = num(l.ads) > 0, check = String(l.adCheck || ''), site = String(l.siteCheck || ''), cta = String(l.adCta || '');
   const since = running ? monthOf(l.adsSince, dz) : '', from = since ? ' من ' + since : '';
   const noSite = !!l.mapsAt && !l.website && !/ما لقيناهاش/.test(l.research || '');
@@ -359,14 +375,14 @@ function careOf(l) {
 }
 // True, neutral facts to open with, best first: [{ line, source }]. They show we looked, without judging anything.
 function openersOf(l) {
-  const dz = isDZ(l), out = [], add = (line, source) => out.push({ line, source, free: true }), n = num(l.reviews);
+  const dz = isDZ(l), jo = isJO(l), out = [], add = (line, source) => out.push({ line: jo ? toJO(line) : line, source, free: true }), n = num(l.reviews);
   if (num(l.ads) > 0) {
     const m = monthOf(l.adsSince, dz), care = careOf(l), since = m ? (dz ? ` اللي طالق من ${m}` : ` اللي شغال من ${m}`) : '';
     if (care) add(`شفت إعلانكم على ${care}${since}`, 'مكتبة الإعلانات');
-    add(m ? `شفت إعلانكم${since}` : dz ? 'شفت إعلانكم الطالق دروك' : 'شفت إعلانكم الشغال الحين', 'مكتبة الإعلانات');
+    add(m ? `شفت إعلانكم${since}` : dz ? 'شفت إعلانكم الطالق دروك' : jo ? 'شفت إعلانكم اللي شغال هلأ' : 'شفت إعلانكم الشغال الحين', 'مكتبة الإعلانات');
   }
   if (l.rating && n >= 10 && num(l.rating) >= 4.3) add(dz ? `شفت بلي عندكم ${l.rating} من ${n} مراجعة في قوقل ربي يبارك` : `شفت تقييمكم ${l.rating} من ${n} مراجعة بقوقل ما شاء الله`, 'قوقل');
-  if (l.website && l.siteCheck) add(dz ? 'كنت نشوف في موقعكم' : 'كنت أشوف موقعكم', 'موقعهم');
+  if (l.website && l.siteCheck) add(dz ? 'كنت نشوف في موقعكم' : jo ? 'كنت أتفرج على موقعكم' : 'كنت أشوف موقعكم', 'موقعهم');
   if (!out.length && (l.rating || l.peek || l.mapsAt)) add(dz ? 'لقيت عيادتكم في قوقل' : 'لقيت عيادتكم بقوقل', 'قوقل');
   return out;
 }
@@ -388,22 +404,22 @@ const gapLine = (l, used = '') => (hooksOf(l).find(h => h.key !== 'ad' && norm(h
 // Facebook shows only the start of an ad, the rest is behind "See more". Around 125 letters; a wide margin is kept before we say
 // that something is hidden.
 const SHOWN = 125, HIDDEN_FROM = 170;
-const OFFER_RE = /\d+\s*%|%\s*\d+|\d[\d .]*\s*(da|dzd|dinars?|دج|د\.ج|دينار|ريال|درهم|sar|aed)(?![a-zà-ÿ\u0621-\u064A])|promo(tion)?s?(?![a-z])|r[ée]duction|remise|gratuite?s?|offre sp[ée]ciale|تخفيض|خصم|مجان/i;
+const OFFER_RE = /\d+\s*%|%\s*\d+|\d[\d .]*\s*(da|dzd|dinars?|دج|د\.ج|دينار|ريال|درهم|sar|aed|jod|jd|دينار أردني|د\.أ)(?![a-zà-ÿ\u0621-\u064A])|promo(tion)?s?(?![a-z])|r[ée]duction|remise|gratuite?s?|offre sp[ée]ciale|تخفيض|خصم|مجان/i;
 const BOOK_RE = /r[ée]serv|rendez|rdv|appel|contact|[ée]cri|envoy|cliqu|book|call|whats|احجز|حجز|موعد|اتصل|اتصال|عيط|راسل|ابعث|كلم|تواصل|اضغط|واتس|استفسار|\d{8,}|(\d{2,4}[ .-]?){4,}/i;
 const RATED_RE = /تقييم|مراجع|avis|★|⭐|google|قوقل|جوجل|\d[.,]\d\s*\/\s*5/i;
 // The first ad's own words, without what the Ad Library glues at the end (the site, the page's kind, the button). whole = not cut by us.
 function adOf(l) {
   const raw = String(l.adText || '').split(/\n---\n/)[0].replace(/\s+/g, ' ').trim();
-  const text = raw.replace(/\s*(Send message|Send WhatsApp message|WhatsApp|Call now|Book now|Learn more|Contact us|Get quote|Sign up|Visit Instagram profile|إرسال رسالة|اتصل الآن)$/i, '').replace(/\s+[A-Z0-9.-]+\.(COM|DZ|SA|AE|NET|ME|KW|QA|OM|BH)(\/\S*)?(\s.*)?$/, '').trim();
+  const text = raw.replace(/\s*(Send message|Send WhatsApp message|WhatsApp|Call now|Book now|Learn more|Contact us|Get quote|Sign up|Visit Instagram profile|إرسال رسالة|اتصل الآن)$/i, '').replace(/\s+[A-Z0-9.-]+\.(COM|DZ|SA|AE|NET|ME|KW|QA|OM|BH|JO)(\/\S*)?(\s.*)?$/, '').trim();
   return { text, whole: raw.length < 590 };
 }
 // Only claims anybody can check on a phone, the hardest to deny first. null when we have none: then we say nothing.
 // { key, ad, seen: letters of the ad a patient sees, mark: [from, to] in the ad, badge, title, fact, so, fix, check }
 function giftOf(l) {
   if (!l || num(l.ads) <= 0) return null;
-  const dz = isDZ(l), { text: ad, whole } = adOf(l), all = String(l.adText || ''), n = num(l.reviews), rate = String(l.rating || '').replace(',', '.');
+  const dz = isDZ(l), jo = isJO(l), { text: ad, whole } = adOf(l), all = String(l.adText || ''), n = num(l.reviews), rate = String(l.rating || '').replace(',', '.');
   if (ad.length < 25) return null;
-  const say = (key, a, b, more = {}) => { const [title, fact, so, fix, check] = dz ? a : b; return { key, ad, seen: SHOWN, mark: null, badge: '', title, fact, so, fix, check, ...more }; };
+  const say = (key, a, b, more = {}) => { const [title, fact, so, fix, check] = dz ? a : jo ? b.map(toJO) : b; return { key, ad, seen: SHOWN, mark: null, badge: '', title, fact, so, fix, check, ...more }; };
   const offer = ad.match(OFFER_RE);
   if (offer && offer.index >= HIDDEN_FROM) return say('hidden',
     ['العرض تاعكم مخبي', 'العرض اللي في إعلانكم ما يبانش غير كي يضغط المريض على عرض المزيد', 'يعني اللي يفوت بلا ما يضغط ما يعرفش بلي كاين عرض', 'طلعوه برك للسطر الأول', 'حلو إعلانكم في التيليفون وشوفو واش يبان قبل عرض المزيد'],
@@ -432,11 +448,17 @@ const versionsFor = l => VERSIONS.slice(0, giftOf(l) ? 4 : 3);
 const INTRO = {
   dz: [me => `معاك ${me} من بسمة رايز نعاونو العيادات تعمر مواعيدها بالإعلانات`, me => `أنا ${me} من بسمة رايز نعمرو مواعيد العيادات بالإعلانات`],
   gulf: [me => `معك ${me} من بسمة رايز نساعد العيادات تعبي مواعيدها بالإعلانات`, me => `أنا ${me} من بسمة رايز شغلنا نعبي مواعيد العيادات بالإعلانات`],
+  jo: [me => `معك ${me} من بسمة رايز بنساعد العيادات تعبي مواعيدها بالإعلانات`, me => `أنا ${me} من بسمة رايز شغلنا نعبي مواعيد العيادات بالإعلانات`],
 };
+const introOf = (l, seed) => pick(INTRO[isDZ(l) ? 'dz' : isJO(l) ? 'jo' : 'gulf'], seed);
 // One easy question, about their result, that only they can answer. Two choices and no "are you satisfied?" (people just say yes).
 // أ = what the ad brings, ب = offer to give what we noticed, ج = which patients they want more of.
 function askOf(l, v, seed = 0) {
   const dz = isDZ(l), care = careOf(l), ad = num(l.ads) > 0, d = isDental(l);
+  if (isJO(l)) return v === 'ب' ? pick([`لاحظت إشي${ad ? ' فيه' : ''} ممكن يزيد مواعيدكم\nأبعتلك ياه هون؟`, 'في إشي بسيط لفت نظري وممكن يجيبلكم مواعيد أكثر\nأحكيلك ياه هون؟'], seed)
+    : v === 'ج' ? (care ? `المرضى اللي بدكم يزيدوا عندكم على ${care} ولا على علاج ثاني؟` : `شو الخدمة اللي بدكم يجيكم عليها ناس أكثر ${d ? 'الزراعة ولا التقويم' : 'الليزر ولا البشرة'} ولا إشي ثاني؟`)
+    : !ad ? 'المرضى الجداد بيجوكم أكثر من الإنترنت ولا من ناس بتعرفكم؟'
+    : pick(['بيجيبلكم مواعيد ولا أغلبهم بسألوا عن السعر بس؟', 'اللي ببعتولكم منه بحجزوا ولا كثير بسألوا وبروحوا؟'], seed);
   if (v === 'ب') return dz
     ? pick([`لاحظت حاجة${ad ? ' فيه' : ''} تقدر تزيدلكم المواعيد\nنبعثهالك هنا؟`, 'كاين حاجة صغيرة لفتت نظري وتقدر تجيبلكم مواعيد كثر\nنقولهالك هنا؟'], seed)
     : pick([`لاحظت شي${ad ? ' فيه' : ''} ممكن يزيد مواعيدكم\nأرسله لك هنا؟`, 'فيه شي بسيط لفت نظري وممكن يجيب لكم مواعيد أكثر\nأقوله لك هنا؟'], seed);
@@ -458,14 +480,14 @@ function compose(l, { version, line, name } = {}) {
   const v = (want === 'ب' && !g && !gapLine(l)) || (want === 'د' && !g) ? 'أ' : want; // we only say "I noticed something" when we did
   const chosen = line && okLine(String(line), dz) ? String(line) : (opts[0] || {}).line || '';
   if (!chosen) return { text: '', line: '', version: v, source: 'free' };
-  const draft = str(((freshAI(l) || {}).drafts || {})[v]);
+  const draft = isJO(l) ? '' : str(((freshAI(l) || {}).drafts || {})[v]); // the AI writes for Algeria and the Gulf only
   if (draft) {
     const t = fill(draft, me, chosen);
     if (!HOLE.test(t) && dialectOk(t, dz)) return { text: human(t), line: chosen, version: v, source: 'ai' };
   }
   const seed = seedOf(l.id || l.business), o = String(l.owner || '').trim(), dr = o && o.length < 30 ? ' ' + (/^(د\.|د |دكتور|دكتورة)/.test(o) ? o : 'د. ' + o) : '';
-  if (v === 'د') return { text: human(`السلام عليكم${dr}\n${g.fact}\n${g.so}\n${g.fix}\n${pick(INTRO[dz ? 'dz' : 'gulf'], seed)(me)}\n${dz ? 'كنتو لاحظتوها من قبل ولا فاتتكم؟' : 'كنتوا ملاحظينها من قبل ولا فاتتكم؟'}`), line: g.fact, version: v, source: 'free' };
-  return { text: human(`السلام عليكم${dr}\n${chosen}\n${pick(INTRO[dz ? 'dz' : 'gulf'], seed)(me)}\n${askOf(l, v, seed >>> 3)}`), line: chosen, version: v, source: 'free' };
+  if (v === 'د') return { text: human(`السلام عليكم${dr}\n${g.fact}\n${g.so}\n${g.fix}\n${introOf(l, seed)(me)}\n${dz ? 'كنتو لاحظتوها من قبل ولا فاتتكم؟' : isJO(l) ? 'كنتوا منتبهين عليها من قبل ولا فاتتكم؟' : 'كنتوا ملاحظينها من قبل ولا فاتتكم؟'}`), line: g.fact, version: v, source: 'free' };
+  return { text: human(`السلام عليكم${dr}\n${chosen}\n${introOf(l, seed)(me)}\n${askOf(l, v, seed >>> 3)}`), line: chosen, version: v, source: 'free' };
 }
 const buildMessage = (l, o) => compose(l, o).text;
 const hasDrafts = l => !!(freshAI(l) || {}).drafts;
@@ -479,12 +501,18 @@ function buildFollowup(l, i = num(l.fu), { line2, name } = {}) {
   const used = norm(l.line);
   const l2 = [line2, l.line2, ...(Array.isArray(ai.line2) ? ai.line2 : []).map(str), ...hooksOf(l).filter(h => h.key !== 'ad').map(h => h.line)].map(x => String(x || '').trim())
     .find(x => x && norm(x) !== used && okLine(x, dz)) || '';
-  const f = str(((freshAI(l) || {}).followups || [])[n]);
+  const hi = isJO(l) ? greet(l).replace('هلا', 'مرحبا') : '';
+  const f = isJO(l) ? '' : str(((freshAI(l) || {}).followups || [])[n]);
   if (f) { const t = fill(f, me, l.line, l2); if (!HOLE.test(t) && dialectOk(t, dz)) return human(t); }
   if (dz) return human([
     pick(['السلام عليكم غير حبيت نتأكد بلي وصلتكم رسالتي؟', 'السلام عليكم عارف راكم مشغولين برك وصلتكم رسالتي؟'], seed), // short on purpose: this is the one clinics answer
     l2 ? `السلام عليكم هاذي الحاجة اللي لاحظتها عندكم\n${l2}\nنوريك كيفاش نحلوها؟` : 'السلام عليكم سؤال واحد برك\nكاين أيام تبقى فيها مواعيد فارغة عندكم ولا راكم معمرين؟',
     'السلام عليكم هادي آخر رسالة باش ما نقلقكمش\nنسكر الموضوع ولا نرجعلكم في وقت آخر؟',
+  ][n]);
+  if (hi) return human([
+    pick([`${hi} بس حبيت أتأكد وصلتكم رسالتي؟`, `${hi} بعرف إنكم مشغولين بس وصلتكم رسالتي؟`], seed),
+    l2 ? `${hi} هاد الإشي اللي لاحظته عندكم\n${l2}\nبفرجيك كيف نحلها؟` : `${hi} سؤال واحد بس\nفي أيام بضل فيها مواعيد فاضية عندكم ولا جدولكم مليان؟`,
+    `${hi} هاي آخر رسالة مني عشان ما أزعجكم\nنسكر الموضوع ولا أرجعلكم بوقت ثاني؟`,
   ][n]);
   return human([
     pick([`${greet(l)} بس حبيت أتأكد وصلتكم رسالتي؟`, `${greet(l)} أدري إنكم مشغولين بس وصلتكم رسالتي؟`], seed),
@@ -495,6 +523,9 @@ function buildFollowup(l, i = num(l.fu), { line2, name } = {}) {
 // To a clinic that already answered us once and went quiet, asked for later, has a call today, or got our offer.
 function buildNudge(l) {
   const dz = isDZ(l), at = String(l.callAt || '').match(/(\d{1,2}:\d{2})/), h = at ? (dz ? ` على ${at[1]}` : ` الساعة ${at[1]}`) : '';
+  if (isJO(l)) return human(l.stage === CALL ? `مرحبا بنأكد موعدنا اليوم${h}؟` : l.stage === OFFER ? 'مرحبا شفتوا العرض اللي بعتلكم ياه؟\nإذا في إشي مش واضح بنحكي فيه 10 دقايق'
+    : l.later && num(l.nudge) === 0 ? 'مرحبا حكيتولي أرجعلكم بعدين وهيني رجعت\nلسا بهمكم تزيدوا الحجوزات؟' : num(l.nudge) >= 1 ? 'مرحبا ما بدي أثقل عليكم\nنسكر الموضوع ولا بنعمل مكالمة 20 دقيقة هالأسبوع؟'
+    : 'مرحبا حبيت نكمل حكينا\nبشرحلكم الفكرة بمكالمة 20 دقيقة وبدون التزام\nبكرا ولا بعد بكرا شو بناسبكم؟');
   if (l.stage === CALL) return human(dz ? `السلام عليكم نأكدو موعدنا اليوم${h}؟` : `هلا نأكد موعدنا اليوم${h}؟`);
   if (l.stage === OFFER) return human(dz ? 'السلام عليكم شفتو العرض اللي بعثتهولكم؟\nإذا كاين حاجة ماشي واضحة نهدرو عليها 10 دقايق' : 'هلا شفتوا العرض اللي أرسلته لكم؟\nإذا فيه شي مو واضح نتكلم عليه 10 دقايق');
   if (l.later && num(l.nudge) === 0) return human(dz ? 'السلام عليكم قلتولي نرجعلكم من بعد وهاني رجعت\nمازال يهمكم تزيدو الحجوزات؟' : 'هلا قلتوا لي أرجع لكم بعدين وهذاني رجعت\nلسه يهمكم تزيدون الحجوزات؟');
@@ -509,12 +540,13 @@ const HELLO = /^((و ?عليكم السلام|السلام عليكم|سلام|�
 // "stop writing to me": never softened, whatever comes with it
 const STOP = [/(^| )لا (عاد |تعاود\S* )?ت(رسل|راسل|بعث|زعج|كلم|تصل)/, /(^| )ما ?ت(رسل|راسل|بعث|زعج|كلم|تصل|قلق)\S*ش( |$)/, /(^| )ما ?تعاود\S* ت(رسل|راسل|بعث|كلم|تصل)/, /(وقف|وقفو|وقفي|حبس|حبسو|حبسي|اوقف|توقف) (ال)?(رسايل|رسال|ارسال|ميساج|مساج|تبعث)/,
   /(احذف|احذفو|امسح|امسحو|نحي|نحيو|شيل|شيلو) (ال)?(رقم|نمر|نيمرو)/, phr('stop', 'spam', 'سبام', 'بلوك', 'ازعاج', 'unsubscribe', 'arretez', 'don t (text|message|write|contact|call|send).*')];
-const NOW = phr('حاليا', 'الحين', 'هالحين', 'دروك', 'ضروك', 'الان', 'هسه', '(في |ف)?(هاذ |هذا |هاذي |هذي |هال|ال)?(ال)?(وقت|فتره) (الحالي\\S*|الراهن\\S*)', '(ف|في )?(هاذ|هذا|هال) ?(ال)?(وقت|فتره)', 'pour (le moment|l instant)', 'actuellement', 'en ce moment', 'for now', 'right now', 'at the moment');
+const NOW = phr('حاليا', 'هلا', 'هلق', 'هلكيت', 'الحين', 'هالحين', 'دروك', 'ضروك', 'الان', 'هسه', '(في |ف)?(هاذ |هذا |هاذي |هذي |هال|ال)?(ال)?(وقت|فتره) (الحالي\\S*|الراهن\\S*)', '(ف|في )?(هاذ|هذا|هال) ?(ال)?(وقت|فتره)', 'pour (le moment|l instant)', 'actuellement', 'en ce moment', 'for now', 'right now', 'at the moment');
 const NO = [
   phr("(لا|لالا|نو|non|nop|nope)( (لا|لالا|نو|non|خويا|خوي|اخي|اختي|حبيبي|صديقي|شكرا|لك|لكم|مشكور\\S*|صحيت\\S*|يعطيك\\S*|الصحه|العافيه|الله|يسلمك|يحفظك|يبارك|بارك|يخليك|فيك|فيكم|والله|merci|thanks|thank|you|دكتور|استاذ))*").source.replace('(^| )', '^').replace('( |$)', '$'),
   'لا شكرا|non merci|no thank|not interested|(^| )no need|don t need|interess\\S* pas|pas interess|pas besoin|^no$',
   '(^| )(مش|ماش|ماشي|مشي|ماناش|مانيش|مناش|منيش|مارانيش|ماراناش|ماحناش|ما (راناش|رانيش|حناش)|موش|مو|مب|موب|غير|لسنا|لست|ليس) (مهتم|محتاج|حابين|حاب)',
   '(^| )(ما|لا) ?(يهمنا|يهمني|يهمك|تهمنا|تهمني|احتاج|نحتاج|نسحق|نحب|احب|نبي|ابي|نبغي|ابغي|ابغا|نريد|اريد|نرغب|ارغب)',
+  '(^| )(ما ?)?(بدنا|بدي)ش( |$)|(^| )(ما|مش) (بدنا|بدي|بهمنا|بهمني|بيهمنا|بيهمني|بنحتاج|بحتاج)( |$)',
   '(^| )م ?(نحتاج|نسحق|نحب|نبغي|يهم|تهم)\\S*ش( |$)',
 ].map(x => new RegExp(x));
 const DAY = '(الاحد|لحد|الاثنين|الاتنين|لثنين|الثلاثاء|الثلاثا|التلاتا|الاربعاء|الاربعا|لاربعا|الخميس|لخميس|الجمعه|السبت|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
@@ -524,17 +556,17 @@ const MEANING = [
   ['asks', /(^| )(غير |بس |كثير |بزاف |اكثرهم |اغلبهم )?(يسقسو|يسقسيو|يسقسي|يسالو|يسالون|يستفسرو|يستفسرون)( |$)|(السعر|السومه) (برك|بس|فقط)|(^| )(ils |elles |les gens )?demandent( |$)|(que|seulement|juste) (le |les )?prix/],
   ['price', /شحال|(^| )ب?قداه( |$)|قداش|قديش|سعر|اسعار|تسعير|الثمن|السومه|تكلف|باقات|الباقه|مجان|(^| )بكم( |$)|(^| )كم( |$)(?!(يوم|ايام|ساعه|دقيق|اسبوع|شهر|مده|وقت))|(^| )(prix|tarifs?|combien|devis|cost|prices?|pricing|fees)( |$)|how much/],
   ['num', /(جبت|لقيت|اخذت|خذيت|حصلت|وصلت|عطا|اعطا|عرفت)\S*( \S+)? (علي |من )?(ل|لل|ال)?(رقمي|رقمنا|رقم|نمرتي|نمره|نيمرو|نومرو)( |$)|(^| )(ou|comment|qui)( |$).*(numero|contact)|(get|got|find|found) (my|our|this) (number|contact)/],
-  ['have', /(عندنا|عندي|معانا|معنا|معاي|معايا|لدينا|لدي) (ال)?(فريق|شركه|شركات|واحد|وحده|لي|اللي|من ي\S+|مسوق|وكاله|كوميونيتي|موظف|مختص|شخص|ناس|كل ?ش|كلش|ايجنسي|قسم)|نتعامل\S* مع|متعاقد|متعاملين مع|نخدمو? مع|مكتفي|(^| )(on|nous|j|avons|avec|notre) .*agence|agence deja|(on|nous|j) (a|ai|avons) deja|community manager|already have|we have (a|an|our) /],
+  ['have', /(عندنا|عندي|عنا|معانا|معنا|معاي|معايا|لدينا|لدي) (ال)?(فريق|شركه|شركات|واحد|وحده|لي|اللي|من ي\S+|مسوق|وكاله|كوميونيتي|موظف|مختص|شخص|ناس|كل ?ش|كلش|ايجنسي|قسم)|نتعامل\S* مع|متعاقد|متعاملين مع|نخدمو? مع|مكتفي|(^| )(on|nous|j|avons|avec|notre) .*agence|agence deja|(on|nous|j) (a|ai|avons) deja|community manager|already have|we have (a|an|our) /],
   ['where', /(^| )(وين|فين|اين) (ال)?(مقر|مكتب|مكان|موقعكم|عنوان)|(^| )(من )?(وين|فين|اين|منين) (انتم|انتو|انتوا|انت|نتوما|نتا|راكم|راك|حضرتكم|موجودين|متواجدين)( |$)|(^| )(انتم|انتو|انتوا|انت|نتوما|نتا) (من )?(وين|فين|منين)( |$)|من اي (بلد|دوله|مدينه|ولايه|منطقه)|(واش|وش) من (ولايه|بلاد|مدينه)|(^| )(عنوانكم|مقركم|مكتبكم)( |$)|(vous etes|etes vous|tu es) (d )?ou( |$)|where are you|where r u|your (office|location)/],
-  ['who', new RegExp(['شكون', '(^| )(من|مين|منو|منهو) (انتم|انتو|انتوا|انت|معي|معاي|معايا|معنا|معانا|حضرتك|حضرتكم|يتكلم|المتكلم)( |$)', '(عرفنا|عرفني|عرفونا|عرف) (علي|ب?نفس|بحضرتك)', '(^| )(واش|وش|ايش|اش|شنو|شو|ما|ماذا) (هي |هو )?(خدمات|خدمتكم|تخدم|شغلكم|شغلك|تقدم|تسوو|تبيع|مجالكم|نشاطكم|اسمك)',
+  ['who', new RegExp(['شكون', '(^| )شو (بتعمل|بتشتغل|بتقدم|شغل|خدمات|طبيعه)',  '(^| )(من|مين|منو|منهو) (انتم|انتو|انتوا|انت|معي|معاي|معايا|معنا|معانا|حضرتك|حضرتكم|يتكلم|المتكلم)( |$)', '(عرفنا|عرفني|عرفونا|عرف) (علي|ب?نفس|بحضرتك)', '(^| )(واش|وش|ايش|اش|شنو|شو|ما|ماذا) (هي |هو )?(خدمات|خدمتكم|تخدم|شغلكم|شغلك|تقدم|تسوو|تبيع|مجالكم|نشاطكم|اسمك)',
     'اعمالكم|اعمال سابقه|سابقه اعمال|سوابق|نماذج', '(عندكم|لديكم|عندك) (عملا|زباين|كليان)', '(من|مين|شكون) (خدمت|اشتغلت|تعاملت|تكون)', '(عندكم|عندك|اعطيني|عطيني|اعطينا|عطينا|ابعثلي|ابعثلنا|ارسل|ارسل لي|ابعث) (ال)?(موقع|صفحتكم|صفحه|حسابكم|انستغرام|انستا)', '(^| )(خدمتو|اشتغلتو|اشتغلتوا|تعاملتو|تعاملتوا) مع', '(^| )(انتم|انتو|انتوا|نتوما) (شركه|وكاله|فريق)', 'qui etes|(vous etes|c est|t es|tu es) qui|vous etes une|who (is|are|r) (this|you|u)|are you (a|an) |portfolio|references?|(vos|des) (clients|realisations)'].join('|'))],
-  ['later', new RegExp(['من بعد|بعدين|لاحقا|مشغول|اجازه|عطله|^نشوفو?$', '(^| )(مش|مشي|مو|موب|مب|ماشي|ليس|لسه مو) (دروك|ضروك|الحين|هالحين|الان|وقت|الوقت|هاذ الوقت|في (ال)?وقت)', 'الوقت (غير|مو|مش|مب|ماشي|ما هو) ', '(الوقت|الفتره) (الحالي|الراهن)', '(^| )(ما ?|م)(عندي|عندنا|عنديش|عندناش|في|فيه|فيش|كاش|كانش) (ال)?وقت', 'وقت (اخر|ثاني)', '^(لا )?(حاليا|الحين|دروك|ضروك|الان)( لا)?$',
+  ['later', new RegExp(['من بعد|بعدين|لاحقا|مشغول|اجازه|عطله|^نشوفو?$', '(^| )(مش|مشي|مو|موب|مب|ماشي|ليس|لسه مو) (هلا|هلق|هلكيت|دروك|ضروك|الحين|هالحين|الان|وقت|الوقت|هاذ الوقت|في (ال)?وقت)', 'الوقت (غير|مو|مش|مب|ماشي|ما هو) ', '(الوقت|الفتره) (الحالي|الراهن)', '(^| )(ما ?|م)(عندي|عندنا|عنديش|عندناش|في|فيه|فيش|كاش|كانش) (ال)?وقت', 'وقت (اخر|ثاني)', '^(لا )?(حاليا|الحين|دروك|ضروك|الان)( لا)?$',
     '(الشهر|الاسبوع|السيمانه|العام|السنه) (الجاي|الجي|القادم|المقبل)', 'بعد (رمضان|العيد|كم يوم|ايام|اسبوع|شهر|سيمانه)', '(^| )(نفكر|افكر|بفكر|نشاور|اشاور|بشاور|نستشير|استشير)', '(^| )(نشوف|اشوف|بشوف)\\S* و ?(ا|ن|ب)?(رد|خبر|رجع|كلم|تصل|تواصل|قول)', '(^| )و?(نرد|ارد|برد|نردو|نرجع|ارجع|برجع|نرجعو)( عليك| عليكم|لك|لكم| لك| لكم)( |$)',
     'plus tard|pas maintenant|pas pour (le moment|l instant)|pas le temps|(^| )later( |$)|not now|busy|let me think|think about|reflechir|en (conge|vacances)|on (leave|vacation|holiday)'].join('|'))],
   ['time', new RegExp(['(^| )(بعد )?(غدوه|غدا|بكره|بكرا|demain|tomorrow)( |$)', '(^| )' + DAY + '( |$)', '(^| )(الساعه|ساعه|علي) \\d{1,2}( |$)', '(^| )\\d{1,2}( \\d\\d)? ?' + PART + '( |$)', '^اليوم( |$)|(^| )اليوم (علي|الساعه|بعد|في|' + PART.slice(1), '(^| )(متي|وقتاش) (نتكلم|نهدر|نحكي|المكالمه|الموعد|تتصل|تعيط)', '(^| )(اتصل|اتصلو|عيطلي|عيطولي|عيطلنا|عيطولنا|كلمني|كلمنا)( |$)', '(^| )(appelez|appelle)( |$)|(^| )call (me|us)( |$)'].join('|'))],
   ['good', /(^| )(راضي|راضيين|راضين|راضيه|satisfaits?|contents?)( |$)|(مواعيد|جدول|اجند|اجاند|راكم|رانا|حنا|كل ?ش|كلش)\S* (كامل )?(معمر|مليان|فل|full)|(agenda|planning) .*(plein|complet|rempli)|^(الحمد لله|hamdoullah|hamdoulah)$/],
   ['got', /^(نعم |ايه |ايوه |اي |واه |oui )?(وصلت|وصلتنا|وصلتني|وصلنا|وصلاتنا|وصلاتني|توصلنا|توصلت)( (ال)?(رساله|رسالتك|رسالتكم|ميساج|مساج))?( شكرا| merci)?$|^(oui|نعم|ايه) (merci|شكرا)$|bien recu|(^| )(renvoi|renvoie|renvoyer|renvoyez)( |$)|(عاود|عاودلي|اعد|اعيد|رجع) (ابعث|ارسل|ارسال|بعث)/],
-  ['yes', new RegExp(['^(نعم|ايه|ايوا|ايوه|ايي|اي|اكيد|طبعا|تفضل\\S*|اتفضل\\S*|ابعث\\S*|بعثلي|بعثلنا|ارسل\\S*|oui|ok|okay|okey|d accord|yes|yep|yeah|sure|واه|وي|هيه|يس|مهتم\\S*|تمام|اوكي|اوك|موافق\\S*|عادي|ماشي|ياريت|يا ريت|قول\\S*|خبرن\\S*|لا مانع|لا باس|ما عن(دي|دنا) مانع|pourquoi pas|why not|bien sur|envoye\\S*|send|go ahead|كيف|كيفاش|كيفاه|ما (هي|هو))( |$)',
+  ['yes', new RegExp(['^(نعم|ايه|ايوا|ايوه|ايي|اي|اكيد|طبعا|تفضل\\S*|اتفضل\\S*|احكي|احكيلي|ابعت\\S*|ابعث\\S*|بعثلي|بعثلنا|ارسل\\S*|oui|ok|okay|okey|d accord|yes|yep|yeah|sure|واه|وي|هيه|يس|مهتم\\S*|تمام|اوكي|اوك|موافق\\S*|عادي|ماشي|ياريت|يا ريت|قول\\S*|خبرن\\S*|لا مانع|لا باس|ما عن(دي|دنا) مانع|pourquoi pas|why not|bien sur|envoye\\S*|send|go ahead|كيف|كيفاش|كيفاه|ما (هي|هو))( |$)',
     'تفاصيل|معلومات اكثر|(^| )(اشرح|وضح|توضح|توضيح|فهمني|فهمنا|فهمونا)', '(^| )(نحب|حاب|نحبو|حابين|نبي|ابي|ابغي|نبغي|ودي|ودنا|اود|نود|حبيت|ارغب) (ا|ن)?(عرف|شوف|ستفسر|فهم)', '(^| )(يهمني|يهمنا|مهتم|مهتمين|مهتمه)( |$)', '(^| )(واش|وش|ايش|شنو|ما) (هي|هو|هيا)( |$)', 'كيف الطريقه|(وين|وش|واش|ايش|شنو) (هو |هي )?(ال)?(خلل|مشكل|غلط|ملاحظ|فكره|فايده|حل)|(وش|واش|ايش|شنو) (راك )?تقصد|(^| )ما ?فهمت|(^| )(وريني|وروني|ورينا|ورونا)( |$)|^\\S+( \\S+)? (نعم|ايه|تفضل)$', '(details|pour quoi|c est quoi|expliquez|explique moi|tell me more|more info|what is it)'].join('|'))],
 ];
 const guessReply = t => {
@@ -558,7 +590,7 @@ function whenOf(text, t = today()) {
 }
 // Appointments are kept in the clinic's own time (it is what we write to them). The owner also needs the hour on their own clock:
 // 16:00 in Riyadh is 14:00 in Algiers. tz = minutes ahead of UTC on the owner's side.
-const CLOCK = { DZ: 60, SA: 180, KW: 180, QA: 180, BH: 180, AE: 240, OM: 240 };
+const CLOCK = { DZ: 60, JO: 180, SA: 180, KW: 180, QA: 180, BH: 180, AE: 240, OM: 240 };
 const hourOf = l => (String((l && l.callAt) || '').match(/\d{2}:\d{2}/) || [''])[0];
 function ownHour(l, hm = hourOf(l), tz = -new Date().getTimezoneOffset()) {
   const m = /^(\d{2}):(\d{2})$/.exec(hm || ''), there = CLOCK[countryOf(l)];
@@ -580,7 +612,7 @@ const SAID = { asks: 'إذا قالو يسقسيو على السعر برك', go
 const FR_WORDS = /(^| )(je|vous|nous|on|le|la|les|est|oui|non|merci|bonjour|bonsoir|svp|pour|quel|quels|combien|avez|avons|deja|msg|message|renvoie|pas|qui|agence|prix|tarifs?)( |$)/;
 const inFrench = t => !/[\u0621-\u064A]/.test(String(t || '')) && FR_WORDS.test(said(t));
 function quickReplies(l) {
-  const dz = isDZ(l), used = norm(l.line), at = whenOf(l.replyText), g = giftOf(l), gave = l.version === 'د', extra = g && !gave ? `${g.fact}\n${g.so}\n${g.fix}` : gapLine(l, used), q = askOf(l, 'أ', seedOf(l.id || l.business) >>> 3), about = num(l.ads) > 0 ? (dz ? 'الإعلان اللي طالق عندكم\n' : 'الإعلان الشغال عندكم\n') : '';
+  const dz = isDZ(l), used = norm(l.line), at = whenOf(l.replyText), g = giftOf(l), gave = l.version === 'د', jo = isJO(l), extra = g && !gave ? `${g.fact}\n${g.so}\n${g.fix}` : gapLine(l, used), q = askOf(l, 'أ', seedOf(l.id || l.business) >>> 3), about = num(l.ads) > 0 ? (dz ? 'الإعلان اللي طالق عندكم\n' : jo ? 'الإعلان اللي شغال عندكم\n' : 'الإعلان الشغال عندكم\n') : '';
   const T = dz && inFrench(l.replyText) ? [
     ['asks', 'Je vois docteur souvent ce n\'est pas le prix c\'est ce que la pub promet au patient\nJe vous montre en 20 minutes ce que je changerais pour avoir de vrais rendez-vous\nDemain ou après-demain ça vous va ?'],
     ['good', 'Très bien docteur ça fait plaisir\nEt s\'il y avait un soin où vous aimeriez avoir plus de patients ce serait lequel ?'],
@@ -608,6 +640,20 @@ function quickReplies(l) {
     ['num', 'رقم العيادة لقيتو منشور على الأنترنت\nلاحظت حاجة تنقصلكم الحجوزات وحبيت نقولهالك\nوإذا ما تحبش نراسلكم قولي برك ونحبس'],
     ['where', 'خدمتنا كامل عن بعد في التيليفون والأنترنت\nنوريك واش نقدر ندير لعيادتك في 20 دقيقة وبلا التزام\nغدوة ولا بعد غدوة واش يساعدك؟'],
     ['no', 'مفهوم وصحيت على الصراحة\nما نزيدش نقلقكم وإذا احتجتو حاجة راني هنا'],
+  ] : jo ? [
+    ['asks', 'واضح وغالبا المشكلة مش بالسعر الإعلان ما بعطي المريض سبب يختاركم\nبفرجيك في 20 دقيقة شو بنغير عشان يجيكم ناس تحجز فعلا\nبكرا ولا بعد بكرا شو بناسبك؟'],
+    ['good', 'ما شاء الله الله يزيدكم\nوإذا في خدمة بدكم يجيكم عليها ناس أكثر شو بتكون؟'],
+    ['got', `يعطيك العافية على الرد\nسؤال واحد بس عشان أفهم وضعكم\n${about}${q}`],
+    ['yes', extra ? `يعطيك العافية على الرد\n${extra}\n${g && !gave ? 'وإذا بدكم نشوف مع بعض وين بتضيع الحجوزات بعد الإعلان بنحكي 20 دقيقة وبدون التزام' : 'بفرجيك كيف نحلها بمكالمة 20 دقيقة وبدون التزام'}\nبكرا ولا بعد بكرا شو بناسبك؟`
+      : `يعطيك العافية على الرد\nسؤال بسيط بس عشان أفهم وضعكم\n${about}${q}`],
+    ['price', 'السعر بختلف من عيادة لعيادة حسب كم حجز بدكم تزيدوا\nبنحكي 20 دقيقة بشوف وضعكم وبعطيك رقم واضح\nبكرا ولا بعد بكرا شو بناسبك؟'],
+    ['later', 'مفهوم وبحترم وقتك\nبس عشان ما أرجعلك بوقت غلط الموضوع ما بهمك ولا بس الوقت مش مناسب؟'],
+    ['who', 'سؤال بمحله\nإحنا بسمة رايز بنساعد العيادات تعبي مواعيدها بالإعلانات ولسا إحنا بالبداية وبنبدأ مع عدد قليل عشان نعطي كل عيادة وقتها\nفي أيام بضل فيها مواعيد فاضية عندكم ولا جدولكم مليان؟'],
+    ['have', 'منيح إنه عندكم حدا ماسكها\nوالمواعيد اللي بتيجيكم منه بتعبي الأسبوع كله ولا بضل في أوقات فاضية؟'],
+    ['time', at.time ? 'ممتاز بنأكد الموعد\nعلى أي رقم بتصل فيك؟' : 'ممتاز\nأي ساعة بتناسبك أتصل فيك؟'],
+    ['num', 'رقم العيادة لقيته منشور على الإنترنت\nلاحظت إشي بضيع عليكم حجوزات وحبيت أحكيلك ياه\nوإذا ما بدكم أبعتلكم احكولي وبوقف'],
+    ['where', 'شغلنا كله عن بعد وأونلاين\nبفرجيك شو بقدر أعمل لعيادتك في 20 دقيقة وبدون التزام\nبكرا ولا بعد بكرا شو بناسبك؟'],
+    ['no', 'مفهوم وبشكرك على الصراحة\nما بزعجكم مرة ثانية وإذا احتجتوا إشي أنا موجود'],
   ] : [
     ['asks', 'واضح وغالبا المشكلة مو بالسعر الإعلان ما يعطي المريض سبب يختاركم\nأوريك في 20 دقيقة وش نغير عشان يجيكم ناس يحجزون فعلا\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['good', 'ما شاء الله الله يزيدكم\nوإذا فيه خدمة تبون يجيكم عليها ناس أكثر وش تكون؟'],
@@ -765,9 +811,9 @@ function applyMark(l, m = {}) {
 }
 
 module.exports = {
-  DZ_MARKET, GULF_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
+  DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
-  phone, samePhone, countryOf, cityCountry, marketOf, isDZ, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
+  phone, samePhone, countryOf, cityCountry, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
   dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, OWN, VERSIONS, versionsFor, linesOf, autoHook, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

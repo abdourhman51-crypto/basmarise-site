@@ -1,0 +1,38 @@
+{
+ "id": "/jo/",
+ "name": "BasmaRise الأردن",
+ "short_name": "BasmaRise",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "/jo/",
+ "scope": "/jo/",
+ "display": "standalone",
+ "background_color": "#F5F8F8",
+ "theme_color": "#0B1A2A",
+ "icons": [
+  {
+   "src": "/img/app/jo-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/img/app/jo-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/img/app/jo-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/img/app/jo-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

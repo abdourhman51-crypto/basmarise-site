@@ -5,7 +5,7 @@ import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, 
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
-  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion, versionsFor,
+  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, isJO, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion, versionsFor,
   plain, seedOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
@@ -75,7 +75,7 @@ function Known({ lead }) {
 // ask = { type: 'sent' | 'call' } when the owner is back and we need their word for it.
 export default function Composer({ item, lead, trip, ask, setAsk, record, skip }) {
   const { leads, settings, outreach, email, mark, updateLead, setAiPending, dropCh, findWa } = useStore(), toast = useToast();
-  const kind = item.forced ? kindOf(lead) || 'new' : item.kind, dz = isDZ(lead), t = today();
+  const kind = item.forced ? kindOf(lead) || 'new' : item.kind, dz = isDZ(lead), jo = isJO(lead), t = today();
   const [version] = useState(() => pickVersion(leads, seedOf(lead.id), versionsFor(lead)));
   const day = dayRow(outreach), usage = usageOf(day), caps = capsFor(outreach);
   const all = waysOf(lead), seeOnly = w => ['fb', 'map'].includes(w.k), ways = all.filter(w => !seeOnly(w)), live = ways.filter(w => !w.dead);
@@ -171,14 +171,14 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
                   {tipsOn(text, kind).map(t => <p key={t} className="mt-1.5 text-sm font-bold text-amber-700">{t}</p>)}</>
                 : editing
                 ? <Textarea rows={Math.min(10, text.split('\n').length + 3)} aria-label="الرسالة" value={text} autoFocus onChange={e => setEdited(e.target.value)} />
-                : text ? <p data-testid="message" className="whitespace-pre-wrap text-lg leading-relaxed [overflow-wrap:anywhere]">{mail ? emailBody(lead, text, settings.name) : text}</p>
-                : <p className="py-2 text-muted">ما عندناش حاجة صحيحة نقولوها على هاذ العيادة مازال. اكتبها بيدك ولا خلي الذكاء الاصطناعي يبحث ويكتب.</p>}
+                : text ? <p data-raw="" data-testid="message" className="whitespace-pre-wrap text-lg leading-relaxed [overflow-wrap:anywhere]">{mail ? emailBody(lead, text, settings.name) : text}</p>
+                : <p className="py-2 text-muted">ما عندناش حاجة صحيحة نقولوها على هاذ العيادة مازال. اكتبها بيدك{jo ? '' : ' ولا خلي الذكاء الاصطناعي يبحث ويكتب'}.</p>}
             </div>
             <div className="flex flex-wrap items-center px-1.5 pb-1.5">
               {!guided && <Small icon={editing ? Check : Pencil} onClick={() => setEditing(e => !e)}>{editing ? 'خلاص' : text ? 'عدل' : 'اكتب'}</Small>}
               {guided && found.text && <Small icon={Lightbulb} onClick={() => setSheet(true)}>حبست؟ شوف مثال</Small>}
               {!guided && (opts.length > 1 || kind !== 'call') && <Small icon={Shuffle} onClick={() => setSheet(true)}>بدل الكلام</Small>}
-              <Small icon={Languages} onClick={flip} aria-label={`الرسالة ${dz ? 'بالدارجة' : 'بالخليجي'}، بدل اللهجة`} className="ms-auto !text-muted">{dz ? 'بالدارجة' : 'بالخليجي'}</Small>
+              {!jo && <Small icon={Languages} onClick={flip} aria-label={`الرسالة ${dz ? 'بالدارجة' : 'بالخليجي'}، بدل اللهجة`} className="ms-auto !text-muted">{dz ? 'بالدارجة' : 'بالخليجي'}</Small>}
               {kind !== 'call' && <button type="button" onClick={() => { setMode(guided ? 'ready' : 'guide'); setEdited(null); setEditing(false); }} className="min-h-11 w-full rounded-xl px-2.5 text-start text-sm font-bold text-muted underline">{guided ? 'بدل: اكتبلي أنت الرسالة' : 'بدل: وجهني وأنا نكتب'}</button>}
             </div>
             {text && !dialectOk(text, dz) && <p className="flex items-center gap-2 border-t border-red-100 bg-red-50 px-4 py-2 text-sm font-bold text-red-700"><AlertTriangle className="size-4 shrink-0" />فيها كلام من اللهجة الأخرى، شوفها قبل ما تبعث</p>}
@@ -207,13 +207,13 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
             <h3 className="text-sm font-bold text-muted">ردود أخرى بزوايا مختلفة</h3>
             {opts.map((o, k) => k === i && edited == null ? null : (
               <button key={o.text} type="button" onClick={() => { setI(k); setEdited(null); setEditing(false); setOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="rounded-xl border border-navy/10 p-3 text-start">
-                <span className="block text-xs font-bold text-brand">{o.note}</span><span className="whitespace-pre-wrap text-sm leading-relaxed">{o.text}</span>
+                <span className="block text-xs font-bold text-brand">{o.note}</span><span className="whitespace-pre-wrap text-sm leading-relaxed" data-raw="">{o.text}</span>
               </button>
             ))}
-            {!opts.some(o => o.ai) && lead.replyText && <Small icon={lead.aiPending ? Loader2 : Sparkles} disabled={lead.aiPending} onClick={() => write('reply')}>{lead.aiPending ? 'راه يكتب' : 'اكتبلي الرد'}</Small>}
+            {!jo && !opts.some(o => o.ai) && lead.replyText && <Small icon={lead.aiPending ? Loader2 : Sparkles} disabled={lead.aiPending} onClick={() => write('reply')}>{lead.aiPending ? 'راه يكتب' : 'اكتبلي الرد'}</Small>}
           </Card>
         )}
-        {kind === 'reply' && !dz && <Small icon={Link2} onClick={() => copyText(settings.meet || DEFAULT_MEET).then(ok => toast(ok ? 'نسخنا رابط الحجز' : 'ما قدرناش ننسخو', ok ? 'ok' : 'error'))} className="self-start">انسخ رابط حجز المكالمة</Small>}
+        {kind === 'reply' && !dz && !jo && <Small icon={Link2} onClick={() => copyText(settings.meet || DEFAULT_MEET).then(ok => toast(ok ? 'نسخنا رابط الحجز' : 'ما قدرناش ننسخو', ok ? 'ok' : 'error'))} className="self-start">انسخ رابط حجز المكالمة</Small>}
         {['reply', 'warm', 'call'].includes(kind) && (
           <Card className="flex flex-col gap-3">
             <h3 className="font-extrabold">{kind === 'call' ? 'واش صرا في المكالمة؟' : 'وصلتو لحاجة؟ سجلها هنا'}</h3>
@@ -256,10 +256,10 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           {opts.map((o, k) => (
             <button key={o.text} type="button" onClick={() => { setI(k); setEdited(null); if (guided) setDraft(o.text); setEditing(false); setSheet(false); }} aria-pressed={k === i && edited == null}
               className={`rounded-2xl border p-3.5 text-start ${k === i && edited == null ? 'border-brand bg-teal/10' : 'border-navy/10 bg-white'}`}>
-              {o.note && <span className="mb-1 block text-xs font-bold text-brand">{o.note}</span>}<span className="whitespace-pre-wrap leading-relaxed">{o.text}</span>
+              {o.note && <span className="mb-1 block text-xs font-bold text-brand">{o.note}</span>}<span className="whitespace-pre-wrap leading-relaxed" data-raw="">{o.text}</span>
             </button>
           ))}
-          {(kind === 'new' || kind === 'follow') && (
+          {!jo && (kind === 'new' || kind === 'follow') && (
             <Button variant="ghost" loading={!!lead.aiPending} onClick={() => write('analyze')}><Sparkles className="size-5" />{lead.aiPending ? 'راه يكتب' : wrongDialect(lead) ? 'المسودة القديمة بلهجة أخرى، عاود اكتبها' : 'خلي الذكاء الاصطناعي يكتبها'}</Button>
           )}
           {kind === 'follow' && <p className="text-sm text-muted">بعد {FU_DAYS[Math.min(num(lead.fu), 2)]} أيام من الرسالة الأولى</p>}

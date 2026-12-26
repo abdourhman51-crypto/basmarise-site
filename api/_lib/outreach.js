@@ -19,17 +19,18 @@ async function apify(path, opts = {}) {
 }
 
 // Starts a Google Maps scrape. Runs in Apify's cloud (a few minutes); the CRM polls mapsRun().
-async function startMaps({ queries, city, max }) {
+// exact: small searches (a partner's), with a ceiling on what one run may cost.
+async function startMaps({ queries, city, max, exact }) {
   const input = {
     searchStringsArray: queries.slice(0, 10),
     locationQuery: city,
-    maxCrawledPlacesPerSearch: Math.min(Math.max(Number(max) || 60, 10), 200),
+    maxCrawledPlacesPerSearch: Math.min(Math.max(Number(max) || 60, exact ? 5 : 10), 200),
     language: 'ar',
     scrapeContacts: true,         // emails + social links from the clinic's website
     maxReviews: 3, reviewsSort: 'newest', scrapeReviewsPersonalData: false, // recent reviews help write the personal line
     // closed places are filtered here in fromPlace() instead of the paid skipClosedPlaces filter
   };
-  const j = await apify(`/acts/${MAPS_ACTOR}/runs`, { body: input });
+  const j = await apify(`/acts/${MAPS_ACTOR}/runs${exact ? '?maxTotalChargeUsd=0.6' : ''}`, { body: input });
   return { runId: j.data.id, status: j.data.status };
 }
 
@@ -45,8 +46,8 @@ const igHandle = v => {
   const m = String(v || '').match(/instagram\.com\/([A-Za-z0-9_.]{2,30})/i);
   return m && !IG_JUNK.test(m[1]) ? m[1].toLowerCase().replace(/\.$/, '') : '';
 };
-// Only dental, aesthetic and dermatology clinics (no labs, pharmacies or hospitals).
-const FIT = /أسنان|اسنان|تقويم|تجميل|جلدية|ليزر|بشرة|dental|dent|ortho|aesthetic|cosmetic|derma|skin|laser/i;
+// Only dental clinics (no labs, pharmacies or hospitals).
+const FIT = /سنان|تقويم|dental|dent|orthodon/i;
 const NOT_FIT = /مختبر|صيدلية|صيدليه|مستشفى|مستوصف|laborator|pharmacy|hospital|مركز صحي|بيطري/i;
 const digits = v => String(v || '').replace(/\D/g, '').replace(/^00/, '');
 
@@ -57,7 +58,7 @@ const chainKeys = p => [String(p.title || '').split(/[-|،,(]/)[0].trim(), host(
 function fromPlace(p, chainCount, cityOnly) {
   if (p.permanentlyClosed || p.temporarilyClosed) return { skip: 'مغلوقة' };
   if (cityOnly && !cityOnly.test(`${p.city || ''} ${p.address || ''}`)) return { skip: 'برا المدينة' };
-  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'ماشي عيادة أسنان ولا تجميل' };
+  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'ماشي عيادة أسنان' };
   const reviews = Number(p.reviewsCount) || 0;
   if (reviews < 10) return { skip: 'مراجعات قليلة بزاف' };
   if (chainKeys(p).some(k => chainCount[k] >= 3)) return { skip: 'سلسلة كبيرة عندها فريق تسويق' };
@@ -68,6 +69,7 @@ function fromPlace(p, chainCount, cityOnly) {
   const peek = (p.reviews || []).map(r => (r.text || '').replace(/\s+/g, ' ').slice(0, 160)).filter(Boolean).slice(0, 3).join(' • ');
   return { lead: {
     business: p.title, phone, instagram, email, website: /instagram\.com/i.test(p.website || '') ? '' : (p.website || ''),
+    facebook: (p.facebooks || []).find(x => /facebook\.com\/[^/?#]{3,}/i.test(x) && !/\/(sharer|share|tr|plugins|dialog)\b/i.test(x)) || '',
     maps: p.url || '', rating: String(p.totalScore || ''), reviews: String(reviews), district: p.neighborhood || '',
     city: p.city || '', category: p.categoryName || '', peek, source: 'خرائط جوجل',
   } };

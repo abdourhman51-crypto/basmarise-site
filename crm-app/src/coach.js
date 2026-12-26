@@ -1,5 +1,5 @@
 // The guide: what hurts this clinic seen from its own side, where this message should lead, and what to ask. The owner writes the words.
-import { adsLibUrl, contactsOf, giftOf, guessReply, hooksOf, isDZ, num, careOf, linesOf, url } from './lib.js';
+import { adsLibUrl, contactsOf, giftOf, guessReply, hooksOf, isDZ, isJO, toJO, num, careOf, linesOf, url } from './lib.js';
 
 // key: [what happens to them, what it costs, money / time / effort, do they know, what we want to hear them say]
 const GIFT = {
@@ -101,8 +101,8 @@ const PATH = {
 };
 // { gift } = their own ad marked, { path } = the patient's way, null = nothing solid to draw
 export function pictureOf(l) {
-  const p = problemOf(l), g = giftOf(l), row = p && PATH[p.key], dz = isDZ(l), c = contactsOf(l);
+  const p = problemOf(l), g = giftOf(l), row = p && PATH[p.key], dz = isDZ(l), c = contactsOf(l), own = t => (isJO(l) ? toJO(t) : t);
   const adLink = { href: adsLibUrl(l), label: 'تأكد من الإعلان قبل ما تبعث' }, map = c.map && { href: c.map, label: 'شوف في قوقل' }, site = l.website && { href: url(l.website), label: 'تأكد من الموقع قبل ما تبعث' };
-  if (row) return { title: dz ? 'وين يحبس المريض' : 'وين يوقف المريض', fact: p.fact, steps: row[dz ? 0 : 1], check: row[dz ? 2 : 3], links: [p.key === 'noanswer' ? map : ['chat', 'callonly'].includes(p.key) ? adLink : site].filter(Boolean) };
+  if (row) return { title: dz ? 'وين يحبس المريض' : 'وين يوقف المريض', fact: p.fact, steps: row[dz ? 0 : 1].map(own), check: own(row[dz ? 2 : 3]), links: [p.key === 'noanswer' ? map : ['chat', 'callonly'].includes(p.key) ? adLink : site].filter(Boolean) };
   return g ? { title: g.title, fact: g.fact, gift: g, links: [adLink, g.key === 'rating' && map].filter(Boolean) } : null;
 }

@@ -15,7 +15,11 @@
       ]
     },
     {
-      "source": "/(crm|crm-classic|portal|clinic)/(.*)",
+      "source": "/(crm|clinic|jo|start)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/(crm|crm-classic|portal|clinic|jo|start)/(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

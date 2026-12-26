@@ -1,12 +1,14 @@
 // Shown instead of a ready message: the clinic's problem from its own side, and where the owner's words should lead.
+import { JO } from './space.js';
 import { useState } from 'react';
 import { Ear, Eye, HelpCircle, Target } from 'lucide-react';
 import { guideOf } from './coach.js';
 
 const get = (s, k) => { try { return s.getItem(k) || ''; } catch { return ''; } }, put = (s, k, v) => { try { v ? s.setItem(k, v) : s.removeItem(k); } catch { /* private window */ } };
-export function useMode() { const [m, set] = useState(() => get(localStorage, 'br_mode') || 'guide'); return [m, v => { set(v); put(localStorage, 'br_mode', v); }]; }
+const P = JO ? 'jo.' : ''; // the partner's own drafts, even in the owner's browser
+export function useMode() { const [m, set] = useState(() => get(localStorage, P + 'br_mode') || 'guide'); return [m, v => { set(v); put(localStorage, P + 'br_mode', v); }]; }
 // What was typed survives the trip to WhatsApp even when the phone reloads the page.
-export function useDraft(key) { const k = 'br_d_' + key, [t, set] = useState(() => get(localStorage, k)); return [t, v => { set(v); put(localStorage, k, v); }]; }
+export function useDraft(key) { const k = P + 'br_d_' + key, [t, set] = useState(() => get(localStorage, k)); return [t, v => { set(v); put(localStorage, k, v); }]; }
 
 const Row = ({ icon: I, title, children }) => <div className="flex gap-3"><I className="mt-1 size-5 shrink-0 text-brand" /><div className="min-w-0 flex-1"><h3 className="text-sm font-bold text-muted">{title}</h3><div className="leading-relaxed">{children}</div></div></div>;
 

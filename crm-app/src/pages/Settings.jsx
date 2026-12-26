@@ -4,7 +4,9 @@ import { useStore } from '../store.jsx';
 import { Card, Chip, Field, Input, Button, useToast } from '../ui.jsx';
 import { api } from '../api.js';
 import { isAndroid, MS_HOW, WA_HOW } from '../channels.jsx';
-import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, isPhone, ls } from '../lib.js';
+import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, JO, isPhone, ls } from '../lib.js';
+import { InstallCard } from '../install.jsx';
+import Partners, { Doors, MyPass } from '../partners.jsx';
 
 const pick = s => ({ name: s.name || '', total: String(s.total || 100), meet: s.meet || DEFAULT_MEET, market: s.market || DZ_MARKET });
 
@@ -40,10 +42,10 @@ export default function Settings() {
       <h1 className="text-2xl font-extrabold">الإعدادات</h1>
       <form onSubmit={submit} className="space-y-4">
         <Card className="space-y-4">
-          <Field label="اسمك في الرسائل"><Input value={form.name} onChange={set('name')} placeholder="عبد المعز" autoComplete="off" /></Field>
+          <Field label="اسمك في الرسائل"><Input value={form.name} onChange={set('name')} placeholder={JO ? '' : 'عبد المعز'} required={JO} autoComplete="off" /></Field>
           <Field label="شحال من رسالة في النهار" hint="الرسائل الجديدة والمتابعات مع بعض"><Input type="number" inputMode="numeric" min="1" max="300" value={form.total} onChange={set('total')} /></Field>
-          <div><div className="mb-1.5 text-sm font-bold">وين تحوس على العيادات</div><div className="flex gap-2">{[DZ_MARKET, GULF_MARKET].map(m => <Chip key={m} selected={form.market === m} aria-pressed={form.market === m} onClick={() => put('market', m)}>{m}</Chip>)}</div></div>
-          <Field label="رابط حجز المكالمة" hint="للعيادات الخليجية كي يوافقو على المكالمة"><Input type="url" dir="ltr" value={form.meet} onChange={set('meet')} /></Field>
+          {!JO && <div><div className="mb-1.5 text-sm font-bold">وين تحوس على العيادات</div><div className="flex gap-2">{[DZ_MARKET, GULF_MARKET].map(m => <Chip key={m} selected={form.market === m} aria-pressed={form.market === m} onClick={() => put('market', m)}>{m}</Chip>)}</div></div>}
+          {!JO && <Field label="رابط حجز المكالمة" hint="للعيادات الخليجية كي يوافقو على المكالمة"><Input type="url" dir="ltr" value={form.meet} onChange={set('meet')} /></Field>}
         </Card>
         <Button type="submit" loading={saving} className="w-full"><Save className="size-5" />حفظ</Button>
       </form>
@@ -53,10 +55,12 @@ export default function Settings() {
       {isAndroid() && <Opening store="crm.ms" icon={MessagesSquare} tone="bg-ms/10 text-ms" title="كيفاش يتحل ماسنجر" ways={Object.entries(MS_HOW)}
         hint="تلقائي يحل تطبيق ماسنجر مباشرة على محادثة العيادة. الرابط العادي يقدر يحلو فيسبوك لايت" />}
 
-      <Card className="flex gap-3">
+      {JO ? <><InstallCard /><MyPass /></> : <><Doors /><Partners /></>}
+
+      {!JO && <Card className="flex gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-teal/15 text-brand"><Bell className="size-5" /></span>
         <div><h2 className="font-extrabold">الإشعارات</h2><p className="mt-0.5 text-sm leading-relaxed text-muted">ملخص النهار يوصلك في تيليجرام على 8:30 الصبح و9 الليل بتوقيت السعودية، وإشعار كي يكمل البحث وكي ترد عليك عيادة في واتساب ولا إنستغرام</p></div>
-      </Card>
+      </Card>}
 
       <Card className="space-y-3">
         <div className="flex gap-3">
@@ -70,7 +74,7 @@ export default function Settings() {
       </Card>
 
       <Card className="flex flex-col gap-1 !p-2">
-        <a href="/crm-classic/" className="flex min-h-12 items-center gap-3 rounded-2xl px-3 font-bold hover:bg-sand"><ExternalLink className="size-5 text-brand" />النسخة القديمة</a>
+        {!JO && <a href="/crm-classic/" className="flex min-h-12 items-center gap-3 rounded-2xl px-3 font-bold hover:bg-sand"><ExternalLink className="size-5 text-brand" />النسخة القديمة</a>}
         <button onClick={logout} className="flex min-h-12 items-center gap-3 rounded-2xl px-3 font-bold text-red-700 hover:bg-red-50"><LogOut className="size-5" />خروج</button>
       </Card>
     </div>

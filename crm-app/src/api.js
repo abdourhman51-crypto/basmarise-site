@@ -1,11 +1,13 @@
 // Thin client for /api/crm (cookie auth). 401 -> window event 'auth:required'. Errors carry the HTTP status (0 = no network).
+import { JO } from './space.js';
+const SPACE = JO ? { 'x-space': 'jo' } : {}; // the partner's own session, never mixed with the owner's
 export async function api(action, { c, body, query, keepalive } = {}) {
   const q = new URLSearchParams({ a: action, ...(c ? { c } : {}), ...(query || {}) });
   let r;
   try {
     r = await fetch('/api/crm?' + q, body !== undefined
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keepalive }
-      : { method: 'GET' });
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...SPACE }, body: JSON.stringify(body), keepalive: !!keepalive }
+      : { method: 'GET', headers: SPACE });
   } catch { throw Object.assign(new Error('ما كانش أنترنت، جرب مرة ثانية'), { status: 0 }); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && action !== 'login') window.dispatchEvent(new Event('auth:required'));

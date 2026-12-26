@@ -1,14 +1,19 @@
 // The app's side of the rules. Everything about a clinic (country, dialect, channels, messages, what a send changes) comes from
 // api/_lib/clinic.js, the same file the server runs, so a button here and a WhatsApp seen by the server always agree.
 import C from '../../api/_lib/clinic.js';
+import { JO } from './space.js';
+import { toJo } from './jo-words.js';
 
 export const {
-  DZ_MARKET, GULF_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
-  today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf, marketOf, isDZ, contactsOf, channelsOf, waState, numbersOf, noWa, fbPage, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, phone, countryOf, url,
+  DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
+  today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, waState, numbersOf, noWa, fbPage, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, phone, countryOf, url,
   human, myName, NO_SITE_CLAIM, hooksOf, giftOf, careOf, OWN, VERSIONS, versionsFor, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, hasDrafts, wrongDialect, dialectOk,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 } = C;
 
+export { JO };
+// for what the browser itself shows (a confirm box)
+export const say = t => (JO ? toJo(t) : t);
 export const LEAD_STAGES = STAGES;
 export const STAGE_LABEL = { [NEW]: 'جديدة', [SENT]: 'بعثنا', [REPLIED]: 'ردت', [CALL]: 'موعد', [OFFER]: 'عرض', [WON]: 'زبون', [LOST]: 'ما زبطتش' };
 export const STAGE_TONE = { [NEW]: 'gray', [SENT]: 'blue', [REPLIED]: 'violet', [CALL]: 'amber', [OFFER]: 'amber', [WON]: 'green', [LOST]: 'red' };
@@ -70,10 +75,11 @@ export const restoreRow = (before, current) => {
 };
 
 /* ---------- small device helpers ---------- */
+const pre = JO ? 'jo.' : ''; // both can be opened in the same browser
 export const ls = {
-  get: (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set: (k, v) => { try { v === '' || v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode: nothing is kept */ } },
-  json: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  get: (k, d = '') => { try { return localStorage.getItem(pre + k) ?? d; } catch { return d; } },
+  set: (k, v) => { try { v === '' || v == null ? localStorage.removeItem(pre + k) : localStorage.setItem(pre + k, v); } catch { /* private mode: nothing is kept */ } },
+  json: (k, d) => { try { return JSON.parse(localStorage.getItem(pre + k)) ?? d; } catch { return d; } },
 };
 const agent = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent);
 export const isApple = () => /iPhone|iPad|iPod/i.test(agent()) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

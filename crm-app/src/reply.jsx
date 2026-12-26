@@ -9,7 +9,7 @@ import { Button, Chip, Field, Input, Sheet, Textarea } from './ui.jsx';
 
 const digits = v => String(v || '').replace(/\D/g, '');
 export function findClinics(leads, q) {
-  const s = norm(q), d = digits(q).replace(/^(00)?(213|966|971|965|974|973|968)?0?/, '');
+  const s = norm(q), d = digits(q).replace(/^(00)?(213|962|966|971|965|974|973|968)?0?/, '');
   const known = leads.filter(l => (l.stage || NEW) !== NEW), pool = s || d ? leads : known;
   return pool.filter(l => (!s && !d) || (s && norm(`${l.business} ${l.owner || ''} ${l.city || ''} ${l.instagram || ''}`).includes(s)) || (d.length >= 4 && [l.phone, l.whatsapp].some(p => digits(p).includes(d))))
     .sort((a, b) => ((b.stage || NEW) !== NEW) - ((a.stage || NEW) !== NEW) || String(b.lastTouch || '').localeCompare(String(a.lastTouch || ''))).slice(0, 8);

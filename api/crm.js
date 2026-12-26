@@ -6,9 +6,10 @@
 //             POST ?a=contacts {ids} reads the clinics' own websites (free), then finds the number they really use on WhatsApp | {ids:[one],force,no} one clinic, Facebook page first (no = the number that doesn't work)
 //   Research: POST ?a=research {ids,force,write} → Apify → POST ?a=researchdone (signed webhook) merges Maps facts, then writes messages
 //   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email|whatsapp,text,channel,conversationId} | POST ?a=outbound {whatsapp,text} (sent from the phone)
+//   Partner (app /jo/, header x-space: jo, own cookie): the same actions, only on their own clinics, see ALLOWED. Owner: POST ?a=partners {do,…}
 //   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
 const crypto = require('crypto'), zlib = require('zlib');
-const { read, readSince, readFields, readMany, readOne, insert, remove, updateOne, id, migrateFromBlob, usingSupabase } = require('./_lib/store');
+const { as, scope, read, readSince, readFields, readMany, readOne, insert, remove, updateOne, id, migrateFromBlob, usingSupabase } = require('./_lib/store');
 const C = require('./_lib/clinic');
 const out = require('./_lib/outreach');
 const auth = require('./_lib/auth');
@@ -17,6 +18,7 @@ const research = require('./_lib/research');
 const siteaudit = require('./_lib/siteaudit');
 const adcheck = require('./_lib/adcheck');
 const whatsapp = require('./_lib/whatsapp');
+const partner = require('./_lib/partner');
 // adCheck = facts about the running ad (hook, offer, call to action, copy, destination), rebuilt whenever its inputs change
 const withAdCheck = r => { try { r.adCheck = clean(adcheck.facts(r), 1500); } catch (e) {} return r; };
 // keep working after the answer is sent (Apify's webhook must get its answer fast, or it retries)
@@ -60,13 +62,15 @@ function body(req) {
 
 // Adds new leads, skipping clinics already in the CRM (same maps link, phone, instagram or email).
 async function importLeads(list) {
-  const seen = new Set((await readFields('leads', ['maps', 'phone', 'whatsapp', 'facebook', 'business', 'instagram', 'email'])).flatMap(out.keysOf));
+  // a partner's list is Jordan only, and a clinic the owner already has is not written to by two people
+  const jo = !!scope(), seen = new Set((await as(undefined, () => readFields('leads', ['maps', 'phone', 'whatsapp', 'facebook', 'business', 'instagram', 'email']))).flatMap(out.keysOf));
   const now = new Date().toISOString(), fresh = []; let dup = 0;
   for (const l of list.slice(0, 1000)) {
     const keys = out.keysOf(l);
     if (!l.business || keys.some(k => seen.has(k))) { dup++; continue; }
     const r = { id: id(), created: now, updated: now, stage: C.NEW };
     for (const k of FIELDS.leads) if (k in l && k !== 'stage') r[k] = clean(l[k], LONG[k]);
+    if (jo) { r.market = r.market || C.JO_MARKET; if (C.countryOf(r) !== 'JO') { dup++; continue; } }
     if (C.countryOf(r)) r.market = C.marketOf(r); // the number and the city decide the dialect, not the search it came from
     fresh.push(withAdCheck(r)); keys.forEach(k => seen.add(k));
   }
@@ -81,7 +85,7 @@ async function startFind(b) {
   if (!url || !secret) throw new Error('البحث مازال مش مربوط: ناقص N8N_AI_URL و N8N_SECRET');
   const market = b.market === C.GULF_MARKET ? C.GULF_MARKET : C.DZ_MARKET;
   // all: the whole country (city can then be a Gulf country's name)
-  const job = { market, all: !!b.all, city: clean(b.city, 80) || (b.all ? '' : market === C.DZ_MARKET ? 'الجزائر العاصمة' : 'الرياض'), kind: ['أسنان', 'تجميل'].includes(b.kind) ? b.kind : 'الكل', count: Math.min(40, Math.max(5, Number(b.count) || 15)) };
+  const job = { market, all: !!b.all, city: clean(b.city, 80) || (b.all ? '' : market === C.DZ_MARKET ? 'الجزائر العاصمة' : 'الرياض'), kind: 'أسنان', count: Math.min(40, Math.max(5, Number(b.count) || 15)) };
   const known = (await readFields('leads', ['business', 'facebook'])).slice(-600).flatMap(r => [r.business, r.facebook]).filter(Boolean); // a page can change its name, not its link
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ ...job, known }) });
   if (!r.ok) throw new Error('n8n ما جاوبش (' + r.status + ')');
@@ -109,6 +113,7 @@ async function startAdCheck(ids) {
 
 // Google Maps research (Apify). write=true: messages are written once the facts are in (or at once if research can't run).
 async function startResearch({ ids = [], force = false, write = false }, req) {
+  if (scope()) write = false; // the AI writer doesn't know Jordan's dialect
   const want = new Set(ids.map(String).slice(0, 50));
   const leads = await readMany('leads', [...want]);
   if (!leads.length) throw new Error('ما كانش عيادات');
@@ -197,6 +202,111 @@ function sendJSON(req, res, data) {
   return res.end(zlib.gzipSync(text));
 }
 
+// What a partner may ask for. Everything else (clients, patients, AI writer, our mailbox, other people's work) answers 403.
+const ALLOWED = { me: 1, find: 1, adcheck: 1, research: 1, import: 1, mark: 1, unmark: 1, contacts: 1, mypass: 1, list: ['leads', 'outreach', 'settings'], save: ['leads', 'settings'], del: ['leads'] };
+async function partnerAct(req, res, a, c) {
+  if (a === 'login' && req.method === 'POST') { partner.setCookie(res, await partner.login(body(req))); return res.json({ ok: true }); }
+  if (a === 'logout') { partner.clearCookie(res); return res.json({ ok: true }); }
+  const me = await partner.who(req);
+  if (!me) return res.status(401).json({ ok: false, auth: false });
+  const may = Object.hasOwn(ALLOWED, a) && ALLOWED[a];
+  if (!may || (may !== 1 && !may.includes(c))) return res.status(403).json({ ok: false, error: 'ماشي مسموح' });
+  return as(me.id, async () => {
+    if (a === 'me') { partner.setCookie(res, me); return res.json({ ok: true, partner: { name: me.name } }); }
+    if (a === 'find' && req.method === 'POST') return res.json({ ok: true, ...(await partner.find(me, body(req), C.today())) });
+    if (a === 'mypass' && req.method === 'POST') {
+      if (!(await partner.right(body(req).old, me.pass))) return res.status(403).json({ ok: false, error: 'كلمة السر القديمة غالطة' });
+      if (String(body(req).next || '').length < 8) return res.status(400).json({ ok: false, error: 'كلمة السر: 8 حروف على الأقل' });
+      partner.setCookie(res, (await partner.newPass(me.id, body(req).next)).user); return res.json({ ok: true });
+    }
+    if (a === 'list' && c === 'leads' && (me.runs || []).length) later(partner.collect(me, importLeads, startAdCheck));
+    return act(req, res, { a, c, machine: false, me });
+  });
+}
+
+async function act(req, res, { a, c, machine, me }) {
+  if (a === 'brief') { const b = await course.brief(); return res.json({ ok: true, ...b, text: course.briefText(b, req.query.kind === 'evening' ? 'evening' : 'morning') }); }
+  if (a === 'inbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.inbound(body(req))) });
+  if (a === 'outbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.outbound(body(req))) });
+  if (a === 'ai' && req.method === 'POST') return res.json({ ok: true, ...(await course.ai(body(req))) });
+  // one-time: copy the old Blob files into Supabase (after SUPABASE_URL/SUPABASE_SERVICE_KEY are set)
+  if (a === 'migrate') {
+    if (!usingSupabase()) return res.status(400).json({ ok: false, error: 'Supabase مازال مش مربوط' });
+    return res.json({ ok: true, copied: await migrateFromBlob() });
+  }
+  // lead finder: hand the search to n8n (it imports results back with x-crm-key and pings Telegram)
+  if (a === 'find' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startFind(body(req))) });
+  if (a === 'adcheck' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startAdCheck(body(req).ids || [])) });
+  if (a === 'research' && req.method === 'POST') return res.json({ ok: true, ...(await startResearch(body(req), req)) });
+  if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads') && a !== 'import') return res.status(403).json({ ok: false });
+  if (a === 'partners' && req.method === 'POST') return res.json({ ok: true, data: await partner.manage(body(req)) });
+  if (a === 'me') auth.setCookie(res);
+  if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
+  if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
+  if (a === 'maps' && req.method === 'POST') {
+    const b = body(req), queries = (b.queries || []).map(q => String(q).trim()).filter(Boolean);
+    if (!queries.length) return res.status(400).json({ ok: false, error: 'اكتب كلمة بحث وحدة على الأقل' });
+    return res.json({ ok: true, ...(await out.startMaps({ queries, city: String(b.city || 'Riyadh, Saudi Arabia'), max: b.max })) });
+  }
+  if (a === 'mapsrun') {
+    const r = await out.mapsRun(String(req.query.run || ''));
+    if (!r.items) return res.json({ ok: true, status: r.status });
+    const city = String(req.query.city || '').split(',')[0].trim();
+    const { leads, skipped } = out.normalisePlaces(r.items, city ? new RegExp(city === 'Riyadh' ? 'Riyadh|الرياض' : city, 'i') : null);
+    return res.json({ ok: true, status: r.status, found: r.items.length, skipped, ...(await importLeads(leads)) });
+  }
+  if (a === 'email' && req.method === 'POST') return res.json({ ok: true, ...(await emailLead(body(req))) });
+  if (a === 'mark' && req.method === 'POST') return res.json({ ok: true, ...(await course.mark(body(req))) });
+  if (a === 'unmark' && req.method === 'POST') return res.json({ ok: true, ...(await course.unmark(body(req))) });
+  if (a === 'contacts' && req.method === 'POST') {
+    const force = body(req).force === true, ids = (body(req).ids || []).map(String).slice(0, force ? 1 : 25), day = await course.dayOf(body(req).day);
+    later(force ? whatsapp.find(ids, { force, no: String(body(req).no || '').replace(/\D/g, '').slice(0, 15) }) : checkSites(ids).catch(() => {}).then(() => whatsapp.find(ids, { day }))); // the app sees the new contacts at its next refresh
+    return res.json({ ok: true, started: ids.length });
+  }
+  if (!FIELDS[c]) return res.status(400).json({ ok: false });
+
+  if (a === 'list') {
+    if (c === 'patients') return res.json({ ok: true, rows: [] }); // patients belong to the clinic, not to the agency's screen
+    const now = new Date(Date.now() - 5000).toISOString(), since = String(req.query.since || ''); // a little overlap: nothing saved meanwhile is missed
+    return sendJSON(req, res, { ok: true, now, ...(me ? { search: partner.searchOf(me) } : {}), rows: (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(since) ? await readSince(c, since) : (await read(c)).rows).map(unslash) });
+  }
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  if (c === 'patients') return res.status(403).json({ ok: false }); // the clinic desk owns this table: /api/clinic
+
+  if (a === 'save') {
+    const inRow = body(req).row || {}, now = new Date().toISOString();
+    const fill = r => {
+      for (const k of FIELDS[c]) if (k in inRow && k !== 'adCheck') r[k] = clean(inRow[k], LONG[k]);
+      // a WhatsApp number typed by the owner is taken as it is
+      const typed = c === 'leads' && !machine && 'whatsapp' in inRow ? (C.phone(r.whatsapp, C.countryOf(r)) || {}).digits || '' : null;
+      if (me && c === 'leads') { r.market = C.JO_MARKET; r.lang = ''; }
+      if (me && c === 'settings') { r.market = C.JO_MARKET; r.name = r.name || me.name; r.total = String(Math.min(100, Number(r.total) || 50)); }
+      if (typed !== null) { r.waOk = typed; if (typed) { r.waNo = C.noWa(r).filter(n => n !== typed).join(','); r.dead = C.deadOf(r).filter(k => k !== 'wa').join(','); } }
+      if (c === 'leads' && ['adText', 'adCta', 'siteCheck', 'adsSince'].some(k => k in inRow)) withAdCheck(r);
+      r.updated = now;
+      return r;
+    };
+    let rowId = me && c === 'settings' ? 'set-' + me.id : inRow.id ? String(inRow.id) : '';
+    // one counter row per day, whoever creates it first
+    if (c === 'outreach' && !rowId && inRow.date) rowId = ((await read(c)).rows.find(x => x.date === inRow.date) || {}).id || '';
+    let row = rowId ? await updateOne(c, rowId, fill) : null;
+    if (!row) {
+      // machine callers (n8n) may only update an existing lead by id, or create one that has a name
+      if (machine && (inRow.id || !inRow.business)) return res.status(404).json({ ok: false, error: 'العيادة مش موجودة' });
+      row = fill({ id: c === 'outreach' && inRow.date ? 'day-' + clean(inRow.date, 10) : me && c === 'settings' ? rowId : id(), created: now, ...(c === 'clients' ? { token: crypto.randomBytes(18).toString('base64url') } : {}) });
+      await insert(c, [row]);
+    }
+    if (c === 'settings') course.forget();
+    return res.json({ ok: true, row });
+  }
+  if (a === 'del') {
+    if (c === 'clients' && await readOne('patients', 'clinic-' + String(body(req).id || ''))) return res.status(409).json({ ok: false, error: 'هاذ العيادة عندها نظام وفيه مرضى. ديرها «منتهي» وما تحذفهاش' });
+    await remove(c, String(body(req).id || ''));
+    return res.json({ ok: true });
+  }
+  return res.status(400).json({ ok: false });
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex');
@@ -211,6 +321,7 @@ module.exports = async (req, res) => {
         .map(({ name, phone, service, source, stage, appt, created }) => ({ name, phone: phone ? '•••• ' + String(phone).slice(-3) : '', service, source, stage, appt, created }));
       return res.json({ ok: true, clinic: client.business, patients });
     }
+    if (req.headers['x-space'] === 'jo') return await partnerAct(req, res, a, c);
     if (a === 'researchdone' && req.method === 'POST') return res.json({ ok: true, ...(await researchDone(req.query, body(req))) });
     if (a === 'login' && req.method === 'POST') {
       return auth.login(req, res, body(req).password) ? res.json({ ok: true }) : res.status(401).json({ ok: false });
@@ -218,82 +329,9 @@ module.exports = async (req, res) => {
     if (a === 'logout') { auth.logout(res); return res.json({ ok: true }); }
     const machine = auth.isMachine(req);
     if (!machine && !auth.isAuthed(req)) return res.status(401).json({ ok: false, auth: false });
-    if (a === 'brief') { const b = await course.brief(); return res.json({ ok: true, ...b, text: course.briefText(b, req.query.kind === 'evening' ? 'evening' : 'morning') }); }
-    if (a === 'inbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.inbound(body(req))) });
-    if (a === 'outbound' && req.method === 'POST') return res.json({ ok: true, ...(await course.outbound(body(req))) });
-    if (a === 'ai' && req.method === 'POST') return res.json({ ok: true, ...(await course.ai(body(req))) });
-    // one-time: copy the old Blob files into Supabase (after SUPABASE_URL/SUPABASE_SERVICE_KEY are set)
-    if (a === 'migrate') {
-      if (!usingSupabase()) return res.status(400).json({ ok: false, error: 'Supabase مازال مش مربوط' });
-      return res.json({ ok: true, copied: await migrateFromBlob() });
-    }
-    // lead finder: hand the search to n8n (it imports results back with x-crm-key and pings Telegram)
-    if (a === 'find' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startFind(body(req))) });
-    if (a === 'adcheck' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startAdCheck(body(req).ids || [])) });
-    if (a === 'research' && req.method === 'POST') return res.json({ ok: true, ...(await startResearch(body(req), req)) });
-    if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads') && a !== 'import') return res.status(403).json({ ok: false });
-    if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
-    if (a === 'import' && req.method === 'POST') return res.json({ ok: true, ...(await importLeads(body(req).rows || [])) });
-    if (a === 'maps' && req.method === 'POST') {
-      const b = body(req), queries = (b.queries || []).map(q => String(q).trim()).filter(Boolean);
-      if (!queries.length) return res.status(400).json({ ok: false, error: 'اكتب كلمة بحث وحدة على الأقل' });
-      return res.json({ ok: true, ...(await out.startMaps({ queries, city: String(b.city || 'Riyadh, Saudi Arabia'), max: b.max })) });
-    }
-    if (a === 'mapsrun') {
-      const r = await out.mapsRun(String(req.query.run || ''));
-      if (!r.items) return res.json({ ok: true, status: r.status });
-      const city = String(req.query.city || '').split(',')[0].trim();
-      const { leads, skipped } = out.normalisePlaces(r.items, city ? new RegExp(city === 'Riyadh' ? 'Riyadh|الرياض' : city, 'i') : null);
-      return res.json({ ok: true, status: r.status, found: r.items.length, skipped, ...(await importLeads(leads)) });
-    }
-    if (a === 'email' && req.method === 'POST') return res.json({ ok: true, ...(await emailLead(body(req))) });
-    if (a === 'mark' && req.method === 'POST') return res.json({ ok: true, ...(await course.mark(body(req))) });
-    if (a === 'unmark' && req.method === 'POST') return res.json({ ok: true, ...(await course.unmark(body(req))) });
-    if (a === 'contacts' && req.method === 'POST') {
-      const force = body(req).force === true, ids = (body(req).ids || []).map(String).slice(0, force ? 1 : 25), day = await course.dayOf(body(req).day);
-      later(force ? whatsapp.find(ids, { force, no: String(body(req).no || '').replace(/\D/g, '').slice(0, 15) }) : checkSites(ids).catch(() => {}).then(() => whatsapp.find(ids, { day }))); // the app sees the new contacts at its next refresh
-      return res.json({ ok: true, started: ids.length });
-    }
-    if (!FIELDS[c]) return res.status(400).json({ ok: false });
-
-    if (a === 'list') {
-      if (c === 'patients') return res.json({ ok: true, rows: [] }); // patients belong to the clinic, not to the agency's screen
-      const now = new Date(Date.now() - 5000).toISOString(), since = String(req.query.since || ''); // a little overlap: nothing saved meanwhile is missed
-      return sendJSON(req, res, { ok: true, now, rows: (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(since) ? await readSince(c, since) : (await read(c)).rows).map(unslash) });
-    }
-    if (req.method !== 'POST') return res.status(405).json({ ok: false });
-    if (c === 'patients') return res.status(403).json({ ok: false }); // the clinic desk owns this table: /api/clinic
-
-    if (a === 'save') {
-      const inRow = body(req).row || {}, now = new Date().toISOString();
-      const fill = r => {
-        for (const k of FIELDS[c]) if (k in inRow && k !== 'adCheck') r[k] = clean(inRow[k], LONG[k]);
-        // a WhatsApp number typed by the owner is taken as it is
-        const typed = c === 'leads' && !machine && 'whatsapp' in inRow ? (C.phone(r.whatsapp, C.countryOf(r)) || {}).digits || '' : null;
-        if (typed !== null) { r.waOk = typed; if (typed) { r.waNo = C.noWa(r).filter(n => n !== typed).join(','); r.dead = C.deadOf(r).filter(k => k !== 'wa').join(','); } }
-        if (c === 'leads' && ['adText', 'adCta', 'siteCheck', 'adsSince'].some(k => k in inRow)) withAdCheck(r);
-        r.updated = now;
-        return r;
-      };
-      let rowId = inRow.id ? String(inRow.id) : '';
-      // one counter row per day, whoever creates it first
-      if (c === 'outreach' && !rowId && inRow.date) rowId = ((await read(c)).rows.find(x => x.date === inRow.date) || {}).id || '';
-      let row = rowId ? await updateOne(c, rowId, fill) : null;
-      if (!row) {
-        // machine callers (n8n) may only update an existing lead by id, or create one that has a name
-        if (machine && (inRow.id || !inRow.business)) return res.status(404).json({ ok: false, error: 'العيادة مش موجودة' });
-        row = fill({ id: c === 'outreach' && inRow.date ? 'day-' + clean(inRow.date, 10) : id(), created: now, ...(c === 'clients' ? { token: crypto.randomBytes(18).toString('base64url') } : {}) });
-        await insert(c, [row]);
-      }
-      if (c === 'settings') course.forget();
-      return res.json({ ok: true, row });
-    }
-    if (a === 'del') {
-      if (c === 'clients' && await readOne('patients', 'clinic-' + String(body(req).id || ''))) return res.status(409).json({ ok: false, error: 'هاذ العيادة عندها نظام وفيه مرضى. ديرها «منتهي» وما تحذفهاش' });
-      await remove(c, String(body(req).id || ''));
-      return res.json({ ok: true });
-    }
-    return res.status(400).json({ ok: false });
+    // n8n: what is about the owner's day stays on the owner's clinics; saving by id reaches every clinic
+    const who = machine && !['brief', 'inbound', 'outbound', 'list', 'import'].includes(a) ? undefined : '';
+    return await as(who, () => act(req, res, { a, c, machine }));
   } catch (e) {
     console.error(e);
     return res.status(e.status || 500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مازال مش مربوط' : /[\u0600-\u06FF]|Apify|n8n/.test(e.message) ? e.message : 'خطأ في السيرفر' });
