@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>احجز مكالمة تعارف | بسمة رايز</title>
-<meta name="description" content="احجز مكالمة تعارف مع بسمة رايز: نفهم عيادتك والمواعيد التي تريد ملأها.">
+<title>اعرف أين يضيع مرضاك | بسمة رايز</title>
+<meta name="description" content="ننظر إلى صفحة عيادتك كما يراها المريض، ونريك أين يضيع، في مكالمة قصيرة بلا مقابل وبلا التزام.">
 <meta name="theme-color" content="#0B1A2A">
 <meta property="og:title" content="BasmaRise | بسمة رايز">
-<meta property="og:description" content="عيادات أسنان محجوزة. نتولّى العمل كله.">
+<meta property="og:description" content="كم مريضا راسل عيادتك ولم يصل؟ نريك أين يضيع، في مكالمة قصيرة بلا مقابل.">
 <meta property="og:image" content="https://basmarise.com/img/og.jpg?v=3">
 <link rel="canonical" href="https://basmarise.com/booking.html">
 <link rel="icon" href="/img/favicon-32.png?v=3" sizes="32x32" type="image/png">
@@ -36,13 +36,13 @@
   <div class="menu-inner">
     <ol>
       <li><a href="index.html#problem" data-i18n="nav.problem">أين يضيع المريض</a></li>
-      <li><a href="index.html#handle" data-i18n="nav.handle">ماذا نتولّى عنك</a></li>
-      <li><a href="index.html#you" data-i18n="nav.you">ماذا يبقى عليك</a></li>
+      <li><a href="index.html#test" data-i18n="nav.test">جرّب بنفسك الليلة</a></li>
+      <li><a href="index.html#handle" data-i18n="nav.handle">ماذا نفعل</a></li>
       <li><a href="index.html#start" data-i18n="nav.start">كيف نبدأ</a></li>
-      <li><a href="index.html#why" data-i18n="nav.why">لماذا الأسنان فقط</a></li>
-      <li><a href="index.html#faq" data-i18n="nav.faq">أسئلة شائعة</a></li>
+      <li><a href="index.html#promise" data-i18n="nav.promise">ما نعدك به</a></li>
+      <li><a href="index.html#faq" data-i18n="nav.faq">أسئلة من حقك</a></li>
     </ol>
-    <a class="btn btn-glow" href="booking.html" data-i18n="cta">احجز مكالمة تعارف</a>
+    <a class="btn btn-glow" href="booking.html" data-i18n="cta">اعرف أين يضيع مرضاك</a>
   </div>
 </nav>
 
@@ -51,14 +51,14 @@
   <div class="book-side">
     <img src="img/hero.webp?v=3" srcset="img/hero-m.webp?v=3 1200w, img/hero.webp?v=3 2400w" sizes="(max-width: 900px) 100vw, 50vw" alt="" width="2400" height="1340" fetchpriority="high">
     <div class="book-side-copy">
-      <h1 class="h2" data-i18n="bk.h">دعنا <span class="hl">نملأ</span> كراسيك الفارغة</h1>
-      <p data-i18n="bk.p">مكالمة قصيرة نفهم فيها عيادتك والمواعيد التي تريد ملأها. دون أي التزام.</p>
+      <h1 class="h2" data-i18n="bk.h"><span class="hl">أين</span> يضيع مرضاك؟</h1>
+      <p data-i18n="bk.p">ننظر إلى صفحة عيادتك كما يراها المريض، ثم نريك ما وجدناه في مكالمة قصيرة. ما نقوله لك يبقى لك، حتى إن لم نعمل معا.</p>
     </div>
   </div>
   <div class="book-form-wrap">
     <form class="book-form" id="booking-form" novalidate>
-      <h2 class="h3" data-i18n="bk.fh">احجز مكالمة تعارف</h2>
-      <p class="intro" data-i18n="bk.intro">املأ البيانات، ونتواصل معك لنحدد وقت المكالمة.</p>
+      <h2 class="h3" data-i18n="bk.fh">احجز المكالمة</h2>
+      <p class="intro" data-i18n="bk.intro">بلا مقابل وبلا التزام. نتواصل معك في الوقت الذي تختاره.</p>
       <div class="row-2">
         <div class="field"><label for="clinic" data-i18n="bk.clinic">اسم العيادة</label><input id="clinic" name="clinic" autocomplete="organization" required data-i18n-ph="ph.clinic" placeholder="مثال: عيادة لومينا"></div>
         <div class="field"><label for="owner" data-i18n="bk.owner">اسم صاحب العيادة</label><input id="owner" name="owner" autocomplete="name" required data-i18n-ph="ph.owner" placeholder="الاسم الكامل"></div>
@@ -72,14 +72,14 @@
           </div>
         </div>
       </div>
-      <div class="field"><label for="service" data-i18n="bk.service">الخدمة التي تريد لها مرضى أكثر</label>
-        <select id="service" name="service" required>
+      <div class="field"><label for="page" data-i18n="bk.page">صفحة العيادة على إنستغرام أو موقعها (اختياري)</label><input id="page" name="page" dir="ltr" autocomplete="url" placeholder="@clinic"></div>
+      <div class="field"><label for="after" data-i18n="bk.after">من يرد على رسائل المرضى بعد إغلاق العيادة؟</label>
+        <select id="after" name="after" required>
           <option value="" data-i18n="bk.choose">اختر</option>
-          <option value="orthodontics" data-i18n="bk.s1">تقويم الأسنان</option>
-          <option value="whitening" data-i18n="bk.s2">تبييض الأسنان</option>
-          <option value="implants" data-i18n="bk.s3">زراعة الأسنان</option>
-          <option value="veneers" data-i18n="bk.s4">فينير وابتسامة هوليود</option>
-          <option value="other" data-i18n="bk.s7">أخرى</option>
+          <option value="owner" data-i18n="bk.r1">أنا بنفسي</option>
+          <option value="reception" data-i18n="bk.r2">موظفة الاستقبال</option>
+          <option value="nobody" data-i18n="bk.r3">لا أحد، ننتظر الصباح</option>
+          <option value="unsure" data-i18n="bk.r4">لست متأكدا</option>
         </select>
       </div>
       <div class="field"><label for="time" data-i18n="bk.time">الوقت المناسب للمكالمة</label>
@@ -94,8 +94,8 @@
       <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="form-error" role="alert"></p>
       <div class="form-actions">
-        <button class="btn btn-glow" type="submit" data-i18n="bk.send">أرسل الطلب</button>
-        <span class="form-note" data-i18n="bk.note">نستخدم بياناتك لترتيب المكالمة فقط.</span>
+        <button class="btn btn-glow" type="submit" data-i18n="bk.send">احجز المكالمة</button>
+        <span class="form-note" data-i18n="bk.note">نستعمل بياناتك لترتيب المكالمة فقط.</span>
       </div>
     </form>
   </div>
@@ -109,23 +109,24 @@
         <img src="img/logo.webp?v=3" alt="BasmaRise" width="900" height="775" loading="lazy" onerror="this.parentNode.classList.add('nologo');this.remove()">
         <span class="wordmark" aria-hidden="true">Basma<b>Rise</b></span>
       </a>
-      <p data-i18n="ft.line">مرضى يحجزون ويحضرون، لعيادات الأسنان.</p>
+      <p data-i18n="ft.line">من أول رسالة حتى الكرسي. لعيادات الأسنان فقط.</p>
     </div>
     <div class="foot-cols">
       <div>
         <h4 data-i18n="ft.c1">الوكالة</h4>
-        <a href="index.html#handle" data-i18n="nav.handle">ماذا نتولّى عنك</a>
+        <a href="index.html#handle" data-i18n="nav.handle">ماذا نفعل</a>
         <a href="index.html#start" data-i18n="nav.start">كيف نبدأ</a>
-        <a href="index.html#why" data-i18n="nav.why">لماذا الأسنان فقط</a>
+        <a href="index.html#promise" data-i18n="nav.promise">ما نعدك به</a>
       </div>
       <div>
         <h4 data-i18n="ft.c2">ابدأ</h4>
-        <a href="booking.html" data-i18n="cta">احجز مكالمة تعارف</a>
-        <a href="index.html#faq" data-i18n="nav.faq">أسئلة شائعة</a>
+        <a href="booking.html" data-i18n="cta">اعرف أين يضيع مرضاك</a>
+        <a href="index.html#faq" data-i18n="nav.faq">أسئلة من حقك</a>
       </div>
       <div>
-        <h4 data-i18n="ft.c3">تواصل</h4>
-        <a href="booking.html" data-i18n="ft.talk">حدّثنا عن عيادتك</a>
+        <h4 data-i18n="ft.pat">لست صاحب عيادة؟</h4>
+        <a href="https://www.youtube.com/@hikayatasnan" target="_blank" rel="noopener" data-i18n="ft.patl">حكايات أسنان على يوتيوب</a>
+        <a href="https://www.instagram.com/basmarise.sa/" target="_blank" rel="noopener" data-i18n="ft.ig">إنستغرام</a>
       </div>
     </div>
   </div>

@@ -12,7 +12,9 @@ const FIELDS = [
   ['owner', 'صاحب العيادة / Owner'],
   ['city', 'المدينة / City'],
   ['phone', 'الجوال / Mobile'],
-  ['service_label', 'الخدمة / Service'],
+  ['page', 'صفحة العيادة / Page'],
+  ['after_label', 'من يرد بعد الإغلاق / Who replies after hours'],
+  ['service_label', 'الخدمة / Service'], // sent only by a page opened before the form changed
   ['time_label', 'وقت المكالمة / Best time'],
   ['lang', 'لغة الموقع / Site language'],
 ];
@@ -28,7 +30,7 @@ module.exports = async (req, res) => {
   if (body.website) return res.status(200).json({ ok: true }); // honeypot
 
   const data = Object.fromEntries(FIELDS.map(([k]) => [k, clean(body[k])]));
-  const missing = ['clinic', 'owner', 'city', 'phone', 'service_label', 'time_label'].filter(k => !data[k]);
+  const missing = ['clinic', 'owner', 'city', 'phone', 'time_label'].filter(k => !data[k]);
   if (missing.length) return res.status(400).json({ ok: false, missing });
 
   // 1) save as a lead in the CRM (stage: they reached out to us)
@@ -37,7 +39,8 @@ module.exports = async (req, res) => {
     const now = new Date().toISOString();
     await update('leads', rows => {
       rows.push({ id: id(), created: now, updated: now, business: data.clinic, owner: data.owner, phone: data.phone, city: data.city,
-        source: 'الموقع', stage: 'رد علينا', next: now.slice(0, 10), notes: `طلب مكالمة تعارف · الخدمة: ${data.service_label} · أفضل وقت: ${data.time_label}` });
+        source: 'الموقع', stage: 'رد علينا', next: now.slice(0, 10), notes: ['طلب مكالمة: أين يضيع مرضاه', data.after_label && `من يرد بعد الإغلاق: ${data.after_label}`, data.service_label && `الخدمة: ${data.service_label}`,
+          data.page && `الصفحة: ${data.page}`, `أفضل وقت: ${data.time_label}`].filter(Boolean).join(' · ') });
       return { rows, result: null };
     });
     saved = true;
