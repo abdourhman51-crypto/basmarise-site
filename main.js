@@ -1,6 +1,6 @@
 /* BasmaRise — no framework. */
 
-// اكتب رقم الواتساب هنا بالصيغة الدولية بدون + أو أصفار (مثال: 9665XXXXXXXX). فارغ = الزر مخفي.
+// اكتب رقم الواتساب هنا بالصيغة الدولية بدون + أو أصفار (مثال: 2135XXXXXXXX). فارغ = الزر مخفي.
 const WHATSAPP_NUMBER = '';
 
 (() => {
@@ -18,12 +18,12 @@ const WHATSAPP_NUMBER = '';
     'nav.handle': 'What we take off your plate',
     'nav.you': 'What’s left for you',
     'nav.start': 'How we start',
-    'nav.why': 'Why dental &amp; aesthetic',
+    'nav.why': 'Why only dental',
     'nav.faq': 'FAQ',
     'cta': 'Book an intro call',
     'hero.l1': 'Your clinic’s chairs',
     'hero.l2': 'booked',
-    'hero.sub': 'We bring dental and aesthetic clinics patients who book and actually show up. We run everything. You just hand us the empty slots.',
+    'hero.sub': 'We bring dental clinics patients who book and actually show up. We run everything. You just hand us the empty slots.',
     'hero.after': 'From the first message to the patient in the chair',
     'pb.h': 'The patient is out there<br>They just get <span class="hl">lost</span> between the ad and the chair',
     'pb.t1': '11:40 pm',
@@ -63,8 +63,8 @@ const WHATSAPP_NUMBER = '';
     'st.2p': 'We write the content, prepare the ads and link the budget to your card. You just film.',
     'st.3h': 'First booking',
     'st.3p': 'Messages start coming in. We reply, convince and book, and the appointments land in your schedule.',
-    'why.h': 'We don’t work with everyone<br>Only <span class="hl">dental and aesthetic</span> clinics',
-    'why.p1': 'Because dental and aesthetic patients ask questions we know well: How much? Does it hurt? How many sessions? Why you and not the clinic next door?',
+    'why.h': 'We don’t work with everyone<br>Only <span class="hl">dental</span> clinics',
+    'why.p1': 'Because dental patients ask questions we know well: How much? Does it hurt? How many sessions? Why you and not the clinic next door?',
     'why.p2': 'We know what reassures them and what makes them put it off. And we know an empty chair is an hour that never comes back.',
     'fo.q': 'I know the systems, the tools and the path that grow a clinic’s bookings and revenue. But I won’t talk to you about them. I’ll talk about what they mean for your clinic: fewer empty chairs, more patients walking in.',
     'fo.n': 'Abdelmoez Laghouil',
@@ -81,7 +81,7 @@ const WHATSAPP_NUMBER = '';
     'q5': 'How much does it cost?',
     'a5': 'It depends on your clinic and the slots you want filled. We’ll walk you through it on the intro call, with no commitment.',
     'fin.h': 'Today’s empty chair<br><span class="hl">booked</span> by next week',
-    'ft.line': 'Patients who book and show up, for dental and aesthetic clinics.',
+    'ft.line': 'Patients who book and show up, for dental clinics.',
     'ft.c1': 'Agency',
     'ft.c2': 'Start',
     'ft.c3': 'Contact',
@@ -102,8 +102,6 @@ const WHATSAPP_NUMBER = '';
     'bk.s2': 'Teeth whitening',
     'bk.s3': 'Dental implants',
     'bk.s4': 'Veneers &amp; smile makeover',
-    'bk.s5': 'Botox &amp; fillers',
-    'bk.s6': 'Laser &amp; skincare',
     'bk.s7': 'Other',
     'bk.t1': 'Morning (9–12)',
     'bk.t2': 'Midday (12–3)',
@@ -121,7 +119,7 @@ const WHATSAPP_NUMBER = '';
     'th.p': 'Thank you. We’ll reach out on your mobile at the time you chose to set up the intro call.',
     'th.back': 'Back to home'
   };
-  const AR_EXTRA = { 'bk.err': 'كمّل الحقول المحددة لو سمحت.', 'bk.fail': 'صار خطأ. جرّب مرة ثانية بعد لحظة.', 'bk.sending': 'جاري الإرسال…', 'menu': 'القائمة' };
+  const AR_EXTRA = { 'bk.err': 'أكمل الحقول المحددة من فضلك.', 'bk.fail': 'حدث خطأ. حاول مرة أخرى بعد لحظة.', 'bk.sending': 'جاري الإرسال…', 'menu': 'القائمة' };
 
   const nodes = [...document.querySelectorAll('[data-i18n]')];
   nodes.forEach(n => { n.dataset.ar = n.innerHTML; });
@@ -271,6 +269,9 @@ const WHATSAPP_NUMBER = '';
   if (form) {
     const errBox = form.querySelector('.form-error');
     const btn = form.querySelector('button[type="submit"]');
+    // the country code of where the visitor is, from the clock of their device
+    const ZONE = { Algiers: 213, Amman: 962, Riyadh: 966, Dubai: 971, Kuwait: 965, Qatar: 974, Bahrain: 973, Muscat: 968, Tunis: 216, Casablanca: 212, Tripoli: 218, Cairo: 20, Gaza: 970, Hebron: 970, Beirut: 961, Baghdad: 964, Paris: 33 };
+    try { const c = ZONE[Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop()]; if (c) form.elements.cc.value = '+' + c; } catch (e) {}
     form.addEventListener('submit', async e => {
       e.preventDefault();
       errBox.textContent = '';
@@ -283,7 +284,7 @@ const WHATSAPP_NUMBER = '';
       });
       if (!ok) { errBox.textContent = t('bk.err'); form.querySelector('.invalid input, .invalid select')?.focus(); return; }
       const data = Object.fromEntries(new FormData(form));
-      data.phone = (data.cc || '+966') + ' ' + data.phone.replace(/[\s-]/g, '').replace(/^0+/, '');
+      data.phone = (data.cc || '+213') + ' ' + data.phone.replace(/[\s-]/g, '').replace(/^0+/, '');
       data.lang = doc.lang;
       ['service', 'time'].forEach(k => { const o = form.querySelector(`[name="${k}"] option:checked`); if (o) data[k + '_label'] = o.dataset.ar || o.textContent; });
       const label = btn.innerHTML; btn.disabled = true; btn.textContent = t('bk.sending');

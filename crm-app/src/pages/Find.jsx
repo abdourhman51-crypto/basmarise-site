@@ -8,7 +8,7 @@ import { cnt, DZ_MARKET, GULF_MARKET, JO_MARKET, JO } from '../lib.js';
 import { CITIES, FIND_MAX, finding, marketFor, nextCity, noteFind, readFinds } from '../supply.jsx';
 import AddSheet from '../add.jsx';
 
-const KINDS = ['الكل', 'أسنان', 'تجميل'], COUNTS = [10, 20, FIND_MAX];
+const kind = 'أسنان', COUNTS = [10, 20, FIND_MAX];
 // "all": the whole of Algeria, or one Gulf country (the finder looks for a country's clinics when it gets its name)
 const WIDE = { [DZ_MARKET]: ['كامل الجزائر'], [GULF_MARKET]: ['السعودية', 'الإمارات', 'الكويت', 'قطر', 'البحرين', 'عمان'], [JO_MARKET]: ['كامل الأردن'] };
 const ago = t => {
@@ -21,7 +21,7 @@ export default function Find() {
   const { settings, search, sync } = useStore(), nav = useNavigate(), toast = useToast();
   const [market, setMarket] = useState(JO ? JO_MARKET : settings.market === GULF_MARKET ? GULF_MARKET : DZ_MARKET), [finds, setFinds] = useState(readFinds);
   const [place, setPlace] = useState(() => ({ city: nextCity(marketFor(settings), readFinds()) })); // { city, all, typed }
-  const [kind, setKind] = useState('الكل'), [count, setCount] = useState(FIND_MAX), [busy, setBusy] = useState(false), [run, setRun] = useState(() => finding()), [sheet, setSheet] = useState(false);
+  const [count, setCount] = useState(FIND_MAX), [busy, setBusy] = useState(false), [run, setRun] = useState(() => finding()), [sheet, setSheet] = useState(false);
   const pickMarket = m => { setMarket(m); setPlace({ city: nextCity(m, finds) }); };
   const start = async () => {
     const city = String(place.city || '').trim();
@@ -52,7 +52,6 @@ export default function Find() {
           <Group title="المدينة">{CITIES[market].map(c => chip(c, false))}<Chip selected={!!place.typed} onClick={() => setPlace({ city: '', typed: true })}>مدينة أخرى</Chip></Group>
           {place.typed && <Input autoFocus aria-label="اسم المدينة" placeholder="اكتب اسم المدينة" value={place.city} onChange={e => setPlace({ city: e.target.value, typed: true })} />}
           <Group title={market !== GULF_MARKET ? 'ولا البلاد كامل' : 'ولا دولة كاملة'}>{WIDE[market].map(c => chip(c, true))}</Group>
-          <Group title="النوع">{KINDS.map(k => <Chip key={k} selected={kind === k} onClick={() => setKind(k)}>{k}</Chip>)}</Group>
           <Group title="شحال من عيادة">{COUNTS.map(n => <Chip key={n} selected={count === n} onClick={() => setCount(n)} className="min-w-16 text-center">{n}</Chip>)}</Group>
           <Button size="lg" className="w-full" loading={busy} onClick={start}><Search className="size-5" />{place.city ? `حوس في ${place.city}` : 'ابدا البحث'}</Button>
         </Card>

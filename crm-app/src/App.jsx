@@ -6,6 +6,7 @@ import { endTrip, leftTrip, markOf } from './channels.jsx';
 import { AskSent } from './ask.jsx';
 import { Button, Sheet, Spinner, ToastProvider, useToast } from './ui.jsx';
 import { JO } from './space.js';
+import { InstallAsk } from './install.jsx';
 import Login from './Login.jsx';
 import Layout from './Layout.jsx';
 import Today from './pages/Today.jsx';
@@ -69,7 +70,7 @@ export default function App() {
   return (
     <ToastProvider>
       <StoreProvider>
-        <Notices /><PendingAsk />
+        <Notices /><PendingAsk />{JO && <InstallAsk />}
         <Routes>
           <Route path="/focus/:mode" element={<Focus />} />
           <Route path="/focus/:mode/:id" element={<Focus />} />

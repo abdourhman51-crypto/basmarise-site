@@ -39,7 +39,7 @@ export default function Supply({ className = '' }) {
   const check = async () => { setBusy('ads'); try { await checkAds(s.unchecked.map(l => l.id)); toast('الفحص بدا، يبانو هنا وحدهم'); } catch (e) { toast(e.message, 'error'); } finally { setBusy(''); } };
   const more = async () => {
     setBusy('find');
-    try { await find({ market, city, kind: 'الكل', count: FIND_MAX }); setRun(noteFind({ market, city, kind: 'الكل', count: FIND_MAX })[0]); toast(`البحث بدا في ${city}`); }
+    try { await find({ market, city, kind: 'أسنان', count: FIND_MAX }); setRun(noteFind({ market, city, kind: 'أسنان', count: FIND_MAX })[0]); toast(`البحث بدا في ${city}`); }
     catch (e) { toast(e.message, 'error'); } finally { setBusy(''); }
   };
   if (!s.missing && !s.unchecked.length && !s.checking) return null;

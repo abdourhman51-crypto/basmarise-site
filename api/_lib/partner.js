@@ -7,6 +7,16 @@ const err = (m, status = 400) => { throw Object.assign(new Error(m), { status })
 const put = (id, fn) => store.updateOne(T, id, r => fn(structuredClone(r)));
 
 /* ---------- login ---------- */
+// The login can be in Arabic. «عبد الله», «عبدالله» and «عبد  الله» are one person, and ١٢٣ is 123 whatever the keyboard.
+const latin = v => String(v ?? '').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15));
+const keyOf = v => latin(v).toLowerCase().replace(/[\u064b-\u0652\u0640\s]/g, '').replace(/[أإآ]/g, 'ا');
+const right = (typed, saved) => P.check(latin(typed), saved);
+const checkPass = v => { if (String(v || '').length < 8) err('كلمة السر: 8 حروف على الأقل'); return latin(v).slice(0, 100); };
+async function checkLogin(v, but) {
+  const key = keyOf(v); if (!/^[a-z0-9\u0621-\u064a._-]{3,40}$/.test(key)) err('اسم الدخول: 3 حروف على الأقل');
+  if ((await store.readWhere(T, { kind: KIND, login: key })).some(x => x.id !== but)) err('اسم الدخول هذا مستعمل، بدلو');
+  return { login: key, shown: String(v).trim().replace(/\s+/g, ' ') };
+}
 function setCookie(res, u) {
   const exp = Math.floor(Date.now() / 1000) + DAYS * 86400, v = `${u.id}.${u.v || 1}.${exp}`;
   res.setHeader('Set-Cookie', `${COOKIE}=${v}.${sign(v)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DAYS * 86400}${process.env.VERCEL ? '; Secure' : ''}`);
@@ -19,9 +29,9 @@ async function who(req) {
   return u && u.kind === KIND && u.active !== false && String(u.v || 1) === ver ? u : null; // a new password or a stopped account closes old sessions
 }
 async function login(b) {
-  const u = (await store.readWhere(T, { kind: KIND, login: P.loginOf(b.login) || '-' })).find(x => x.active !== false), now = Date.now();
+  const u = (await store.readWhere(T, { kind: KIND, login: keyOf(b.login) || '-' })).find(x => x.active !== false), now = Date.now();
   if (u && u.lock > now) err('جربت بزاف. استنى 15 دقيقة', 429);
-  const ok = await P.check(b.password, u ? u.pass : ''); // same work whether the name exists or not
+  const ok = await right(b.password, u ? u.pass : ''); // same work whether the name exists or not
   if (!u || !ok) { if (u) await put(u.id, x => { x.bad = (x.bad || 0) + 1; if (x.bad >= 8) { x.bad = 0; x.lock = now + 15 * 60000; } return x; }); err('الاسم ولا كلمة السر غالطين', 401); }
   if (u.bad || u.lock) await put(u.id, x => { x.bad = 0; x.lock = 0; return x; });
   return u;
@@ -29,43 +39,45 @@ async function login(b) {
 
 /* ---------- what the owner does with accounts ---------- */
 const newPass = async (uid, typed) => {
-  if (typed && String(typed).length < 8) err('كلمة السر: 8 حروف على الأقل');
-  const password = typed ? String(typed).slice(0, 100) : P.easyPass(), pass = await P.hash(password);
+  const password = typed ? checkPass(typed) : P.easyPass(), pass = await P.hash(password);
   const u = await put(uid, x => { x.pass = pass; x.v = (x.v || 1) + 1; x.bad = 0; x.lock = 0; return x; });
-  return { user: u, login: u.login, name: u.name, password };
+  return { user: u, login: u.shown || u.login, name: u.name, password };
 };
 async function manage(b) {
   if (b.do === 'add') {
-    const name = String(b.name || '').trim().slice(0, 60), login = P.loginOf(b.login);
-    if (!name) err('اكتب الاسم'); if (!P.goodLogin(login)) err('اسم الدخول: 4 حروف لاتينية ولا أرقام على الأقل، بلا فراغ');
-    if ((await store.readWhere(T, { kind: KIND, login })).length) err('اسم الدخول هذا مستعمل، بدلو');
-    const password = P.easyPass(), u = { id: 'g' + store.id(), kind: KIND, name, login, country: 'JO', pass: await P.hash(password), v: 1, active: true, created: new Date().toISOString() };
+    const name = String(b.name || '').trim().slice(0, 60); if (!name) err('اكتب الاسم');
+    const l = await checkLogin(b.login), password = b.password ? checkPass(b.password) : P.easyPass(), u = { id: 'g' + store.id(), kind: KIND, name, ...l, country: 'JO', pass: await P.hash(password), v: 1, active: true, created: new Date().toISOString() };
     await store.ensure(T, u);
     await store.as(u.id, () => store.insert('settings', [{ id: 'set-' + u.id, name, market: C.JO_MARKET, total: '50', created: u.created, updated: u.created }]));
-    return { id: u.id, name, login, password };
+    return { id: u.id, name, login: l.shown, password };
   }
   if (b.do) {
     const u = await store.readOne(T, String(b.id || '')); if (!u || u.kind !== KIND) err('الحساب مش موجود', 404);
+    if (b.do === 'edit') { // another login, another password, or both
+      const pass = b.password ? checkPass(b.password) : '', l = await checkLogin(b.login, u.id);
+      await put(u.id, x => ({ ...x, ...l }));
+      return pass ? { id: u.id, name: u.name, login: l.shown, password: (await newPass(u.id, pass)).password } : true;
+    }
     if (b.do === 'newpass') { const { user, ...r } = await newPass(u.id); return r; }
     if (b.do === 'active') { await put(u.id, x => { x.active = !!b.on; x.v = (x.v || 1) + 1; return x; }); return true; }
     err('خطوة مش معروفة');
   }
   return Promise.all((await store.readWhere(T, { kind: KIND })).map(async u => {
     const rows = await store.as(u.id, () => store.readFields('leads', ['sent', 'replyAt', 'stage']));
-    return { id: u.id, name: u.name, login: u.login, active: u.active !== false, clinics: rows.length, sent: rows.filter(r => r.sent).length, replied: rows.filter(r => r.sent && r.replyAt).length };
+    return { id: u.id, name: u.name, login: u.shown || u.login, active: u.active !== false, clinics: rows.length, sent: rows.filter(r => r.sent).length, replied: rows.filter(r => r.sent && r.replyAt).length };
   }));
 }
 
 /* ---------- finding clinics: Google Maps now, then the ad check ---------- */
 const PLACE = { 'عمان': 'Amman', 'اربد': 'Irbid', 'الزرقاء': 'Zarqa', 'العقبه': 'Aqaba', 'السلط': 'Salt', 'مادبا': 'Madaba', 'الكرك': 'Al Karak', 'جرش': 'Jerash', 'المفرق': 'Mafraq', 'عجلون': 'Ajloun', 'معان': 'Maan', 'الطفيله': 'Tafilah' };
-const WORDS = { 'أسنان': ['عيادة أسنان', 'مركز زراعة أسنان', 'تقويم أسنان', 'مركز طب أسنان', 'ابتسامة هوليود'], 'تجميل': ['عيادة تجميل', 'مركز ليزر وتجميل', 'عيادة جلدية', 'مركز بوتوكس وفيلر', 'عيادة بشرة'] };
+const WORDS = ['عيادة أسنان', 'مركز زراعة أسنان', 'تقويم أسنان', 'مركز طب أسنان', 'ابتسامة هوليود']; // dental clinics only
 const AMMAN = ['', 'الصويفية', 'خلدا', 'عبدون', 'الدوار السابع', 'شارع الجامعة', 'طبربور', 'الجبيهة', 'مرج الحمام', 'شارع مكة', 'الشميساني', 'تلاع العلي', 'دابوق', 'ماركا', 'جبل الحسين'];
 // A second search in the same city must not bring the same clinics again: the words move on, and in Amman the area too.
-function planOf({ city = '', all, kind, count }, turn) {
+function planOf({ city = '', all, count }, turn) {
   const place = String(city).replace(/[,،].*$/, '').trim().slice(0, 60), key = C.norm(place), wide = all || !key || key === 'الاردن';
-  const kinds = WORDS[kind] ? [WORDS[kind]] : [WORDS['أسنان'], WORDS['تجميل']], area = !wide && key === 'عمان' ? AMMAN[turn % AMMAN.length] : '';
+  const area = !wide && key === 'عمان' ? AMMAN[turn % AMMAN.length] : '';
   const step = area || (key === 'عمان' && !wide) ? Math.floor(turn / AMMAN.length) : turn;
-  const queries = kinds.length > 1 ? kinds.map(w => w[step % w.length]) : [kinds[0][step % 5], kinds[0][(step + 1) % 5]];
+  const queries = [WORDS[step % 5], WORDS[(step + 1) % 5]];
   const n = Math.min(40, Math.max(10, Number(count) || 20));
   return { city: wide ? 'الأردن' : place, where: wide ? 'Jordan' : `${PLACE[key] || place}, Jordan`, queries: queries.map(q => (area ? q + ' ' + area : q)), max: Math.ceil(n / queries.length), count: n };
 }
@@ -98,4 +110,4 @@ async function collect(me, importLeads, adcheck) {
 }
 const searchOf = me => ({ running: (me.runs || []).map(r => ({ city: r.city, at: r.at })), last: me.last || null, left: Math.max(0, FINDS_A_DAY - (me.finds && me.finds.day === C.today() ? me.finds.n : 0)) });
 
-module.exports = { who, login, setCookie, clearCookie, newPass, manage, find, collect, searchOf, planOf };
+module.exports = { right, who, login, setCookie, clearCookie, newPass, manage, find, collect, searchOf, planOf };

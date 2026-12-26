@@ -16,7 +16,7 @@ export default function Login({ onDone }) {
         <img src="/img/logo.webp" alt="BasmaRise" className="mx-auto h-12 w-auto" />
         <h1 className="text-center text-xl font-extrabold">أهلا بيك</h1>
         {JO && <p className="text-center text-muted">عيادات الأردن</p>}
-        {JO && <Input value={who} onChange={e => setWho(e.target.value)} dir="ltr" autoCapitalize="none" aria-label="اسم الدخول" placeholder="اسم الدخول" autoComplete="username" required autoFocus />}
+        {JO && <Input value={who} onChange={e => setWho(e.target.value)} dir="auto" autoCapitalize="none" aria-label="اسم الدخول" placeholder="اسم الدخول" autoComplete="username" required autoFocus />}
         <Input type="password" aria-label="كلمة السر" value={p} onChange={e => setP(e.target.value)} placeholder="كلمة السر" autoComplete="current-password" required autoFocus={!JO} />
         {err && <div className="text-center text-sm font-bold text-red-600">{err}</div>}
         <Button size="lg" className="w-full" loading={busy}>دخول</Button>

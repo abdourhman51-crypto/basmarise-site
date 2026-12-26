@@ -46,8 +46,8 @@ const igHandle = v => {
   const m = String(v || '').match(/instagram\.com\/([A-Za-z0-9_.]{2,30})/i);
   return m && !IG_JUNK.test(m[1]) ? m[1].toLowerCase().replace(/\.$/, '') : '';
 };
-// Only dental, aesthetic and dermatology clinics (no labs, pharmacies or hospitals).
-const FIT = /أسنان|اسنان|تقويم|تجميل|جلدية|ليزر|بشرة|dental|dent|ortho|aesthetic|cosmetic|derma|skin|laser/i;
+// Only dental clinics (no labs, pharmacies or hospitals).
+const FIT = /سنان|تقويم|dental|dent|orthodon/i;
 const NOT_FIT = /مختبر|صيدلية|صيدليه|مستشفى|مستوصف|laborator|pharmacy|hospital|مركز صحي|بيطري/i;
 const digits = v => String(v || '').replace(/\D/g, '').replace(/^00/, '');
 
@@ -58,7 +58,7 @@ const chainKeys = p => [String(p.title || '').split(/[-|،,(]/)[0].trim(), host(
 function fromPlace(p, chainCount, cityOnly) {
   if (p.permanentlyClosed || p.temporarilyClosed) return { skip: 'مغلوقة' };
   if (cityOnly && !cityOnly.test(`${p.city || ''} ${p.address || ''}`)) return { skip: 'برا المدينة' };
-  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'ماشي عيادة أسنان ولا تجميل' };
+  if (!FIT.test(`${p.title} ${p.categoryName || ''}`) || NOT_FIT.test(p.title)) return { skip: 'ماشي عيادة أسنان' };
   const reviews = Number(p.reviewsCount) || 0;
   if (reviews < 10) return { skip: 'مراجعات قليلة بزاف' };
   if (chainKeys(p).some(k => chainCount[k] >= 3)) return { skip: 'سلسلة كبيرة عندها فريق تسويق' };

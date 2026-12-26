@@ -5,6 +5,7 @@ import { Card, Chip, Field, Input, Button, useToast } from '../ui.jsx';
 import { api } from '../api.js';
 import { isAndroid, MS_HOW, WA_HOW } from '../channels.jsx';
 import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, JO, isPhone, ls } from '../lib.js';
+import { InstallCard } from '../install.jsx';
 import Partners, { Doors, MyPass } from '../partners.jsx';
 
 const pick = s => ({ name: s.name || '', total: String(s.total || 100), meet: s.meet || DEFAULT_MEET, market: s.market || DZ_MARKET });
@@ -54,7 +55,7 @@ export default function Settings() {
       {isAndroid() && <Opening store="crm.ms" icon={MessagesSquare} tone="bg-ms/10 text-ms" title="كيفاش يتحل ماسنجر" ways={Object.entries(MS_HOW)}
         hint="تلقائي يحل تطبيق ماسنجر مباشرة على محادثة العيادة. الرابط العادي يقدر يحلو فيسبوك لايت" />}
 
-      {JO ? <MyPass /> : <><Doors /><Partners /></>}
+      {JO ? <><InstallCard /><MyPass /></> : <><Doors /><Partners /></>}
 
       {!JO && <Card className="flex gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-teal/15 text-brand"><Bell className="size-5" /></span>

@@ -6,6 +6,7 @@ import { copyText, cnt } from './lib.js';
 import { Badge, Button, Card, Field, Input, Sheet, useToast } from './ui.jsx';
 
 const run = async body => (await api('partners', { body })).data;
+const EMPTY = { name: '', login: '', password: '' };
 const Icon = ({ i: I, tone }) => <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${tone}`}><I className="size-5" /></span>;
 
 export function Doors() {
@@ -18,12 +19,12 @@ export function Doors() {
 }
 
 export default function Partners() {
-  const toast = useToast(), [rows, setRows] = useState([]), [open, setOpen] = useState(false), [f, setF] = useState({ name: '', login: '' }), [creds, setCreds] = useState(null), [busy, setBusy] = useState(false);
+  const toast = useToast(), [rows, setRows] = useState([]), [open, setOpen] = useState(false), [f, setF] = useState(EMPTY), [creds, setCreds] = useState(null), [busy, setBusy] = useState(false);
   const load = useCallback(() => run({}).then(r => setRows(r || []), () => { /* shown next time */ }), []);
   useEffect(() => { load(); }, [load]);
   const go = async (body, ok) => {
     setBusy(true);
-    try { const r = await run(body); if (r?.password) { setCreds(r); setOpen(true); } if (ok) toast(ok); load(); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+    try { const r = await run(body); if (r?.password) { setCreds(r); setOpen(true); } else if (body.do === 'edit') setOpen(false); if (ok) toast(ok); load(); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
   const text = creds && `${location.origin}/jo/\nاسم الدخول: ${creds.login}\nكلمة السر: ${creds.password}`;
   return (
@@ -34,12 +35,12 @@ export default function Partners() {
           <div className="flex items-center gap-2"><b className="flex-1">{u.name} <bdi dir="ltr" className="text-sm font-normal text-muted">{u.login}</bdi></b>{!u.active && <Badge tone="red">موقف</Badge>}</div>
           <p className="text-sm text-muted">{cnt(u.clinics, 'clinic')} · بعث لـ {u.sent} · ردو {u.replied}</p>
           <div className="flex gap-2">
-            <Button variant="ghost" className="flex-1 !px-3 text-sm" disabled={busy} onClick={() => window.confirm('نديرولو كلمة سر جديدة؟ القديمة ما تبقاش تخدم') && go({ do: 'newpass', id: u.id })}>كلمة سر جديدة</Button>
+            <Button variant="ghost" className="flex-1 !px-3 text-sm" disabled={busy} onClick={() => { setCreds(null); setF({ ...EMPTY, id: u.id, name: u.name, login: u.login }); setOpen(true); }}>بدل الدخول</Button>
             <Button variant="ghost" className="flex-1 !px-3 text-sm" disabled={busy} onClick={() => (!u.active || window.confirm('نوقفو الدخول تاعو؟ العيادات تاعو تبقى')) && go({ do: 'active', id: u.id, on: !u.active }, 'تحفظ')}>{u.active ? 'وقف الدخول' : 'رجع الدخول'}</Button>
           </div>
         </div>
       ))}
-      <Button variant={rows.length ? 'ghost' : 'brand'} className="w-full" onClick={() => { setCreds(null); setF({ name: '', login: '' }); setOpen(true); }}><UserPlus className="size-5" />{rows.length ? 'زيد شريك آخر' : 'افتح لو حساب'}</Button>
+      <Button variant={rows.length ? 'ghost' : 'brand'} className="w-full" onClick={() => { setCreds(null); setF(EMPTY); setOpen(true); }}><UserPlus className="size-5" />{rows.length ? 'زيد شريك آخر' : 'افتح لو حساب'}</Button>
       <Sheet open={open} onClose={() => { setOpen(false); setCreds(null); }} title={creds ? creds.name : 'حساب الشريك'}>
         {creds ? (
           <div className="space-y-4 pb-2">
@@ -49,10 +50,11 @@ export default function Partners() {
             <Button size="lg" className="w-full" onClick={async () => toast(...(await copyText(text) ? ['تنسخت'] : ['انسخها بيدك', 'error']))}><Copy className="size-5" />انسخ</Button>
           </div>
         ) : (
-          <form className="space-y-4 pb-2" onSubmit={e => { e.preventDefault(); go({ do: 'add', ...f }); }}>
-            <Field label="اسمو" hint="يبان في واجهتو وفي الرسائل اللي يبعثها للعيادات"><Input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} autoComplete="off" /></Field>
-            <Field label="اسم الدخول" hint="حروف لاتينية وأرقام، بلا فراغ"><Input dir="ltr" autoCapitalize="none" autoComplete="off" value={f.login} onChange={e => setF({ ...f, login: e.target.value })} /></Field>
-            <Button type="submit" size="lg" className="w-full" loading={busy}>افتح الحساب</Button>
+          <form className="space-y-4 pb-2" onSubmit={e => { e.preventDefault(); go({ do: f.id ? 'edit' : 'add', ...f }, f.id && !f.password ? 'تحفظ' : ''); }}>
+            {!f.id && <Field label="اسمو" hint="يبان في واجهتو وفي الرسائل اللي يبعثها للعيادات"><Input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} autoComplete="off" /></Field>}
+            <Field label="اسم الدخول" hint="بالعربية ولا باللاتينية"><Input dir="auto" autoCapitalize="none" autoComplete="off" value={f.login} onChange={e => setF({ ...f, login: e.target.value })} /></Field>
+            <Field label="كلمة السر" hint={f.id ? 'خليها فارغة إذا ما تحبش تبدلها. 8 حروف على الأقل' : '8 حروف على الأقل. إذا خليتها فارغة نختارولك وحدة'}><Input dir="ltr" autoComplete="off" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} /></Field>
+            <Button type="submit" size="lg" className="w-full" loading={busy}>{f.id ? 'حفظ' : 'افتح الحساب'}</Button>
           </form>
         )}
       </Sheet>

@@ -85,7 +85,7 @@ async function startFind(b) {
   if (!url || !secret) throw new Error('البحث مازال مش مربوط: ناقص N8N_AI_URL و N8N_SECRET');
   const market = b.market === C.GULF_MARKET ? C.GULF_MARKET : C.DZ_MARKET;
   // all: the whole country (city can then be a Gulf country's name)
-  const job = { market, all: !!b.all, city: clean(b.city, 80) || (b.all ? '' : market === C.DZ_MARKET ? 'الجزائر العاصمة' : 'الرياض'), kind: ['أسنان', 'تجميل'].includes(b.kind) ? b.kind : 'الكل', count: Math.min(40, Math.max(5, Number(b.count) || 15)) };
+  const job = { market, all: !!b.all, city: clean(b.city, 80) || (b.all ? '' : market === C.DZ_MARKET ? 'الجزائر العاصمة' : 'الرياض'), kind: 'أسنان', count: Math.min(40, Math.max(5, Number(b.count) || 15)) };
   const known = (await readFields('leads', ['business', 'facebook'])).slice(-600).flatMap(r => [r.business, r.facebook]).filter(Boolean); // a page can change its name, not its link
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-n8n-secret': secret }, body: JSON.stringify({ ...job, known }) });
   if (!r.ok) throw new Error('n8n ما جاوبش (' + r.status + ')');
@@ -215,7 +215,7 @@ async function partnerAct(req, res, a, c) {
     if (a === 'me') { partner.setCookie(res, me); return res.json({ ok: true, partner: { name: me.name } }); }
     if (a === 'find' && req.method === 'POST') return res.json({ ok: true, ...(await partner.find(me, body(req), C.today())) });
     if (a === 'mypass' && req.method === 'POST') {
-      if (!(await require('./_lib/pass').check(body(req).old, me.pass))) return res.status(403).json({ ok: false, error: 'كلمة السر القديمة غالطة' });
+      if (!(await partner.right(body(req).old, me.pass))) return res.status(403).json({ ok: false, error: 'كلمة السر القديمة غالطة' });
       if (String(body(req).next || '').length < 8) return res.status(400).json({ ok: false, error: 'كلمة السر: 8 حروف على الأقل' });
       partner.setCookie(res, (await partner.newPass(me.id, body(req).next)).user); return res.json({ ok: true });
     }

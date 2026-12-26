@@ -51,6 +51,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #22D3C5;outline-offset:2p
 </div>
 </main>
 <script>
+try{localStorage.setItem('br_hub','1')}catch(e){}
 document.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){navigator.clipboard.writeText(location.origin+b.dataset.copy).then(function(){b.textContent='تنسخ';setTimeout(function(){b.textContent='انسخ'},1800)},function(){prompt('الرابط',location.origin+b.dataset.copy)})}});
 var ask;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ask=e;document.getElementById('add').hidden=false});
 document.getElementById('add').onclick=function(){ask&&ask.prompt()};
