@@ -22,7 +22,7 @@ export default defineConfig({
   base: '/crm/',
   plugins: [react({ jsxImportSource: '@br' }), tailwindcss(), partnerDoor()],
   resolve: { alias: { '@br/jsx-runtime': path.resolve(__dirname, 'src/jsx/jsx-runtime.js'), '@br/jsx-dev-runtime': 'react/jsx-dev-runtime' } },
-  // api/_lib/clinic.js (the rules shared with the server) is CommonJS and lives outside node_modules
-  build: { outDir: '../crm', emptyOutDir: true, commonjsOptions: { include: [/node_modules/, /api\/_lib\/clinic\.js$/] } },
+  // api/_lib/clinic.js and learn.js (the rules shared with the server) are CommonJS and live outside node_modules
+  build: { outDir: '../crm', emptyOutDir: true, commonjsOptions: { include: [/node_modules/, /api\/_lib\/(clinic|learn)\.js$/] } },
   server: { proxy: { '/api': 'http://localhost:3000' } },
 });

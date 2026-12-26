@@ -1,17 +1,19 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
-import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff } from 'lucide-react';
+import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { Sheet, Badge } from './ui.jsx';
 import { api } from './api.js';
 import { JO } from './space.js';
+import { ThemeButton } from './theme.jsx';
 
 const NAV = {
   home: { to: '/', label: 'اليوم', icon: House, end: true }, clinics: { to: '/clinics', label: 'العيادات', icon: Building2 },
   send: { to: '/focus/go', label: 'ابعث', icon: Send, badge: 'now' }, find: { to: '/find', label: 'جيب', long: 'جيب عيادات', icon: Search },
+  now: { to: '/now', label: 'وين رانا دروك', icon: Compass },
   stats: { to: '/stats', label: 'الأرقام', icon: BarChart3 }, sort: { to: '/sort', label: 'فرز', icon: ListChecks, badge: 'sort' }, clients: { to: '/clients', label: 'الزبائن', icon: Users }, settings: { to: '/settings', label: 'الإعدادات', icon: Settings },
 };
-const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [NAV.stats, NAV.sort, !JO && NAV.clients, NAV.settings].filter(Boolean);
+const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [!JO && NAV.now, NAV.stats, NAV.sort, !JO && NAV.clients, NAV.settings].filter(Boolean);
 const Count = ({ n, dark }) => n > 0 ? <Badge tone="teal" className={`min-w-6 justify-center ${dark ? '!bg-white/15 !text-white' : ''}`}>{n}</Badge> : null;
 
 export default function Layout() {
@@ -22,9 +24,9 @@ export default function Layout() {
     <div className="min-h-dvh md:flex">
       {/* desktop sidebar (right side in RTL) */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 bg-navy p-4 md:flex">
-        <img src="/img/logo.webp" alt="BasmaRise" className={`mx-auto mt-2 h-10 w-auto brightness-0 invert ${JO ? 'mb-1' : 'mb-6'}`} />
+        <div className={`mt-1 flex items-center justify-between ps-3 ${JO ? 'mb-1' : 'mb-5'}`}><img src="/img/logo.webp" alt="BasmaRise" className="h-10 w-auto brightness-0 invert" /><ThemeButton className="text-white/75 hover:bg-white/8" /></div>
         {JO && <p className="mb-5 text-center text-sm font-bold text-teal">الأردن</p>}
-        {[...TABS, ...MORE].map(n => (
+        {[TABS[0], ...(JO ? [] : [NAV.now]), ...TABS.slice(1), ...MORE.filter(n => n !== NAV.now)].map(n => (
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${n === NAV.send ? 'bg-teal text-navy' : isActive ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/8'}`}>
             <n.icon className="size-5" /><span className="flex-1">{n.long || n.label}</span>{n === NAV.send ? counts.now > 0 && <span className="rounded-full bg-navy px-2 text-xs text-white">{counts.now}</span> : <Count dark n={counts[n.badge]} />}
@@ -57,6 +59,7 @@ export default function Layout() {
           {MORE.map(n => (
             <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-5 text-brand" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} /></NavLink>
           ))}
+          <ThemeButton label className="min-h-14 w-full !justify-start !rounded-2xl bg-white px-4 text-lg font-bold shadow-soft [&>svg]:text-brand" />
           <button onClick={logout} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-muted"><LogOut className="size-5" />خروج</button>
         </div>
       </Sheet>

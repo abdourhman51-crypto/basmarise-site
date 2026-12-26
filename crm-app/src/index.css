@@ -17,6 +17,13 @@
   --color-sms: #5746AF;
   --color-tel: #0B7A72;
   --color-web: #3B4B5C;
+  /* charts: one colour per channel or topic, checked for colour-blind eyes on both backgrounds */
+  --color-c1: #0B8F83;
+  --color-c2: #7C3AED;
+  --color-c3: #D9632A;
+  --color-c4: #2F80D8;
+  --color-c0: #8FA1AC;
+  --color-card: #FFFFFF;
   --shadow-soft: 0 1px 2px rgba(11,26,42,.05), 0 6px 20px rgba(11,26,42,.06);
 }
 html, body, #root { min-height: 100%; }
@@ -32,3 +39,32 @@ button, input, select, textarea { font-family: inherit; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes next { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- dark mode: the owner's choice (theme.js). The same names get their night values; what carries white text stays deep. ---------- */
+html[data-theme=dark] {
+  color-scheme: dark;
+  --color-navy: #E8F1F4; --color-navy-2: #26496A; --color-paper: #07121E; --color-sand: #1A3147; --color-muted: #9DB2C2; --color-card: #12283D;
+  --color-brand: #35D6C8; --color-blue: #78B6F2; --color-violet: #B094FB;
+  --color-c1: #17A89B; --color-c2: #8B5CF6; --color-c3: #D9702F; --color-c4: #3B82D6; --color-c0: #6E8496;
+  --color-red-50: #3B1D25; --color-red-100: #4C252F; --color-red-200: #743440; --color-red-700: #FCA5A5; --color-red-800: #FECACA;
+  --color-amber-50: #33290F; --color-amber-200: #6B5520; --color-amber-700: #FBBF55; --color-amber-800: #FCD27F; --color-amber-900: #FDE3AE;
+  --color-emerald-50: #0E3227; --color-emerald-200: #1F5F4B; --color-emerald-700: #6EE7B7; --color-emerald-800: #A7F3D0;
+  --color-violet-50: #2A2050; --color-violet-200: #4F3D8C; --color-violet-800: #D6C8FF;
+  --shadow-soft: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+}
+html[data-theme=dark] .bg-white { background-color: var(--color-card); }
+html[data-theme=dark] :is(.bg-white\/95, .bg-white\/85) { background-color: rgb(14 32 50 / .95); }
+html[data-theme=dark] .bg-navy { background-color: #1D3E5D; }
+html[data-theme=dark] aside.bg-navy { background-color: #0B1A2A; }
+html[data-theme=dark] section.bg-navy { background-color: #10314A; }
+html[data-theme=dark] .bg-navy\/50 { background-color: rgb(0 0 0 / .62); }
+html[data-theme=dark] .bg-brand { background-color: #12877C; }
+html[data-theme=dark] .bg-violet { background-color: #7C3AED; }
+html[data-theme=dark] :is(.bg-teal.text-navy, .bg-teal .text-navy) { color: #0B1A2A; }
+html[data-theme=dark] :is(.text-wa) { color: #5FD08F; }
+html[data-theme=dark] :is(.text-ms) { color: #7DB5FF; }
+html[data-theme=dark] :is(.text-ig) { color: #F08BBB; }
+html[data-theme=dark] :is(.text-sms) { color: #B7A9FF; }
+html[data-theme=dark] :is(.text-tel) { color: #35D6C8; }
+html[data-theme=dark] :is(.text-web) { color: #A9BCCB; }
+input[type=range] { accent-color: #12877C; }

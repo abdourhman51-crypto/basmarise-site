@@ -7,6 +7,8 @@
 //   Research: POST ?a=research {ids,force,write} → Apify → POST ?a=researchdone (signed webhook) merges Maps facts, then writes messages
 //   Course + AI: POST ?a=ai {id,task,text} (forwarded to n8n) | GET ?a=brief[&kind=morning|evening] | POST ?a=inbound {instagram|email|whatsapp,text,channel,conversationId} | POST ?a=outbound {whatsapp,text} (sent from the phone)
 //   Partner (app /jo/, header x-space: jo, own cookie): the same actions, only on their own clinics, see ALLOWED. Owner: POST ?a=partners {do,…}
+//   Page «وين رانا دروك» (pulse.js): GET ?a=pulse | POST ?a=pulse {config|post,type|sync}. ?a=nudge and ?a=tick (Zernio's flow, the daily cron) only make us
+//             look at Zernio again: they take nothing in and tell nothing, so they need no key.
 //   n8n calls with header x-crm-key = CRM_API_KEY instead of the login cookie.
 const crypto = require('crypto'), zlib = require('zlib');
 const { as, scope, read, readSince, readFields, readMany, readOne, insert, remove, updateOne, id, migrateFromBlob, usingSupabase } = require('./_lib/store');
@@ -19,6 +21,7 @@ const siteaudit = require('./_lib/siteaudit');
 const adcheck = require('./_lib/adcheck');
 const whatsapp = require('./_lib/whatsapp');
 const partner = require('./_lib/partner');
+const pulse = require('./_lib/pulse');
 // adCheck = facts about the running ad (hook, offer, call to action, copy, destination), rebuilt whenever its inputs change
 const withAdCheck = r => { try { r.adCheck = clean(adcheck.facts(r), 1500); } catch (e) {} return r; };
 // keep working after the answer is sent (Apify's webhook must get its answer fast, or it retries)
@@ -239,6 +242,11 @@ async function act(req, res, { a, c, machine, me }) {
   if (a === 'adcheck' && req.method === 'POST' && !machine) return res.json({ ok: true, ...(await startAdCheck(body(req).ids || [])) });
   if (a === 'research' && req.method === 'POST') return res.json({ ok: true, ...(await startResearch(body(req), req)) });
   if (machine && !(a === 'list' && c === 'leads') && !(a === 'save' && c === 'leads') && !(a === 'del' && c === 'leads') && a !== 'import') return res.status(403).json({ ok: false });
+  if (a === 'pulse') {
+    const s = req.method === 'POST' ? await pulse.save(body(req)) : await pulse.state();
+    if (Date.now() - (Date.parse(s.sync.at) || 0) > 3 * 36e5) later(pulse.sync()); // the next look at the page has the new numbers
+    return sendJSON(req, res, { ok: true, ...s });
+  }
   if (a === 'partners' && req.method === 'POST') return res.json({ ok: true, data: await partner.manage(body(req)) });
   if (a === 'me') auth.setCookie(res);
   if (a === 'me') return res.json({ ok: true, store: (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) ? 'blob' : process.env.VERCEL ? 'none' : 'local' });
@@ -323,6 +331,7 @@ module.exports = async (req, res) => {
     }
     if (req.headers['x-space'] === 'jo') return await partnerAct(req, res, a, c);
     if (a === 'researchdone' && req.method === 'POST') return res.json({ ok: true, ...(await researchDone(req.query, body(req))) });
+    if (a === 'nudge' || a === 'tick') { later(pulse.sync({ posts: a === 'tick' })); return res.json({ ok: true }); }
     if (a === 'login' && req.method === 'POST') {
       return auth.login(req, res, body(req).password) ? res.json({ ok: true }) : res.status(401).json({ ok: false });
     }

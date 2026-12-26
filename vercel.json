@@ -1,5 +1,6 @@
 {
   "cleanUrls": false,
+  "crons": [{ "path": "/api/crm?a=tick", "schedule": "40 18 * * *" }],
   "headers": [
     {
       "source": "/img/f/(.*)",

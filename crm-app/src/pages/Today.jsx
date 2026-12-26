@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply } from 'lucide-react';
+import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply, Compass } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { capsFor, CALL, OFFER, WON, cnt, gotReply, num, usageOf } from '../lib.js';
 import { dayRow, doneOf, target } from '../flow.js';
@@ -8,6 +8,8 @@ import { Channels } from '../channels.jsx';
 import Supply from '../supply.jsx';
 import ReplySheet from '../reply.jsx';
 import { Card, ProgressBar, Spinner } from '../ui.jsx';
+import { ThemeButton } from '../theme.jsx';
+import { JO } from '../space.js';
 
 const hello = () => (new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير');
 const waited = at => { const m = Math.round((Date.now() - Date.parse(at)) / 6e4); return !(m >= 0) ? '' : m < 60 ? `من ${Math.max(1, m)} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${cnt(Math.round(m / 1440), 'day')}`; };
@@ -58,7 +60,11 @@ export default function Today() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-6">
-      <div><h1 className="text-2xl font-extrabold">{hello()}{settings.name ? ` ${settings.name}` : ''}</h1><div className="text-sm text-muted">{date}</div></div>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1"><h1 className="text-2xl font-extrabold">{hello()}{settings.name ? ` ${settings.name}` : ''}</h1><div className="text-sm text-muted">{date}</div></div>
+        {!JO && <Link to="/now" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-brand shadow-soft md:hidden"><Compass className="size-4" />وين رانا</Link>}
+        <ThemeButton className="bg-white text-muted shadow-soft md:hidden" />
+      </div>
 
       <section className="rounded-3xl bg-navy p-5 text-white shadow-soft" aria-label="رسائل اليوم">
         <div className="flex items-end justify-between gap-3">
