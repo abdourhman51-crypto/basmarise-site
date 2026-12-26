@@ -171,6 +171,11 @@ lv=np.sqrt(np.maximum(1e-9,sosfilt(butter(1,.5,fs=SR,output='sos'),(mu**2).mean(
 mu=mu-.45*sosfilt(butter(1,[900,4200],'band',fs=SR,output='sos'),mu,axis=0) # leave the speech band to the narrator
 kk=np.clip(sosfilt(butter(1,2.2,fs=SR,output='sos'),(np.abs(v).max(1)>.02).astype(float)),0,1)
 M=mu/(1+kk*2.6)[:,None]; F=fxw*.46/(1+kk*1.0)[:,None]
+b=lambda x:sosfilt(butter(2,[300,4000],'band',fs=SR,output='sos'),x,axis=0);rm=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9);sp=np.abs(v).max(1)>.05
+for _ in range(6): # keep effects ~18 dB under the narrator while he speaks
+    d=rm(b(v)[sp])-rm(b(F)[sp])
+    if d>=17.5: break
+    F=F*(1-kk*(1-db(d-18.2)))[:,None]
 mix=v+M+F
 mix=np.tanh(mix*1.05)*.8;sf.write(W+'/mix.wav',mix,SR,subtype='PCM_24')
 r=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9)
