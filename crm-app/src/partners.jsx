@@ -40,7 +40,7 @@ export default function Partners() {
           </div>
         </div>
       ))}
-      <Button variant={rows.length ? 'ghost' : 'brand'} className="w-full" onClick={() => { setCreds(null); setF(EMPTY); setOpen(true); }}><UserPlus className="size-5" />{rows.length ? 'زيد شريك آخر' : 'افتح لو حساب'}</Button>
+      <Button variant={rows.length ? 'ghost' : 'brand'} className="w-full" onClick={() => { setCreds(null); setF(EMPTY); setOpen(true); }}><UserPlus className="size-5" />{rows.length ? 'زيد شريك آخر' : 'افتح حساب جديد'}</Button>
       <Sheet open={open} onClose={() => { setOpen(false); setCreds(null); }} title={creds ? creds.name : 'حساب الشريك'}>
         {creds ? (
           <div className="space-y-4 pb-2">

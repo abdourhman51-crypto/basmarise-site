@@ -28,7 +28,16 @@ async function who(req) {
   const u = await store.readOne(T, uid);
   return u && u.kind === KIND && u.active !== false && String(u.v || 1) === ver ? u : null; // a new password or a stopped account closes old sessions
 }
+// PARTNER_FIRST = {"name","login","password"}: an account the owner asked for, opened by its first login. It is only made when no
+// account has that login yet, so a password changed later, or a stopped account, stays as it is.
+async function openFirst(b) {
+  let f; try { f = JSON.parse(process.env.PARTNER_FIRST || ''); } catch { return; }
+  if (!f || !f.login || keyOf(b.login) !== keyOf(f.login) || latin(b.password) !== latin(f.password)) return;
+  if ((await store.readWhere(T, { kind: KIND, login: keyOf(f.login) })).length) return;
+  await create(f, 'gfirst');
+}
 async function login(b) {
+  await openFirst(b);
   const u = (await store.readWhere(T, { kind: KIND, login: keyOf(b.login) || '-' })).find(x => x.active !== false), now = Date.now();
   if (u && u.lock > now) err('جربت بزاف. استنى 15 دقيقة', 429);
   const ok = await right(b.password, u ? u.pass : ''); // same work whether the name exists or not
@@ -43,14 +52,15 @@ const newPass = async (uid, typed) => {
   const u = await put(uid, x => { x.pass = pass; x.v = (x.v || 1) + 1; x.bad = 0; x.lock = 0; return x; });
   return { user: u, login: u.shown || u.login, name: u.name, password };
 };
-async function manage(b) {
-  if (b.do === 'add') {
+async function create(b, uid) {
     const name = String(b.name || '').trim().slice(0, 60); if (!name) err('اكتب الاسم');
-    const l = await checkLogin(b.login), password = b.password ? checkPass(b.password) : P.easyPass(), u = { id: 'g' + store.id(), kind: KIND, name, ...l, country: 'JO', pass: await P.hash(password), v: 1, active: true, created: new Date().toISOString() };
+    const l = await checkLogin(b.login), password = b.password ? checkPass(b.password) : P.easyPass(), u = { id: uid || 'g' + store.id(), kind: KIND, name, ...l, country: 'JO', pass: await P.hash(password), v: 1, active: true, created: new Date().toISOString() };
     await store.ensure(T, u);
     await store.as(u.id, () => store.insert('settings', [{ id: 'set-' + u.id, name, market: C.JO_MARKET, total: '50', created: u.created, updated: u.created }]));
     return { id: u.id, name, login: l.shown, password };
-  }
+}
+async function manage(b) {
+  if (b.do === 'add') return create(b);
   if (b.do) {
     const u = await store.readOne(T, String(b.id || '')); if (!u || u.kind !== KIND) err('الحساب مش موجود', 404);
     if (b.do === 'edit') { // another login, another password, or both
