@@ -6,6 +6,7 @@ import { RefreshCw } from 'lucide-react';
 import { api } from '../api.js';
 import { Button, Card, Spinner, useToast } from '../ui.jsx';
 import { Seg, ago } from '../now/bits.jsx';
+import { PageHead } from '../toon.jsx';
 import Picture from '../now/Picture.jsx';
 import People from '../now/People.jsx';
 import Learning from '../now/Learning.jsx';
@@ -41,10 +42,9 @@ export default function Now() {
   const Tab = { pic: Picture, people: People, learn: Learning, road: Road }[tab];
   return (
     <div className="flex flex-col gap-4 pb-6">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1"><h1 className="text-2xl font-extrabold">وين رانا دروك</h1><p className="text-sm text-muted" aria-live="polite">{saving ? 'نسجلو ونعاودو نحسبو…' : s.sync.at ? `آخر أرقام ${ago(s.sync.at)}` : s.sync.on ? 'نجيبو في الأرقام دروك…' : 'القنوات مازال ما تربطوش'}</p></div>
+      <PageHead live prop={{ pic: 'content', people: 'people', learn: 'learn', road: 'road' }[tab]} title="وين رانا دروك" hint={saving ? 'نسجلو ونعاودو نحسبو…' : s.sync.at ? `آخر أرقام ${ago(s.sync.at)}` : s.sync.on ? 'نجيبو في الأرقام دروك…' : 'القنوات مازال ما تربطوش'}>
         <button type="button" onClick={refresh} disabled={busy || !s.sync.on} aria-label="جيب الأرقام الجديدة" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-bold text-brand shadow-soft disabled:opacity-50"><RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} /><span className="hidden sm:inline">{busy ? 'لحظة…' : 'جديد'}</span></button>
-      </div>
+      </PageHead>
       <Seg wide value={tab} onChange={t => setQ({ t }, { replace: true })} options={TABS} label="النوافذ" />
       {s.sync.error && <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">وحدة من القنوات ما جاوبتش آخر مرة. الأرقام القديمة محفوظة، ونعاودو وحدنا.</p>}
       <Tab {...props} />

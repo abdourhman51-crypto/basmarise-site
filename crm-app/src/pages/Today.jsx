@@ -6,6 +6,7 @@ import { capsFor, CALL, OFFER, WON, cnt, gotReply, num, usageOf } from '../lib.j
 import { dayRow, doneOf, target } from '../flow.js';
 import { Channels } from '../channels.jsx';
 import Supply from '../supply.jsx';
+import { Flag, Walker } from '../toon.jsx';
 import Ways from '../ways.jsx';
 import ReplySheet from '../reply.jsx';
 import { Card, ProgressBar, Spinner } from '../ui.jsx';
@@ -72,11 +73,16 @@ export default function Today() {
           <div><div className="text-6xl leading-none font-extrabold">{done}</div><div className="mt-1.5 text-white/75">من {goal} رسالة اليوم</div></div>
           <div className="text-end text-sm text-white/75"><div>{cnt(num(day.replies), 'reply')}</div><div>{cnt(num(day.calls), 'call')} محجوزة</div></div>
         </div>
-        <ProgressBar tone="dark" value={done} max={goal} label="رسائل اليوم" className="mt-4 !h-3" />
+        {/* the same bar, with somebody walking on it */}
+        <div className="relative mt-3 pt-9">
+          <span className="absolute end-0 bottom-2.5"><Flag on={done >= goal} className="h-8 w-6.5" /></span>
+          <span className="absolute bottom-2 transition-all duration-700" style={{ insetInlineStart: `calc((100% - ${done >= goal ? 3.6 : 2}rem) * ${Math.min(1, done / Math.max(1, goal))})` }}><Walker go={done < goal} cheer={done >= goal} className="h-10 w-8" /></span>
+          <ProgressBar tone="dark" value={done} max={goal} label="رسائل اليوم" className="!h-3" />
+        </div>
         {all > 0
-          ? <Link to="/focus/go" className="mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy transition active:scale-[.98]"><Send className="size-6 -scale-x-100" />{done ? 'كمل الإرسال' : 'ابدا الإرسال'}</Link>
+          ? <Link to="/focus/go" className="press mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy"><Send className="size-6 -scale-x-100" />{done ? 'كمل الإرسال' : 'ابدا الإرسال'}</Link>
           : <Link to="/find" className="mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy"><Search className="size-6" />جيب عيادات جداد</Link>}
-        <p className="mt-2.5 text-center text-sm text-white/75">{all ? inside : 'ما كان والو يستنى دروك'}</p>
+        <p className="mt-4 text-center text-sm text-white/75">{all ? inside : 'ما كان والو يستنى دروك'}</p>
       </section>
 
       <button onClick={() => setReply(true)} className="flex min-h-14 items-center gap-3 rounded-2xl border border-violet/25 bg-violet/8 px-4 text-start font-bold text-violet transition active:scale-[.98]">

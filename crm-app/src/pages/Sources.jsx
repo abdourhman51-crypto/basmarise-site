@@ -2,9 +2,10 @@
 // The site finds the channel (main.js), the server names it (api/_lib/sources.js); nothing is guessed: what we don't know says so.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, Copy, Signpost } from 'lucide-react';
+import { Check, ChevronLeft, Copy } from 'lucide-react';
 import { api } from '../api.js';
 import { Button, Card, Spinner, useToast } from '../ui.jsx';
+import { Nothing, PageHead } from '../toon.jsx';
 import { ago, n3, pct, PF, Title } from '../now/bits.jsx';
 
 const LINKS = [['youtube', 'yt', 'يوتيوب', 'في رابط القناة'], ['instagram', 'ig', 'إنستغرام', 'في البايو'], ['tiktok', 'tt', 'تيك توك', 'في البايو'], ['whatsapp', 'wa', 'واتساب', 'كي تبعث الموقع في رسالة']];
@@ -31,14 +32,14 @@ export default function Sources() {
   const b = s.bookings, top = Math.max(1, ...b.rows.map(r => r.n)), best = b.rows.find(r => r.key), views = k => s.posts.filter(p => p.platform === k && p.type !== 'off').reduce((a, p) => a + p.views, 0);
   return (
     <div className="flex flex-col gap-4 pb-6">
-      <div><h1 className="text-2xl font-extrabold">منين يجو</h1><p className="text-sm text-muted">كل حجز في الموقع، والقناة اللي جابتو</p></div>
+      <PageHead prop="sources" title="منين يجو" hint="كل حجز في الموقع، والقناة اللي جابتو" />
       <section className="flex flex-wrap items-end justify-between gap-4 rounded-3xl bg-navy p-5 text-white shadow-soft md:p-6" aria-label="المجموع">
         <div><div className="text-6xl leading-none font-extrabold tabular-nums">{n3(b.total)}</div><div className="mt-1.5 text-white/75">{b.total ? 'حجز من الموقع' : 'حجز من الموقع حتى دروك'}</div></div>
         <p className="max-w-sm leading-relaxed text-white/75">{best ? <>أكثر قناة تجيب: <b className="text-teal">{best.name}</b>، {pct(best.n, b.total)}% من الحجوزات</> : b.total ? 'هاذو حجزو قبل ما نبداو نتبعو. الجاي يبان بالقناة تاعو.' : 'أول حجز يجي يبان هنا وحدو، بالقناة وبالفيديو تاعو.'}</p>
       </section>
       <div className="grid gap-4 *:min-w-0 lg:grid-cols-2 lg:items-start">
         <Card className="flex flex-col gap-4"><Title hint="حجوزات، ومن بعد شحال وصلو لمكالمة وولاو زبائن">واش جابت كل قناة</Title>
-          {!b.rows.length && <p className="flex items-center gap-2 text-sm text-muted"><Signpost className="size-5 shrink-0" />مازال ما كان حتى حجز</p>}
+          {!b.rows.length && <Nothing prop="sources">مازال ما كان حتى حجز. حط روابطك والباقي يجي وحدو.</Nothing>}
           {b.rows.map(r => { const v = PF[r.key] ? views(r.key) : 0; return (
             <div key={r.key || 'x'}>
               <div className="flex items-baseline justify-between gap-3"><b>{r.name}</b><b className="text-xl tabular-nums">{n3(r.n)}</b></div>
