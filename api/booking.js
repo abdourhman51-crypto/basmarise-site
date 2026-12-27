@@ -6,6 +6,7 @@
 //   BOOKING_FROM_EMAIL optional, used with Resend (default: onboarding@resend.dev)
 
 const { update, id } = require('./_lib/store');
+const sources = require('./_lib/sources');
 
 const FIELDS = [
   ['clinic', 'اسم العيادة / Clinic'],
@@ -17,6 +18,7 @@ const FIELDS = [
   ['service_label', 'الخدمة / Service'], // sent only by a page opened before the form changed
   ['time_label', 'وقت المكالمة / Best time'],
   ['lang', 'لغة الموقع / Site language'],
+  ['came', 'من أين وصل / Came from'],
 ];
 
 const clean = v => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200);
@@ -30,6 +32,7 @@ module.exports = async (req, res) => {
   if (body.website) return res.status(200).json({ ok: true }); // honeypot
 
   const data = Object.fromEntries(FIELDS.map(([k]) => [k, clean(body[k])]));
+  const src = sources.of(body); data.came = src.line; // worked out here, never taken as typed
   const missing = ['clinic', 'owner', 'city', 'phone', 'time_label'].filter(k => !data[k]);
   if (missing.length) return res.status(400).json({ ok: false, missing });
 
@@ -39,8 +42,8 @@ module.exports = async (req, res) => {
     const now = new Date().toISOString();
     await update('leads', rows => {
       rows.push({ id: id(), created: now, updated: now, business: data.clinic, owner: data.owner, phone: data.phone, city: data.city,
-        source: 'الموقع', stage: 'رد علينا', next: now.slice(0, 10), notes: ['طلب مكالمة: أين يضيع مرضاه', data.after_label && `من يرد بعد الإغلاق: ${data.after_label}`, data.service_label && `الخدمة: ${data.service_label}`,
-          data.page && `الصفحة: ${data.page}`, `أفضل وقت: ${data.time_label}`].filter(Boolean).join(' · ') });
+        source: src.source, from: src.from, fromVia: src.fromVia, fromFirst: src.fromFirst, fromSaid: src.fromSaid, stage: 'رد علينا', next: now.slice(0, 10), notes: ['طلب مكالمة: أين يضيع مرضاه', data.after_label && `من يرد بعد الإغلاق: ${data.after_label}`, data.service_label && `الخدمة: ${data.service_label}`,
+          data.page && `الصفحة: ${data.page}`, `أفضل وقت: ${data.time_label}`, src.line].filter(Boolean).join(' · ') });
       return { rows, result: null };
     });
     saved = true;

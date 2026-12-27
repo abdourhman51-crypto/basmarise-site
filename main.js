@@ -144,7 +144,9 @@ const WHATSAPP_NUMBER = '';
     'bk.r3': 'Nobody, it waits until morning',
     'bk.r4': 'I’m not sure',
     'bk.send': 'Book the call',
-    'bk.note': 'We only use your details to arrange the call.',
+    'bk.note': 'We use your details to arrange the call, and note which channel you came from.',
+    'bk.heard': 'How did you find us? (optional)',
+    'bk.h1': 'YouTube', 'bk.h2': 'Instagram', 'bk.h3': 'TikTok', 'bk.h4': 'Google search', 'bk.h5': 'Someone I know', 'bk.h6': 'Somewhere else',
     'th.p': 'Thank you. We’ll contact you on your phone at the time you chose. Before that, we’ll look at your clinic’s page the way a patient does.',
     'th.h2': 'One thing before the call',
     'th.do': 'Tonight, after closing time, write to your clinic from another phone: “How much is whitening?” Time the reply. That’s where our talk begins.'
@@ -294,6 +296,29 @@ const WHATSAPP_NUMBER = '';
     reveals.forEach(r => io.observe(r));
   } else reveals.forEach(r => r.classList.add('in'));
 
+  /* ---------------- which channel brought them ----------------
+     Kept on the visitor's own device (30 days) and sent only with a booking. No cookie, nothing is sent while they read. */
+  const CH = { ig: 'instagram', instagram: 'instagram', tt: 'tiktok', tiktok: 'tiktok', yt: 'youtube', youtube: 'youtube', fb: 'facebook', facebook: 'facebook', wa: 'whatsapp', whatsapp: 'whatsapp', tg: 'telegram', telegram: 'telegram', google: 'google' };
+  const HOSTS = [[/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)(facebook\.com|fb\.com|messenger\.com)$/, 'facebook'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'], [/(^|\.)(t\.me|telegram\.org)$/, 'telegram'], [/(^|\.)google\.[a-z.]+$/, 'google']];
+  const APPS = [[/youtube/, 'youtube'], [/instagram/, 'instagram'], [/musically|trill|tiktok/, 'tiktok'], [/katana|orca|facebook/, 'facebook'], [/whatsapp/, 'whatsapp'], [/telegram/, 'telegram'], [/googlequicksearchbox/, 'google']];
+  function cameFrom() {
+    const q = new URLSearchParams(location.search), via = q.get('v') || q.get('utm_content') || '', named = CH[(q.get('s') || q.get('utm_source') || '').toLowerCase()];
+    if (named) return [named, via];
+    const ref = document.referrer; let u = null; try { u = new URL(ref); } catch (e) {}
+    if (u && /(^|\.)basmarise\.com$/.test(u.hostname) || u && u.host === location.host) return null; // moving inside the site
+    if (u && u.protocol === 'android-app:') { const a = APPS.find(([re]) => re.test(ref)); if (a) return [a[1], via]; }
+    const h = u && HOSTS.find(([re]) => re.test(u.hostname)); if (h) return [h[1], via];
+    if (q.has('ttclid')) return ['tiktok', via]; if (q.has('igsh') || q.has('igshid')) return ['instagram', via]; if (q.has('gclid')) return ['google', via];
+    const ua = navigator.userAgent, app = /Instagram/.test(ua) ? 'instagram' : /musical_ly|BytedanceWebview|TikTok/i.test(ua) ? 'tiktok' : /FBAN|FBAV/.test(ua) ? 'facebook' : '';
+    return app ? [app, via] : u && /^https?:$/.test(u.protocol) ? ['other', ''] : null;
+  }
+  const readFrom = () => { try { const f = JSON.parse(localStorage.getItem('br-from')); return f && Date.now() - f.at < 30 * 864e5 ? f : null; } catch (e) { return null; } };
+  let came = readFrom();
+  { const now = cameFrom();
+    if (now) { came = { k: now[0], v: now[1], first: came ? came.first : now[0], at: Date.now() }; try { localStorage.setItem('br-from', JSON.stringify(came)); } catch (e) {} } // the last channel counts, the first is remembered
+    // the address is cleaned, so a visitor who shares it does not pass their channel on
+    const q = new URLSearchParams(location.search); if (q.has('s')) { q.delete('s'); q.delete('v'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } }
+
   /* ---------------- booking form ---------------- */
   const form = document.getElementById('booking-form');
   if (form) {
@@ -302,6 +327,7 @@ const WHATSAPP_NUMBER = '';
     // the country code of where the visitor is, from the clock of their device
     const ZONE = { Algiers: 213, Amman: 962, Riyadh: 966, Dubai: 971, Kuwait: 965, Qatar: 974, Bahrain: 973, Muscat: 968, Tunis: 216, Casablanca: 212, Tripoli: 218, Cairo: 20, Gaza: 970, Hebron: 970, Beirut: 961, Baghdad: 964, Paris: 33 };
     try { const c = ZONE[Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop()]; if (c) form.elements.cc.value = '+' + c; } catch (e) {}
+    if (!came) document.getElementById('heard-field')?.removeAttribute('hidden'); // asked only when we can't tell
     form.addEventListener('submit', async e => {
       e.preventDefault();
       errBox.textContent = '';
@@ -316,6 +342,7 @@ const WHATSAPP_NUMBER = '';
       const data = Object.fromEntries(new FormData(form));
       data.phone = (data.cc || '+213') + ' ' + data.phone.replace(/[\s-]/g, '').replace(/^0+/, '');
       data.lang = doc.lang;
+      if (came) { data.from = came.k; data.via = came.v; data.first = came.first; delete data.heard; }
       ['after', 'time'].forEach(k => { const o = form.querySelector(`[name="${k}"] option:checked`); if (o) data[k + '_label'] = o.dataset.ar || o.textContent; });
       const label = btn.innerHTML; btn.disabled = true; btn.textContent = t('bk.sending');
       try {

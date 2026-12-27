@@ -45,7 +45,9 @@ const FIELDS = {
     // their last reply, callAt = booked call "YYYY-MM-DD HH:MM", said = our last message, ctAt = the day their website was read for contacts
     'dead', 'lang', 'fuAt', 'nudge', 'callAt', 'said', 'ctAt',
     // WhatsApp: waOk = the number we have proof for, waNo = numbers that are not on WhatsApp, waAt = when we looked (whatsapp.js)
-    'waOk', 'waNo', 'waAt'],
+    'waOk', 'waNo', 'waAt',
+    // booked on the site: from = the channel, fromVia = the video, fromFirst = the channel they first came by, fromSaid = they told us (sources.js)
+    'from', 'fromVia', 'fromFirst', 'fromSaid'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
   freelancers: ['name', 'service', 'phone', 'cost'],
   tasks: ['title', 'client', 'owner', 'due', 'status'],

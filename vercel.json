@@ -1,6 +1,10 @@
 {
   "cleanUrls": false,
   "crons": [{ "path": "/api/crm?a=tick", "schedule": "40 18 * * *" }],
+  "redirects": [
+    { "source": "/:s(ig|tt|yt|fb|wa|tg)", "destination": "/?s=:s", "permanent": false },
+    { "source": "/:s(ig|tt|yt|fb|wa|tg)/:v([\\w-]{1,40})", "destination": "/?s=:s&v=:v", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/img/f/(.*)",

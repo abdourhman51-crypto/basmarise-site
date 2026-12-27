@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
-import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass } from 'lucide-react';
+import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass, Signpost } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { Sheet, Badge } from './ui.jsx';
 import { api } from './api.js';
@@ -11,9 +11,10 @@ const NAV = {
   home: { to: '/', label: 'اليوم', icon: House, end: true }, clinics: { to: '/clinics', label: 'العيادات', icon: Building2 },
   send: { to: '/focus/go', label: 'ابعث', icon: Send, badge: 'now' }, find: { to: '/find', label: 'جيب', long: 'جيب عيادات', icon: Search },
   now: { to: '/now', label: 'وين رانا دروك', icon: Compass },
+  sources: { to: '/sources', label: 'منين يجو', icon: Signpost },
   stats: { to: '/stats', label: 'الأرقام', icon: BarChart3 }, sort: { to: '/sort', label: 'فرز', icon: ListChecks, badge: 'sort' }, clients: { to: '/clients', label: 'الزبائن', icon: Users }, settings: { to: '/settings', label: 'الإعدادات', icon: Settings },
 };
-const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [!JO && NAV.now, NAV.stats, NAV.sort, !JO && NAV.clients, NAV.settings].filter(Boolean);
+const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [!JO && NAV.now, !JO && NAV.sources, NAV.stats, NAV.sort, !JO && NAV.clients, NAV.settings].filter(Boolean);
 const Count = ({ n, dark }) => n > 0 ? <Badge tone="teal" className={`min-w-6 justify-center ${dark ? '!bg-white/15 !text-white' : ''}`}>{n}</Badge> : null;
 
 export default function Layout() {

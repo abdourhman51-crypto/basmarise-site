@@ -4,7 +4,7 @@
 // A patient is kept WITHOUT a name or a handle: answers only, under a one-way code. A clinic becomes a lead in the CRM.
 const crypto = require('crypto');
 const { as, read, readWhere, readOne, insert, ensure, update, updateOne, usingSupabase } = require('./store');
-const C = require('./clinic'), L = require('./learn'), course = require('./course');
+const C = require('./clinic'), L = require('./learn'), sources = require('./sources'), course = require('./course');
 const T = 'patients', KIND = 'pulse', API = 'https://api.zernio.com/v2';
 const KEYS = () => [process.env.ZERNIO_API_KEY, process.env.ZERNIO_API_KEY_2].filter(Boolean);
 const PLATFORMS = ['instagram', 'tiktok', 'youtube'];
@@ -175,7 +175,7 @@ async function state() {
     sync: { at: s.ok || '', error: s.error || '', on: KEYS().length, telegram: !!(process.env.N8N_SECRET && (process.env.N8N_NOTIFY_URL || process.env.N8N_AI_URL)) },
     accounts: (all.find(r => r.type === 'accounts') || {}).list || [],
     posts: posts.map(L.label).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 400).map(({ id, platform, at, url, text, views, likes, comments, shares, saves, watch, skip, type, typeSet, hook, hour }) => ({ id, platform, at, url, text: text.slice(0, 90), views, likes, comments, shares, saves, watch, skip, type, typeSet, hook, hour, score: scored.get(L.keyOf({ text })) ?? null })),
-    people, clinics: { waiting: C.repliesWaiting(mine).length, calls: mine.filter(l => [C.CALL, C.OFFER].includes(l.stage)).length, won: mine.filter(l => l.stage === C.WON).length }, clients: clients.filter(c => !/منتهي|موقوف/.test(c.status || '')).length,
+    bookings: sources.tally(leads, C), people, clinics: { waiting: C.repliesWaiting(mine).length, calls: mine.filter(l => [C.CALL, C.OFFER].includes(l.stage)).length, won: mine.filter(l => l.stage === C.WON).length }, clients: clients.filter(c => !/منتهي|موقوف/.test(c.status || '')).length,
     rules: list, focus: L.focusOf(list, cfg), videos: videos.length, recipe: L.recipe(videos, cfg), lessons: all.filter(r => r.type === 'lesson').sort((a, b) => b.created.localeCompare(a.created)).slice(0, 20).map(r => ({ id: r.id, at: r.created, text: r.text, n: r.n })) };
 }
 async function save(b) {

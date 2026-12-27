@@ -91,11 +91,22 @@
           <option value="evening" data-i18n="bk.t4">مساء (6–9)</option>
         </select>
       </div>
+      <div class="field" id="heard-field" hidden><label for="heard" data-i18n="bk.heard">كيف وصلت إلينا؟ (اختياري)</label>
+        <select id="heard" name="heard">
+          <option value="" data-i18n="bk.choose">اختر</option>
+          <option value="youtube" data-i18n="bk.h1">يوتيوب</option>
+          <option value="instagram" data-i18n="bk.h2">إنستغرام</option>
+          <option value="tiktok" data-i18n="bk.h3">تيك توك</option>
+          <option value="google" data-i18n="bk.h4">بحث قوقل</option>
+          <option value="friend" data-i18n="bk.h5">شخص أعرفه</option>
+          <option value="other" data-i18n="bk.h6">مكان آخر</option>
+        </select>
+      </div>
       <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="form-error" role="alert"></p>
       <div class="form-actions">
         <button class="btn btn-glow" type="submit" data-i18n="bk.send">احجز المكالمة</button>
-        <span class="form-note" data-i18n="bk.note">نستعمل بياناتك لترتيب المكالمة فقط.</span>
+        <span class="form-note" data-i18n="bk.note">نستعمل بياناتك لترتيب المكالمة، ونسجل معها القناة التي وصلت منها.</span>
       </div>
     </form>
   </div>
