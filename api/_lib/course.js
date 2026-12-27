@@ -30,7 +30,7 @@ async function mark(b) {
   if (!WHATS.includes(b.what)) throw Object.assign(new Error('خطوة مش معروفة'), { status: 400 });
   const day = await dayOf(b.day);
   const m = { what: b.what, day, ch: C.CH[b.ch] ? b.ch : '', version: C.VERSIONS.includes(b.version) ? b.version : '', line: cut(b.line, 600), lineSrc: cut(b.lineSrc, 300),
-    page: !!b.page, num: String(b.num || '').replace(/\D/g, '').slice(0, 15), next: isDay(b.next), callAt: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(b.callAt || '') ? b.callAt : '', text: cut(b.text, 2000), said: cut(b.said, 900) };
+    page: !!b.page, num: String(b.num || '').replace(/\D/g, '').slice(0, 15), next: isDay(b.next), callAt: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(b.callAt || '') ? b.callAt : '', text: cut(b.text, 8000), said: cut(b.said, 900) };
   let out;
   const lead = await updateOne('leads', String(b.id || ''), r => {
     out = C.applyMark(r, m);
@@ -42,9 +42,9 @@ async function mark(b) {
 }
 
 // Takes one mark back. `before` = the clinic's fields as they were. Does nothing when something new happened since (a reply).
-const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo'];
+const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo', 'chat'];
 async function unmark(b) {
-  const day = await dayOf(b.day), before = b.before || {}, was = k => cut(before[k], 4000);
+  const day = await dayOf(b.day), before = b.before || {}, was = k => cut(before[k], k === 'chat' ? 9000 : 4000);
   let state = '';
   const lead = await updateOne('leads', String(b.id || ''), r => {
     const cur = k => String(r[k] ?? '').trim();
@@ -110,7 +110,7 @@ async function outbound({ whatsapp, text }) {
   const lead = await updateOne('leads', hit.id, r => {
     const st = r.stage || C.NEW, due = (!r.next || r.next <= day) && !(r.fuAt >= day), waits = C.repliesWaiting([r]).length > 0;
     const what = st === C.NEW ? 'sent' : st === C.SENT ? (due ? 'follow' : '') : waits ? 'answered' : [C.REPLIED, C.OFFER].includes(st) && due && !(r.later > day) && r.lastTouch !== day ? 'nudge' : '';
-    out = what ? C.applyMark(r, { what, day, ch: 'wa', said, wa }) : { row: { ...r, lastTouch: day, waOk: wa, ...(said ? { said } : {}) }, field: '' };
+    out = what ? C.applyMark(r, { what, day, ch: 'wa', said, wa }) : { row: { ...r, lastTouch: day, waOk: wa, ...(said ? { said, chat: C.addChat(r, true, said, day) } : {}) }, field: '' };
     return { ...out.row, updated: new Date().toISOString() };
   });
   if (!lead) return { matched: false, firstSend: false, lead: null };
@@ -122,7 +122,7 @@ async function outbound({ whatsapp, text }) {
 async function brief() {
   const [leads, days, set] = await Promise.all([read('leads').then(r => r.rows), read('outreach').then(r => r.rows), settings()]);
   const t = dayIn(set), d = days.find(x => x.date === t) || {}, replies = C.repliesWaiting(leads);
-  const names = list => list.map(l => l.business).filter(Boolean), target = n(set.total) || 100;
+  const names = list => list.map(l => l.business).filter(Boolean), target = C.dailyOf(set);
   return {
     date: t, name: C.myName(set.name), target, done: n(d.count) + n(d.followups),
     today: { count: n(d.count), followups: n(d.followups), replies: n(d.replies), later: n(d.later), calls: n(d.calls), by: C.usageOf(d) },

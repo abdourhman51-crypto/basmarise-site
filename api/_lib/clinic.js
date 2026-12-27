@@ -376,6 +376,7 @@ function careOf(l) {
   const hit = CARE.filter(([re], i) => re.test(i ? t : `${l.adText || ''}`));
   return hit.length === 1 ? hit[0][isDZ(l) ? 1 : 2] : '';
 }
+const careIn = (t, dz = true) => { const h = CARE.find(([re]) => re.test(String(t || ''))); return h ? h[dz ? 1 : 2] : ''; };
 // True, neutral facts to open with, best first: [{ line, source }]. They show we looked, without judging anything.
 function openersOf(l) {
   const dz = isDZ(l), jo = isJO(l), out = [], add = (line, source) => out.push({ line: jo ? toJO(line) : line, source, free: true }), n = num(l.reviews);
@@ -510,6 +511,8 @@ function buildNudge(l) {
   if (l.stage === OFFER) return human(dz ? 'السلام عليكم شفتو العرض اللي بعثتهولكم؟\nإذا كاين حاجة ماشي واضحة نهدرو عليها 10 دقايق' : 'هلا شفتوا العرض اللي أرسلته لكم؟\nإذا فيه شي مو واضح نتكلم عليه 10 دقايق');
   if (l.later && num(l.nudge) === 0) return human(dz ? 'السلام عليكم قلتولي نرجعلكم من بعد وهاني رجعت\nمازال يهمكم تزيدو الحجوزات؟' : 'هلا قلتوا لي أرجع لكم بعدين وهذاني رجعت\nلسه يهمكم تزيدون الحجوزات؟');
   if (num(l.nudge) >= 1) return human(dz ? 'السلام عليكم ما نحبش نثقل عليكم\nنخليو الموضوع ولا نديرو مكالمة 20 دقيقة هاذ السيمانة؟' : 'هلا ما أبي أثقل عليكم\nنسكر الموضوع ولا نسوي مكالمة 20 دقيقة هالأسبوع؟');
+  const back = recall(tongue(l), talkOf(l).facts);
+  if (back) return human(dz ? `السلام عليكم حبيت نكملو هدرتنا\n${back}\nنهدرو عليها في 20 دقيقة وبلا التزام\nغدوة ولا بعد غدوة واش يساعدكم؟` : `هلا حبيت نكمل كلامنا\n${back}\nنتكلم عليها 20 دقيقة وبدون التزام\nبكرة ولا بعد بكرة وش يناسبكم؟`);
   return human(dz ? 'السلام عليكم حبيت نكملو هدرتنا\nنشرحلكم الفكرة في مكالمة 20 دقيقة وبلا التزام\nغدوة ولا بعد غدوة واش يساعدكم؟' : 'هلا حبيت نكمل كلامنا\nأشرح لكم الفكرة بمكالمة 20 دقيقة وبدون التزام\nبكرة ولا بعد بكرة وش يناسبكم؟');
 }
 // What a reply means, from its words alone (free, instant): no | price | num | have | where | who | later | time | yes | ''.
@@ -550,14 +553,34 @@ const MEANING = [
     'تفاصيل|معلومات اكثر|(^| )(اشرح|وضح|توضح|توضيح|فهمني|فهمنا|فهمونا)', '(^| )(نحب|حاب|نحبو|حابين|نبي|ابي|ابغي|نبغي|ودي|ودنا|اود|نود|حبيت|ارغب) (ا|ن)?(عرف|شوف|ستفسر|فهم)', '(^| )(يهمني|يهمنا|مهتم|مهتمين|مهتمه)( |$)', '(^| )(واش|وش|ايش|شنو|ما) (هي|هو|هيا)( |$)', 'كيف الطريقه|(وين|وش|واش|ايش|شنو) (هو |هي )?(ال)?(خلل|مشكل|غلط|ملاحظ|فكره|فايده|حل)|(وش|واش|ايش|شنو) (راك )?تقصد|(^| )ما ?فهمت|(^| )(وريني|وروني|ورينا|ورونا)( |$)|^\\S+( \\S+)? (نعم|ايه|تفضل)$', '(details|pour quoi|c est quoi|expliquez|explique moi|tell me more|more info|what is it)'].join('|'))],
 ];
 // What our last message asked (l.said) changes what a short answer means: a bare "no" to "are you taking new patients?" is not a refusal.
-const ASKED = { open: /مرضي جد(د|اد)/, from: /من ناس (يعرف|بتعرف)/, sample: /مثال مكتوب/ };
-const FROM = /(^| )(ال)?(معارف|انترنت|نت|انستا\S*|انستغرام|فيسبوك|الفيس|فيس|قوقل|جوجل|تيك ?توك|زوج|الزوج|الاثنين|التنين|كلهم|بزوج|internet|instagram|facebook|bouche)( |$)|يعرفونا|بعرفونا|بتعرفنا/;
+const ASKS = [
+  ['phone', /رقم (نعيطلك|بتصل)|quel numero/], ['hour', /ساعه (نعيطلك|بتناسبك|تناسبك)|quelle heure/], ['why', /(الموضوع ما ي?ب?همك|c est le sujet)/], ['soft', /(بلا|بدون) مكالمه|sans appel/],
+  ['count', /(^| )(شحال|كم) (من )?مريض|combien de (nouveaux )?patients/], ['care', /(علاج|خدمه) .*(واش|وش|شو) (يكون|تكون|بتكون)|un soin .*lequel/], ['slots', /(مواعيد|اوقات) (فارغ|فاضي)|creneaux vides/],
+  ['result', /حجزو\S* ولا .*السعر|prennent rendez/], ['from', /من ناس (يعرف|بتعرف)/], ['sample', /مثال مكتوب/], ['open', /مرضي جد(د|اد)\S* .*(الجدول|جدولكم|معمرين)|مرضي جد(د|اد) (هال|هاذ)/], ['call', /20 (دقيقه|minutes)/],
+];
+const askOf = t => (ASKS.find(([, re]) => re.test(t)) || [''])[0];
+const PRICE_Q = /شحال|قداش|قداه|قديش|(^| )(ب?كم|combien|tarifs?|devis|how much)( |$)/;
+const FULL = /(^| )(معمرين|معمر|تعمر|مليان|فل|full|complet|plein|ممتلي|راضيين)( |$)/;
+const FROM = /(^| )(ب|في ?|ف|من ?)?(ال|ل)?(معارف|انترنت|نت|انستا\S*|انستغرام|فيسبوك|الفيس|فيس|قوقل|جوجل|تيك ?توك|زوج|الزوج|الاثنين|التنين|كلهم|بزوج|internet|instagram|facebook|bouche)( |$)|يعرفونا|بعرفونا|بتعرفنا/;
 const guessReply = (t, l) => {
   const s = said(t).replace(HELLO, '').trim(), last = said(l && l.said), k = plainReply(t);
   if (!s || !last || STOP.some(re => re.test(s))) return k;
-  if (ASKED.from.test(last)) return ['price', 'num', 'where', 'who', 'no'].includes(k) || !FROM.test(s) ? k : 'from';
-  if (ASKED.sample.test(last)) return k === 'yes' ? 'sample' : k;
-  if (!ASKED.open.test(last)) return k;
+  const ask = askOf(last), w = whenOf(t), hard = ['num', 'where', 'who', 'have'].includes(k), price = k === 'price' && PRICE_Q.test(s), full = FULL.test(s);
+  if (ask !== 'open' && (hard || price)) return k;
+  if (['phone', 'hour', 'call'].includes(ask)) {
+    if ((s.replace(/[ +.-]/g, '').match(/\d{8,}/) || [])[0]) return 'phone';
+    if (ask === 'hour' && w.time) return 'time';
+    return k === 'yes' || (!k && /(^| )(يساعدني|يناسبني|بناسبني|مناسب|مليح|تمام|ca me va|parfait)( |$)/.test(s)) ? (ask === 'call' ? 'when' : ask === 'hour' ? 'when' : 'phone') : k;
+  }
+  if (ask === 'why') return /(^| )(ال)?(موضوع|sujet)( |$)|ما ?(ب|ي)?همن/.test(s) ? 'no' : k !== 'no' && /وقت|مشغول|زحم|ضغط|temps|timing|moment/.test(s) ? 'timing' : k;
+  if (ask === 'soft') return k === 'yes' ? 'written' : k;
+  if (ask === 'count') return /\d/.test(s) ? 'count' : k;
+  if (ask === 'care') return k === 'no' || k === 'later' || k === 'time' ? k : careIn(s) || !k ? 'care' : k;
+  if (ask === 'slots') return full || (k === 'no' && NO[0].test(s)) ? 'good' : k === 'yes' || /فارغ|فاضي|تبق|بضل|يبق|بلايص|ساعات|احيانا|شوي|(^| )(كاين|فيه|في|il (en )?reste|vides?)( |$)/.test(s) ? 'empty' : k;
+  if (ask === 'result') return /سعر|سومه|يروحو|بروحو|يسقس|يسال|بسال|prix/.test(s) ? 'asks' : /حجز/.test(s) ? (/ما ?\S*حجز/.test(s) ? 'asks' : 'good') : k === 'yes' ? 'asks' : k;
+  if (ask === 'from') return k === 'no' || !FROM.test(s) ? k : 'from';
+  if (ask === 'sample') return k === 'yes' ? 'sample' : k;
+  if (ask !== 'open') return k;
   if (k === 'no' && NO[0].test(s) && !/شكر|merci|thank/.test(s)) return 'later';
   if (/(^| )(معمرين|معمر|مليان|فل|full|complet|ممتلي)( |$)|ما ?(نستقبل|بنستقبل)/.test(s)) return 'good';
   if (!k && /نستقبل|بنستقبل|مرحبا بي|اهلا|حياك|تنور|عندنا (بلاص|مكان|مجال|مواعيد)|(^| )(كاين|فيه|في|متوفر|احجز|موعد|واش عندك|شو عندك|bienvenue)( |$)/.test(s)) return 'yes';
@@ -605,8 +628,110 @@ const SAID = { from: 'إذا قالو منين يجيوهم المرضى', sampl
 // or a sale in the chat, with no pressure. "Clients" says the truth: we are new.
 const FR_WORDS = /(^| )(je|vous|nous|on|le|la|les|est|oui|non|merci|bonjour|bonsoir|svp|pour|quel|quels|combien|avez|avons|deja|msg|message|renvoie|pas|qui|agence|prix|tarifs?)( |$)/;
 const inFrench = t => !/[\u0621-\u064A]/.test(String(t || '')) && FR_WORDS.test(said(t));
+/* ---------- the whole conversation, read by rules: no AI, nothing to pay ---------- */
+// lead.chat = [['u' us | 't' them, text, day]…]. Older clinics have none: what is known of theirs comes from the notes and the last two messages.
+const same = (a, b) => String(a).trim().slice(0, 250) === String(b).trim().slice(0, 250);
+function chatOf(l) {
+  const raw = parseJSON(l.chat), c = (Array.isArray(raw) ? raw : []).filter(x => Array.isArray(x) && x[1]).map(([w, t, d]) => ({ me: w === 'u', text: String(t), day: d || '' }));
+  const mine = String(l.said || '').trim(), theirs = String(l.replyText || '').trim(), last = me => [...c].reverse().find(x => x.me === me);
+  if (!c.length) for (const n of String(l.notes || '').split('\n')) { const m = /^(\d{4}-\d\d-\d\d): رد: (.+)$/.exec(n); if (m && !same(m[2], theirs.split('\n')[0].slice(0, 300))) c.push({ me: false, text: m[2], day: m[1] }); }
+  const tail = [];
+  if (mine && !(last(true) && same(last(true).text, mine))) tail.push({ me: true, text: mine, day: '' });
+  if (theirs && !(last(false) && same(last(false).text, theirs))) tail.push({ me: false, text: theirs, day: String(l.replyAt || '').slice(0, 10) });
+  return [...c, ...(l.answered === '1' ? tail.reverse() : tail)];
+}
+function packChat(list) {
+  const c = list.slice(-40).map(x => [x.me ? 'u' : 't', x.text.slice(0, 900), x.day]);
+  while (c.length > 2 && JSON.stringify(c).length > 8500) c.shift();
+  return JSON.stringify(c);
+}
+const addChat = (l, me, text, day) => { const c = chatOf(l), z = c[c.length - 1]; return packChat(z && z.me === me && same(z.text, text) ? c : [...c, { me, text: String(text).trim(), day }]); };
+// Several WhatsApp messages copied together ("[27/12, 10:05] Name: text"): the whole talk in one paste. null when it is a plain message.
+function threadOf(text, l) {
+  const rows = []; let hits = 0;
+  for (const line of String(text || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').split('\n')) {
+    const m = /^\s*(?:\[([^\]\n]*\d[:/.]\d[^\]\n]*)\]|(\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4},? [^\n]{0,14}?) -)\s*([^:\n]{1,60}):\s?(.*)$/.exec(line);
+    if (m) { hits++; rows.push({ who: m[3].trim(), text: m[4].trim() }); } else if (rows.length) rows[rows.length - 1].text += '\n' + line; else if (line.trim()) return null;
+  }
+  const names = [...new Set(rows.map(r => r.who))]; if (hits < 2 || names.length > 2) return null;
+  const old = chatOf(l), us = names.find(n => rows.some(r => r.who === n && (/من بسمة رايز/.test(r.text) || old.some(o => o.me && same(o.text, r.text))))) || names.find(n => /بسمة|basma/i.test(n));
+  const them = !us && names.find(n => samePhone(l, n) || norm(n) === norm(l.business) || rows.some(r => r.who === n && old.some(o => !o.me && same(o.text, r.text))));
+  const isUs = us ? n => n === us : them ? n => n !== them : names.length > 1 ? n => n === names[0] : () => false; // we wrote first
+  const list = rows.map(r => ({ me: isUs(r.who), text: r.text.trim(), day: '' })).filter(r => r.text);
+  return list.length ? list : null;
+}
+// What the talk has told us so far, and what the answer should be now.
+// key = the answer to give; facts = what they said earlier; calls = how many times a call was already offered.
+function talkOf(l) {
+  const list = chatOf(l), facts = {}, times = {}; let mine = '', calls = 0, now = [], pitched = false, soft = false; const plan = { day: '', time: '' };
+  for (const m of list) {
+    if (m.me) {
+      const t = said(m.text); mine = m.text; now = [];
+      if (/20 (دقيقه|minutes)/.test(t)) calls++;
+      if (/^.*(باختصار|en bref)/.test(t)) pitched = true;
+      if (/(بلا|بدون) مكالمه|sans appel/.test(t)) soft = true;
+      continue;
+    }
+    const k = guessReply(m.text, { said: mine }); now.push({ k, text: m.text }); times[k] = (times[k] || 0) + 1;
+    if (k === 'time') { const w = whenOf(m.text, m.day || undefined); if (w.day) plan.day = w.day; if (w.time) plan.time = w.time; }
+    const c = askOf(said(mine)) === 'care' ? careIn(m.text, isDZ(l)) : '';
+    if (c) facts.care = c;
+    if (k === 'asks') facts.asks = 1; if (k === 'have') facts.have = 1; if (k === 'price') facts.price = 1;
+    if (k === 'empty') { facts.empty = 1; delete facts.full; } if (k === 'good' && FULL.test(said(m.text))) { facts.full = 1; delete facts.empty; }
+    if (k === 'from') facts[/معارف|يعرفونا|بعرفونا|بتعرفنا|bouche/.test(said(m.text)) ? 'friends' : 'net'] = 1;
+  }
+  const ks = now.map(x => x.k), kind = ks.includes('no') && ks[ks.length - 1] === 'no' ? 'no' : ['phone', 'time', 'price', 'num', 'who'].find(k => ks.includes(k)) || [...ks].reverse().find(Boolean) || '';
+  const before = kind ? (times[kind] || 0) - ks.filter(k => k === kind).length : 0; // already said, and already answered
+  let key = kind;
+  if (kind === 'price' && before) key = before > 1 ? 'soft' : 'price2';
+  else if (kind === 'yes' && pitched) key = 'go';
+  else if (['from', 'who', 'asks', 'got'].includes(kind) && before) key = 'go';
+  else if (['good', 'have'].includes(kind) && before) key = 'soft';
+  else if (kind === 'later' && before) key = 'timing';
+  if (['asks', 'yes', 'where', 'go', 'care', 'empty', 'price'].includes(key) && calls >= 2) key = 'soft'; // asked twice already: no third time
+  if (key === 'soft' && soft) key = 'rest';
+  const was = {}; if (facts.care && key !== 'care') was.care = facts.care;
+  for (const k of ['asks', 'empty', 'have', 'friends']) if (facts[k] && kind !== k && !(k === 'friends' && kind === 'from') && !(k === 'have' && kind === 'good')) was[k] = 1;
+  return { list, facts, was, calls, kind, key, plan };
+}
+// One thing they told us earlier, put back in front of a call offer: they see we listened.
+const RECALL = {
+  dz: { care: c => `قلتولي تحبو مرضى كثر على ${c}`, asks: () => 'قلتولي بلي الناس تسقسي على السعر وما تحجزش', empty: () => 'قلتولي بلي تبقى عندكم مواعيد فارغة', have: () => 'قلتولي عندكم اللي متكفل ونحترم هذا', friends: () => 'قلتولي بلي المرضى يجيوكم بالمعارف' },
+  gulf: { care: c => `قلتوا لي تبون مرضى أكثر على ${c}`, asks: () => 'قلتوا لي إن الناس تسأل عن السعر وما تحجز', empty: () => 'قلتوا لي تبقى عندكم مواعيد فاضية', have: () => 'قلتوا لي عندكم اللي ماسكها وأحترم هالشي', friends: () => 'قلتوا لي إن المرضى يجونكم عن طريق المعارف' },
+  jo: { care: c => `حكيتولي بدكم مرضى أكثر على ${c}`, asks: () => 'حكيتولي إنه الناس بتسأل عن السعر وما بتحجز', empty: () => 'حكيتولي بضل عندكم مواعيد فاضية', have: () => 'حكيتولي عندكم حدا ماسكها وبحترم هالإشي', friends: () => 'حكيتولي إنه المرضى بيجوكم عن طريق المعارف' },
+  fr: { care: () => '', asks: () => 'Vous m\'avez dit que les gens demandent le prix sans réserver', empty: () => 'Vous m\'avez dit qu\'il reste des créneaux vides', have: () => 'Vous m\'avez dit que quelqu\'un s\'en occupe et je le respecte', friends: () => 'Vous m\'avez dit que vos patients viennent par le bouche à oreille' },
+};
+const recall = (t, was) => { const k = ['care', 'asks', 'empty', 'have', 'friends'].find(x => was[x]); return k ? RECALL[t][k](was[k]) : ''; };
+// The next steps of a talk, after the first answers.
+const NEXT = {
+  dz: { when: d => d ? 'مليح\nعلى واش من ساعة نعيطلك؟' : 'مليح\nغدوة على 11 ولا على 5 العشية؟', phone: () => 'صحيت سجلت الرقم\nنعيطلك في الموعد وإذا تبدل عليك الوقت قولي برك',
+    empty: () => 'مفهوم وهاذو هما المواعيد اللي نخدمو عليهم\nنوريك في 20 دقيقة كيفاش نعمروهم\nغدوة ولا بعد غدوة واش يساعدك؟', care: c => `مليح${c ? ` نبداو ب${c} برك` : ' نبداو بيه هو برك'}\nنوريك في 20 دقيقة كيفاش يوصلوكم مرضى يحوسو عليه\nغدوة ولا بعد غدوة واش يساعدك؟`,
+    timing: () => 'مفهوم ماشي مشكل\nوقتاش نرجعلك باش نجي في الوقت المليح؟', count: () => 'مليح دروك وضحت\nنحسبهالك على هاذ العدد في مكالمة 20 دقيقة وتخرج برقم واضح\nغدوة ولا بعد غدوة واش يساعدك؟',
+    price2: () => 'عندك الحق تسقسي على السعر\nما نحبش نعطيك رقم غالط على حاجة ما نعرفهاش\nقولي برك شحال من مريض جديد تحبو في الشهر؟', go: () => 'نوريك كيفاش نخدمو في مكالمة 20 دقيقة وبلا التزام\nغدوة ولا بعد غدوة واش يساعدك؟',
+    soft: () => 'مفهوم وما نحبش نضغط عليك\nنبعثلك الفكرة مكتوبة هنا بلا مكالمة؟', written: () => 'هاهي الفكرة\nنردو بسرعة على كل مريض يكتبلكم ونعطيوه زوج مواعيد يختار منهم\nنفكروه نهار قبل الموعد\nومن بعد نزيدو إعلان على علاج واحد برك\nواش من وحدة فيهم ناقصة عندكم دروك؟',
+    rest: () => 'صحيت على وقتك\nما نزيدش نثقل عليك وكي تحب نكملو راني هنا', unsure: () => 'صحيت على الرد\nباش نجاوبك مليح واش يهمكم كثر دروك مرضى جدد ولا المواعيد اللي تضيع؟' },
+  gulf: { when: d => d ? 'ممتاز\nأي ساعة تناسبك؟' : 'ممتاز\nبكرة الساعة 11 ولا الساعة 5 العصر؟', phone: () => 'تمام سجلت الرقم\nأتواصل معك بالموعد وإذا تغير وقتك قول لي بس',
+    empty: () => 'واضح وهذي هي المواعيد اللي نشتغل عليها\nأوريك في 20 دقيقة كيف نعبيها\nبكرة ولا بعد بكرة وش يناسبك؟', care: c => `حلو${c ? ` نبدأ ب${c} بس` : ' نبدأ فيها هي بس'}\nأوريك في 20 دقيقة كيف يوصلكم مرضى يدورون عليها\nبكرة ولا بعد بكرة وش يناسبك؟`,
+    timing: () => 'مفهوم ولا يهمك\nمتى أرجع لك عشان أجي بالوقت المناسب؟', count: () => 'ممتاز الحين وضحت\nأحسبها لك على هالعدد بمكالمة 20 دقيقة وتطلع برقم واضح\nبكرة ولا بعد بكرة وش يناسبك؟',
+    price2: () => 'من حقك تسأل عن السعر\nما أبي أعطيك رقم غلط على شي ما أعرفه\nقول لي بس كم مريض جديد تبون بالشهر؟', go: () => 'أوريك كيف نشتغل بمكالمة 20 دقيقة وبدون التزام\nبكرة ولا بعد بكرة وش يناسبك؟',
+    soft: () => 'مفهوم وما أبي أضغط عليك\nأرسل لك الفكرة مكتوبة هنا بدون مكالمة؟', written: () => 'هذي الفكرة\nنرد بسرعة على كل مريض يراسلكم ونعطيه موعدين يختار منهم\nنذكره قبل الموعد بيوم\nوبعدها نزيد إعلان على خدمة وحدة بس\nأي وحدة منها ناقصة عندكم الحين؟',
+    rest: () => 'مشكور على وقتك\nما أثقل عليك ومتى ما حبيت نكمل أنا موجود', unsure: () => 'يعطيك العافية على الرد\nعشان أجاوبك صح وش يهمكم أكثر الحين مرضى جدد ولا المواعيد اللي تضيع؟' },
+  jo: { when: d => d ? 'ممتاز\nأي ساعة بتناسبك أتصل فيك؟' : 'ممتاز\nبكرا الساعة 11 ولا الساعة 5 العصر؟', phone: () => 'تمام سجلت الرقم\nبتصل فيك بالموعد وإذا تغير وقتك احكيلي بس',
+    empty: () => 'واضح وهاي هي المواعيد اللي بنشتغل عليها\nبفرجيك في 20 دقيقة كيف بنعبيها\nبكرا ولا بعد بكرا شو بناسبك؟', care: c => `حلو${c ? ` بنبدأ ب${c} بس` : ' بنبدأ فيها هي بس'}\nبفرجيك في 20 دقيقة كيف بيوصلكم مرضى بدوروا عليها\nبكرا ولا بعد بكرا شو بناسبك؟`,
+    timing: () => 'مفهوم ولا يهمك\nإيمتى برجعلك عشان أجي بالوقت المناسب؟', count: () => 'ممتاز هيك وضحت\nبحسبلك ياها على هالعدد بمكالمة 20 دقيقة وبتطلع برقم واضح\nبكرا ولا بعد بكرا شو بناسبك؟',
+    price2: () => 'من حقك تسأل عن السعر\nما بدي أعطيك رقم غلط على إشي ما بعرفه\nاحكيلي بس كم مريض جديد بدكم بالشهر؟', go: () => 'بفرجيك كيف بنشتغل بمكالمة 20 دقيقة وبدون التزام\nبكرا ولا بعد بكرا شو بناسبك؟',
+    soft: () => 'مفهوم وما بدي أضغط عليك\nأبعتلك الفكرة مكتوبة هون بدون مكالمة؟', written: () => 'هاي الفكرة\nبنرد بسرعة على كل مريض ببعتلكم وبنعطيه موعدين يختار منهم\nبنذكره قبل الموعد بيوم\nوبعدها بنزيد إعلان على خدمة وحدة بس\nأي وحدة منها ناقصة عندكم هلأ؟',
+    rest: () => 'يعطيك العافية على وقتك\nما بدي أثقل عليك ولما تحب نكمل أنا موجود', unsure: () => 'يعطيك العافية على الرد\nعشان أجاوبك صح شو بهمكم أكثر هلأ مرضى جداد ولا المواعيد اللي بتضيع؟' },
+  fr: { when: d => d ? 'Parfait\nÀ quelle heure je vous appelle ?' : 'Parfait\nDemain à 11h ou à 17h ?', phone: () => 'Merci c\'est noté\nJe vous appelle à l\'heure prévue et si ça change dites-le moi simplement',
+    empty: () => 'Je comprends ce sont justement ces créneaux qu\'on travaille\nJe vous montre en 20 minutes comment les remplir\nDemain ou après-demain ça vous va ?', care: () => 'Très bien on commence par ce soin seulement\nJe vous montre en 20 minutes comment toucher les patients qui le cherchent\nDemain ou après-demain ça vous va ?',
+    timing: () => 'Pas de souci\nQuand est-ce que je peux revenir vers vous ?', count: () => 'Très bien c\'est plus clair\nJe vous fais le calcul en 20 minutes et vous avez un prix clair\nDemain ou après-demain ça vous va ?',
+    price2: () => 'C\'est normal de demander le prix\nJe ne veux pas vous donner un chiffre faux sans connaître votre situation\nCombien de nouveaux patients vous aimeriez par mois ?', go: () => 'Je vous montre comment on travaille en 20 minutes sans engagement\nDemain ou après-demain ça vous va ?',
+    soft: () => 'Je comprends et je ne veux pas insister\nJe vous écris l\'idée ici sans appel ?', written: () => 'Voici l\'idée\nOn répond vite à chaque patient avec deux rendez-vous au choix\nOn le rappelle la veille\nPuis on ajoute une publicité sur un seul soin\nLaquelle vous manque aujourd\'hui ?',
+    rest: () => 'Merci pour votre temps\nJe n\'insiste pas et si vous voulez continuer je suis là', unsure: () => 'Merci pour votre retour\nPour bien vous répondre qu\'est-ce qui compte le plus pour vous de nouveaux patients ou les rendez-vous perdus ?' },
+};
+Object.assign(SAID, { when: 'إذا قبلو المكالمة', phone: 'إذا عطاو رقم', empty: 'إذا قالو كاين مواعيد فارغة', care: 'إذا قالو واش من علاج يحبو', timing: 'إذا قالو غير الوقت', count: 'إذا قالو شحال يحبو', price2: 'إذا عاودو سقساو على السعر', go: 'تقترح المكالمة', soft: 'إذا ما حبوش المكالمة', written: 'الفكرة مكتوبة بلا مكالمة', rest: 'تحبس بأدب', unsure: 'سؤال باش تفهمهم' });
 function quickReplies(l) {
-  const dz = isDZ(l), at = whenOf(l.replyText), jo = isJO(l), q = question(l);
+  const talk = talkOf(l), dz = isDZ(l), at = talk.plan.time ? talk.plan : whenOf(l.replyText), jo = isJO(l), q = question(l);
   const T = dz && inFrench(l.replyText) ? [
     ['asks', 'Je vois docteur souvent ce n\'est pas le prix c\'est ce que la pub promet au patient\nJe vous montre en 20 minutes ce que je changerais pour avoir de vrais rendez-vous\nDemain ou après-demain ça vous va ?'],
     ['good', 'Très bien docteur ça fait plaisir\nEt s\'il y avait un soin où vous aimeriez avoir plus de patients ce serait lequel ?'],
@@ -668,8 +793,11 @@ function quickReplies(l) {
     ['where', 'خدمتنا كلها عن بعد وأونلاين\nأوريك وش أقدر أسوي لعيادتك في 20 دقيقة وبدون التزام\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['no', 'مفهوم وأشكرك على الصراحة\nما أزعجكم مرة ثانية وإذا احتجتوا شي أنا موجود'],
   ];
-  const kind = guessReply(l.replyText, l), out = T.map(([k, t]) => ({ kind: k, when: SAID[k], text: human(t) }));
-  return kind ? [...out.filter(x => x.kind === kind), ...out.filter(x => x.kind !== kind)] : out; // the likely one first
+  const tg = dz && inFrench(l.replyText) ? 'fr' : tongue(l), key = talk.key || 'unsure', back = recall(tg, talk.was), used = talk.list.filter(m => m.me).map(m => norm(m.text));
+  const one = (k, t) => ({ kind: k, when: SAID[k], text: human(back && ['go', 'price', 'where'].includes(k) ? back + '\n' + t : t) });
+  const more = Object.entries(NEXT[tg]).map(([k, f]) => one(k, f(k === 'care' ? talk.facts.care : talk.plan.day))), out = [...T.map(([k, t]) => one(k, t)), ...more.filter(x => ['go', 'soft', 'written', 'when', 'unsure'].includes(x.kind) || x.kind === key)];
+  // the right one first, then the others; what we already told them word for word is not offered again
+  return [...out.filter(x => x.kind === key), ...out.filter(x => x.kind !== key && !used.includes(norm(x.text)))];
 }
 const emailSubject = l => (isDZ(l) ? 'سؤال صغير على المرضى الجدد' : 'سؤال بسيط عن المرضى الجدد');
 // An email needs a way out for the reader and a name at the end (the greeting and the name of the message itself are not repeated).
@@ -699,6 +827,8 @@ const callsBooked = leads => leads.filter(l => l.stage === CALL).sort((a, b) => 
 const callsToday = (leads, t = today()) => callsBooked(leads).filter(l => callTime(l).slice(0, 10) <= t);
 
 /* ---------- pace ---------- */
+// Messages a day, first ones and follow-ups together. 100 was the old default, saved without anybody choosing it.
+const dailyOf = s => Math.max(1, num(s && s.daily) || (s && s.market === JO_MARKET ? num(s.total) || 50 : s && num(s.total) !== 100 && num(s.total)) || 20);
 const usageOf = d => ({ wa: num(d && d.wa), ms: num(d && d.ms), ig: num(d && d.ig), em: num(d && d.emails), sms: num(d && d.sms), tel: num(d && d.tel), web: num(d && d.web) });
 // A careful number of messages a day per channel: our own estimate to keep the accounts healthy, not an official limit.
 // WhatsApp starts at 20 and goes up by 5 with each day already worked, up to 50.
@@ -746,7 +876,7 @@ function applyMark(l, m = {}) {
   const done = field => ({ row: r, field: field || '', ch: ['count', 'followups'].includes(field) && CH[m.ch] ? m.ch : '' }); // only what we send uses up a channel's day, never their answers
   const note = t => { r.notes = [l.notes, `${day}: ${t}`].filter(Boolean).join('\n').slice(-3800); };
   const used = () => { if (CH[m.ch]) r.channel = CH[m.ch].name; ['version', 'line', 'lineSrc'].forEach(k => { if (m[k]) r[k] = String(m[k]); }); };
-  if (m.said) r.said = String(m.said).slice(0, 900); // our last words to them: needed to answer well when they reply
+  if (m.said) { r.said = String(m.said).slice(0, 900); if (m.what !== 'sent' || l.chat) r.chat = addChat(l, true, r.said, day); } // our last words to them: needed to answer well when they reply
   // a message that left on WhatsApp proves the number (m.wa = the number WhatsApp itself reported). m.page: sent from their Facebook page, maybe to another number
   const onWa = digitsOf(m.wa) || (m.ch === 'wa' && !m.page && ['sent', 'follow', 'nudge', 'answered'].includes(m.what) ? contactsOf(l).wa : '');
   if (onWa) { r.waOk = onWa; r.waNo = noWa(l).filter(n => n !== onWa).join(','); r.dead = deadOf(l).filter(k => k !== 'wa').join(','); }
@@ -776,11 +906,17 @@ function applyMark(l, m = {}) {
       Object.assign(r, { answered: '1', lastTouch: day, next: st === CALL ? l.next || day : addDays(day, 2), nudge: '' }); // a booked call keeps its date
       return done();
     case 'replied': {
-      const far = [CALL, OFFER, WON].includes(st), text = String(m.text || '').slice(0, 2000); // past the reply already: the stage stays, their message still waits for an answer
+      const far = [CALL, OFFER, WON].includes(st), copied = threadOf(m.text, l), tail = copied ? copied.slice(copied.map(x => x.me).lastIndexOf(true) + 1) : [], theirs = copied && copied.filter(x => !x.me),
+        text = String(copied ? (tail.length ? tail.map(x => x.text).join('\n') : theirs.length ? theirs[theirs.length - 1].text : '') : m.text || '').slice(0, 2000); // past the reply already: the stage stays, their message still waits for an answer
       if (CH[m.ch]) r.channel = CH[m.ch].name; // we answer where they wrote
-      if (text && !(text === l.replyText && l.answered === '')) { r.replyText = text; note('رد: ' + text.slice(0, 300)); }
+      if (text && !(text === l.replyText && l.answered === '')) { r.replyText = text; note('رد: ' + text.slice(0, 300)); if (!copied) r.chat = addChat(l, false, text, day); }
       if (text || !l.replyAt) r.replyAt = m.at || new Date().toISOString();
       Object.assign(r, { stage: far ? st : REPLIED, sent: l.sent || day, next: far ? l.next || '' : day, lastTouch: day, answered: st === WON ? '1' : '', nudge: '', later: '' });
+      if (copied) { // the whole talk was pasted: it replaces what we had of it
+        r.chat = packChat([...chatOf(l).filter(o => !copied.some(x => x.me === o.me && same(x.text, o.text))), ...copied.map(x => ({ ...x, day }))]);
+        const mine = copied.filter(x => x.me); if (mine.length) r.said = mine[mine.length - 1].text.slice(0, 900);
+        if (!tail.length && !far) Object.assign(r, { answered: '1', next: addDays(day, 2) }); // we had the last word
+      }
       return done(far || st === REPLIED ? '' : 'replies');
     }
     case 'call':
@@ -812,6 +948,6 @@ module.exports = {
   DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
-  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
+  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, chatOf, addChat, threadOf, talkOf, dailyOf, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

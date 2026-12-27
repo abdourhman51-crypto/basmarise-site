@@ -4,11 +4,11 @@ import { useStore } from '../store.jsx';
 import { Card, Chip, Field, Input, Button, useToast } from '../ui.jsx';
 import { api } from '../api.js';
 import { isAndroid, MS_HOW, WA_HOW } from '../channels.jsx';
-import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, JO, isPhone, ls } from '../lib.js';
+import { DEFAULT_MEET, DZ_MARKET, GULF_MARKET, JO, dailyOf, isPhone, ls } from '../lib.js';
 import { InstallCard } from '../install.jsx';
 import Partners, { Doors, MyPass } from '../partners.jsx';
 
-const pick = s => ({ name: s.name || '', total: String(s.total || 100), meet: s.meet || DEFAULT_MEET, market: s.market || DZ_MARKET });
+const pick = s => ({ name: s.name || '', total: String(dailyOf(s)), meet: s.meet || DEFAULT_MEET, market: s.market || DZ_MARKET });
 
 // Kept on this device only: a phone and a computer don't open WhatsApp the same way, and Facebook Lite can take Messenger's links.
 function Opening({ store, icon: Icon, tone, title, hint, ways }) {
@@ -32,7 +32,7 @@ export default function Settings() {
 
   const submit = async e => {
     e.preventDefault(); setSaving(true);
-    try { await saveSettings({ ...form, total: String(Math.min(300, Math.max(1, Math.round(Number(form.total)) || 100))) }); touched.current = false; toast('تحفظ'); }
+    try { const n = String(Math.min(300, Math.max(1, Math.round(Number(form.total)) || 20))); await saveSettings({ ...form, total: n, daily: n }); touched.current = false; toast('تحفظ'); }
     catch (err) { toast(err.message, 'error'); } finally { setSaving(false); }
   };
   const logout = async () => { try { await api('logout', { body: {} }); } catch { /* the page reloads anyway */ } location.reload(); };

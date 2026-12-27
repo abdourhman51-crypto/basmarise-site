@@ -6,7 +6,7 @@ import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
   CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, isJO, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion,
-  plain, seedOf, today, usageOf, when, wrongDialect, addDays, atHour,
+  plain, talkOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
 import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, targetOf } from './channels.jsx';
@@ -51,6 +51,21 @@ function Head({ lead, kind }) {
 const Said = ({ title, children }) => children ? (
   <div className="max-w-[90%] self-end rounded-2xl rounded-es-md bg-white px-3.5 py-2.5 shadow-soft"><div className="mb-0.5 text-xs font-bold text-muted">{title}</div><p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{children}</p></div>
 ) : null;
+
+// The whole talk, and what it already told us: the answer below is chosen from all of it.
+const KNOWN = { care: 'يحبو مرضى على ', asks: 'يسقسيو على السعر وما يحجزوش', empty: 'عندهم مواعيد فارغة', full: 'مواعيدهم معمرة', have: 'عندهم اللي متكفل', friends: 'مرضاهم بالمعارف', net: 'مرضاهم من الأنترنت', price: 'سقساو على السعر' };
+function Talk({ lead }) {
+  const { list, facts, calls } = useMemo(() => talkOf(lead), [lead]), [all, setAll] = useState(false), shown = all ? list : list.slice(-4);
+  const tags = [...Object.keys(KNOWN).filter(k => facts[k]).map(k => k === 'care' ? KNOWN.care + facts.care : KNOWN[k]), ...(calls ? [calls === 1 ? 'اقترحنا المكالمة مرة' : calls === 2 ? 'اقترحنا المكالمة مرتين' : `اقترحنا المكالمة ${calls} مرات`] : [])];
+  return (
+    <>
+      {list.length > shown.length && <button type="button" onClick={() => setAll(true)} className="min-h-11 self-center rounded-xl px-3 text-sm font-bold text-brand">شوف الهدرة كامل ({list.length})</button>}
+      {shown.map((m, i) => m.me ? <Said key={i} title="حنا">{m.text}</Said>
+        : <div key={i} className="max-w-[90%] self-start rounded-2xl rounded-ss-md bg-violet/10 px-3.5 py-2.5"><div className="mb-0.5 text-xs font-bold text-violet">هوما</div><p data-raw="" className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{m.text}</p></div>)}
+      {tags.length > 0 && <p data-testid="known" className="border-t border-navy/10 pt-2 text-sm"><b className="text-brand">واش فهمنا من الهدرة: </b>{tags.join('، ')}</p>}
+    </>
+  );
+}
 
 function Known({ lead }) {
   const [on, setOn] = useState(false);
@@ -148,13 +163,12 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
       <div className="flex flex-col gap-3 [animation:next_.25s_ease-out]">
         <Head lead={lead} kind={kind} />
 
-        {kind === 'reply' && (
+        {['reply', 'warm'].includes(kind) && (
           <div className="flex flex-col gap-2 rounded-2xl bg-sand p-3">
-            <Said title="آخر رسالة تاعنا">{lead.said}</Said>
-            {lead.replyText
-              ? <div className="max-w-[90%] self-start rounded-2xl rounded-ss-md bg-violet/10 px-3.5 py-2.5"><div className="mb-0.5 text-xs font-bold text-violet">هوما</div><p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{lead.replyText}</p></div>
+            <Talk lead={lead} />
+            {lead.replyText || kind === 'warm' ? null
               : <form className="flex flex-col gap-2" onSubmit={e => { e.preventDefault(); if (paste.trim()) { mark(lead.id, { what: 'replied', ch: chOf(lead.channel), text: paste.trim() }); setI(0); setEdited(null); } }}>
-                <Textarea rows={2} aria-label="واش كتبولك" value={paste} onChange={e => setPaste(e.target.value)} placeholder="الصق هنا واش كتبولك باش نختارولك الجواب" />
+                <Textarea rows={2} aria-label="واش كتبولك" value={paste} onChange={e => setPaste(e.target.value)} placeholder="الصق هنا واش كتبولك، ولا الهدرة كامل من واتساب" />
                 {paste.trim() && <Button variant="primary">شوفلي الجواب</Button>}
               </form>}
           </div>

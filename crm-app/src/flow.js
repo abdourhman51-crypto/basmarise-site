@@ -1,11 +1,11 @@
 // The day's work as one list: which clinic is next, why, and on which channel. Pure functions.
 import {
   NEW, SENT, REPLIED, CALL, OFFER, today, num, usageOf, capsFor, pickChannel, chOf, channelsOf, CH, CH_ORDER, topHook, dayWork,
-  compose, linesOf, OURS, isDZ, buildFollowup, buildNudge, quickReplies, parseReply, parseAI, human, dialectOk, guessReply, whenOf, atHour, norm, applyMark, addDays, when, LOST, repliesWaiting,
+  compose, linesOf, OURS, talkOf, dailyOf, isDZ, buildFollowup, buildNudge, quickReplies, parseReply, parseAI, human, dialectOk, guessReply, whenOf, atHour, norm, applyMark, addDays, when, LOST, repliesWaiting,
 } from './lib.js';
 
 export const dayRow = (outreach, t = today()) => outreach.find(o => o.date === t) || {};
-export const target = s => Math.max(1, num(s && s.total) || 100); // messages a day, first ones and follow-ups together
+export const target = dailyOf; // messages a day, first ones and follow-ups together
 export const doneOf = d => num(d.count) + num(d.followups);
 // kinds that are messages we start (they count in the day's target)
 export const COUNTED = ['warm', 'follow', 'new'];
@@ -61,7 +61,8 @@ export const stale = (item, l, t = today()) => !l || (!item.forced && (kindOf(l)
 export function proposed(l, t = today()) {
   const at = l.replyAt ? new Date(l.replyAt) : null, wrote = at && !Number.isNaN(+at) ? new Date(at - at.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : t;
   const w = whenOf(l.replyText, wrote);
-  return { day: w.day >= t ? w.day : '', time: w.time };
+  const p = talkOf(l).plan, day = w.day || p.day; // the day may be in one message and the hour in the next
+  return { day: day >= t ? day : '', time: w.time || p.time };
 }
 
 export const MARK_OF = { new: 'sent', follow: 'follow', warm: 'nudge', call: 'nudge', reply: 'answered' };
@@ -73,7 +74,8 @@ export function stepsFor(kind, l, { ch = '', text: said = '', opt = {}, open = f
   const means = kind === 'reply' && !open ? opt.kind || replyMeaning(l) : '';
   if (means === 'no') return [m, { what: 'no' }];
   if (means === 'later') { const d = String(replyDoc(l).laterDate || ''); return [m, { what: 'later', next: /^\d{4}-\d\d-\d\d$/.test(d) && d > t ? d : addDays(t, 14) }]; }
-  if (means === 'time') { const w = proposed(l, t); if (w.day && w.time) return [m, { what: 'call', next: w.day, callAt: `${w.day} ${w.time}` }]; }
+  if (means === 'timing') return [m, { what: 'later', next: addDays(t, /شهر|mois|رمضان|العيد/.test(l.replyText || '') ? 30 : 14) }];
+  if (means === 'time' || (means === 'phone' && l.stage !== CALL)) { const w = proposed(l, t); if (w.day && w.time) return [m, { what: 'call', next: w.day, callAt: `${w.day} ${w.time}` }]; }
   return [m];
 }
 // The same steps said in words: what the app will do by itself afterwards.
@@ -117,6 +119,6 @@ export function replyDoc(l) {
   const a = parseReply(l), r = a?.result || a || {};
   return a?.at && l.replyAt && a.at < l.replyAt ? {} : r;
 }
-export const replyMeaning = l => guessReply(l.replyText, l);
+export const replyMeaning = l => talkOf(l).key;
 // Channels a message can go through for this clinic, live ones first.
 export const waysOf = l => { const c = channelsOf(l); return [...c.filter(x => !x.dead), ...c.filter(x => x.dead)]; };

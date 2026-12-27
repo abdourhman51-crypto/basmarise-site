@@ -1,5 +1,5 @@
 // The guide: what hurts this clinic seen from its own side, where this message should lead, and what to ask. The owner writes the words.
-import { adsLibUrl, contactsOf, giftOf, guessReply, hooksOf, noticeOf, isDZ, isJO, toJO, num, careOf, linesOf, url } from './lib.js';
+import { adsLibUrl, contactsOf, giftOf, talkOf, hooksOf, noticeOf, isDZ, isJO, toJO, num, careOf, linesOf, url } from './lib.js';
 
 // key: [what happens to them, what it costs, money / time / effort, do they know, what we want to hear them say]
 const GIFT = {
@@ -60,12 +60,23 @@ const REPLY = {
   num: { mean: 'مقلق من وين جبت الرقم', aim: 'يرتاح', say: ['قول الصح: الرقم منشور في الأنترنت', 'قول علاش راسلتو في سطر', 'إذا ما يحبش، تحبس'], avoid: 'ما تبررش بزاف' },
   where: { mean: 'يحوس يعرف إذا أنت حقيقي وقريب', aim: 'يعرف بلي البعد ماشي مشكل', say: ['قول بلي تخدم عن بعد', 'ارجع لوضعو بسؤال'], avoid: 'ما تكذبش على البلاصة' },
   no: { mean: 'قال لا', aim: 'تخرج بأدب', say: ['اشكرو على الصراحة', 'سطر واحد ويكفي'], avoid: 'ما تحاولش تقنعو' },
+  when: { mean: 'قبل المكالمة، مازال النهار والساعة', aim: 'الموعد يتثبت', say: ['اعطيه زوج أوقات يختار منهم'], avoid: 'ما تعاودش تشرح، راه قبل' },
+  phone: { mean: 'عطاك الرقم', aim: 'يعرف بلي الموعد مأكد', say: ['قول سجلت الرقم', 'أكد بلي تعيطلو في الموعد'], avoid: 'ما تزيد حتى سؤال' },
+  empty: { mean: 'قال بلي عندو مواعيد فارغة', aim: 'يقبل مكالمة قصيرة', say: ['عاود كلامو', 'اقترح 20 دقيقة وزوج أوقات'], avoid: 'ما توعدوش برقم' },
+  care: { mean: 'قالك واش من علاج يهمو', aim: 'يقبل مكالمة على هاذ العلاج برك', say: ['عاود اسم العلاج', 'اقترح 20 دقيقة وزوج أوقات'], avoid: 'ما تهدرش على خدمات أخرى' },
+  timing: { mean: 'يهمو، غير الوقت ماشي مناسب', aim: 'يعطيك وقت ترجعلو فيه', say: ['اسألو وقتاش ترجعلو'], avoid: 'ما تعاودش العرض' },
+  count: { mean: 'قالك شحال يحب، مهتم بصح', aim: 'يقبل المكالمة باش ياخذ السعر', say: ['قول وضحت', 'اقترح 20 دقيقة يخرج منها برقم'], avoid: 'ما تعطيش سعر من راسك' },
+  price2: { mean: 'عاود سقساك على السعر، يهمو بصح', aim: 'يعطيك العدد اللي يحبو', say: ['قول عندو الحق يسقسي', 'اسألو شحال من مريض يحب في الشهر'], avoid: 'ما تعاودش نفس الجواب تاع المرة اللي فاتت' },
+  go: { mean: 'الهدرة وصلت للمكالمة', aim: 'يختار نهار', say: ['ذكرو بحاجة قالها هو', 'اقترح غدوة ولا بعد غدوة'], avoid: 'ما تعاودش الشرح' },
+  soft: { mean: 'المكالمة ما جبداتوش', aim: 'تبقى الهدرة مفتوحة', say: ['قول ما تحبش تضغط', 'اقترح الفكرة مكتوبة'], avoid: 'ما تطلبش المكالمة مرة ثالثة' },
+  written: { mean: 'يحب يقرا الفكرة', aim: 'يقولك واش ناقصو', say: ['ابعث الفكرة في سطور قصار', 'اسألو واش من وحدة ناقصة'], avoid: 'بلا سعر وبلا ملف' },
+  rest: { mean: 'درت اللي عليك', aim: 'تخرج بأدب والباب مفتوح', say: ['اشكرو على وقتو'], avoid: 'ما تزيدش تلح' },
   '': { mean: 'اقرا كلامو مليح، ما قدرناش نفهموه وحدنا', aim: 'يهدر كثر على وضعو', say: ['جاوب على واش قال بالضبط', 'اسأل سؤال واحد على كلامو'], avoid: 'ما تبدلش الموضوع' },
 };
 const WARM = { aim: 'ترجع الهدرة من وين حبست', say: ['ذكرو بآخر حاجة قالها هو', 'اسألو إذا مازال نفس المشكل'], avoid: 'ما تقولش «علاش ما جاوبتنيش»' };
 
 export function guideOf(kind, l) {
-  const p = problemOf(l), ad = num(l.ads) > 0, care = careOf(l), means = kind === 'reply' ? guessReply(l.replyText, l) || '' : '';
+  const p = problemOf(l), ad = num(l.ads) > 0, care = careOf(l), means = kind === 'reply' ? talkOf(l).key : '';
   const base = kind === 'reply' ? REPLY[means] || REPLY[''] : kind === 'follow' ? FOLLOW[Math.min(num(l.fu), 2)] : kind === 'warm' ? WARM : NEW;
   const say = [...base.say]; let ask = '';
   if (kind === 'new') {

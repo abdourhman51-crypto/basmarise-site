@@ -46,6 +46,8 @@ const FIELDS = {
     'dead', 'lang', 'fuAt', 'nudge', 'callAt', 'said', 'ctAt',
     // WhatsApp: waOk = the number we have proof for, waNo = numbers that are not on WhatsApp, waAt = when we looked (whatsapp.js)
     'waOk', 'waNo', 'waAt',
+    // chat = the whole talk, JSON [['u' us | 't' them, text, day]…], so that an answer knows what was said before
+    'chat',
     // booked on the site: from = the channel, fromVia = the video, fromFirst = the channel they first came by, fromSaid = they told us (sources.js)
     'from', 'fromVia', 'fromFirst', 'fromSaid'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],
@@ -54,10 +56,10 @@ const FIELDS = {
   payments: ['client', 'month', 'paid'],
   patients: ['client', 'name', 'phone', 'service', 'source', 'stage', 'appt', 'notes'],
   outreach: ['date', 'count', 'followups', 'replies', 'price', 'later', 'calls', 'emails', 'wa', 'ig', 'ms', 'sms', 'tel', 'web'], // emails = sent by email; wa, ig… = sent on that channel
-  settings: ['name', 'start', 'meet', 'goal', 'market', 'total', 'tz'], // total = messages a day (new + follow-ups), tz = the owner's clock, minutes ahead of UTC
+  settings: ['name', 'start', 'meet', 'goal', 'market', 'total', 'daily', 'tz'], // total = messages a day (new + follow-ups), tz = the owner's clock, minutes ahead of UTC
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
-const LONG = { siteCheck: 1500, adCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 10000, notes: 4000 };
+const LONG = { siteCheck: 1500, adCheck: 1500, adText: 1500, audit: 8000, ai: 16000, aiReply: 10000, notes: 4000, chat: 9000 };
 
 function body(req) {
   let b = req.body;
@@ -290,7 +292,7 @@ async function act(req, res, { a, c, machine, me }) {
       // a WhatsApp number typed by the owner is taken as it is
       const typed = c === 'leads' && !machine && 'whatsapp' in inRow ? (C.phone(r.whatsapp, C.countryOf(r)) || {}).digits || '' : null;
       if (me && c === 'leads') { r.market = C.JO_MARKET; r.lang = ''; }
-      if (me && c === 'settings') { r.market = C.JO_MARKET; r.name = r.name || me.name; r.total = String(Math.min(100, Number(r.total) || 50)); }
+      if (me && c === 'settings') { r.market = C.JO_MARKET; r.name = r.name || me.name; r.total = r.daily = String(Math.min(100, Number(r.daily || r.total) || 50)); }
       if (typed !== null) { r.waOk = typed; if (typed) { r.waNo = C.noWa(r).filter(n => n !== typed).join(','); r.dead = C.deadOf(r).filter(k => k !== 'wa').join(','); } }
       if (c === 'leads' && ['adText', 'adCta', 'siteCheck', 'adsSince'].some(k => k in inRow)) withAdCheck(r);
       r.updated = now;

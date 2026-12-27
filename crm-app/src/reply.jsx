@@ -35,7 +35,7 @@ export default function ReplySheet({ open, onClose, lead }) {
         </div>
       ) : (
         <div className="space-y-4">
-          <Field label="واش كتبولك" hint="الصق كلامهم كيما هو، ومنو نختارولك الجواب"><Textarea rows={4} value={text} onChange={e => setText(e.target.value)} /></Field>
+          <Field label="واش كتبولك" hint="الصق كلامهم كيما هو. وتقدر تعلم على الهدرة كامل في واتساب وتنسخها هنا"><Textarea rows={4} value={text} onChange={e => setText(e.target.value)} /></Field>
           <div><div className="mb-1.5 text-sm font-bold">وين ردو</div><div className="flex flex-wrap gap-2">{(ways.length ? ways : [{ k: 'wa', label: CH.wa.label }]).map(w => <Chip key={w.k} selected={on === w.k} onClick={() => setCh(w.k)}>{w.label}</Chip>)}</div></div>
           <Button size="lg" className="w-full" onClick={done}><MessageCircle className="size-5" />شوفلي واش نجاوب</Button>
         </div>
