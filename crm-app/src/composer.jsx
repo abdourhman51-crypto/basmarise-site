@@ -6,14 +6,14 @@ import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
   CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, isJO, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion,
-  plain, talkOf, today, usageOf, when, wrongDialect, addDays, atHour,
+  plain, stepOf, talkOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
 import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, targetOf } from './channels.jsx';
 import { AskSent, WaCheck } from './ask.jsx';
 import { Outcomes, PutOff } from './steps.jsx';
 import { Guide, useDraft, useMode } from './guide.jsx';
-import { tipsOn } from './coach.js';
+import { guideOf, tipsOn } from './coach.js';
 import { AdsBadge, AdText } from './ads.jsx';
 import { Badge, Button, Card, Input, Sheet, Textarea, useToast } from './ui.jsx';
 
@@ -51,6 +51,21 @@ function Head({ lead, kind }) {
 const Said = ({ title, children }) => children ? (
   <div className="max-w-[90%] self-end rounded-2xl rounded-es-md bg-white px-3.5 py-2.5 shadow-soft"><div className="mb-0.5 text-xs font-bold text-muted">{title}</div><p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{children}</p></div>
 ) : null;
+
+// Where this message stands in the script, and what it is for. Nothing is shown for an answer outside the steps except what they meant.
+function Step({ text, mean }) {
+  const s = stepOf(text); if (!s && !mean) return null;
+  return (
+    <section data-testid="step" className="flex flex-col gap-2 rounded-2xl border border-navy/10 bg-white p-4">
+      {mean && <p className="leading-relaxed"><b>واش راهو يقول: </b>{mean}</p>}
+      {s && <>
+        <div className="flex gap-1.5" aria-hidden="true">{Array.from({ length: s.of }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < s.n ? 'bg-teal' : 'bg-navy/10'}`} />)}</div>
+        <p className="leading-relaxed"><b>الخطوة {s.n} من {s.of}، {s.name}: </b>{s.aim}</p>
+      </>}
+      <Link to="/script" className="-my-1 inline-flex min-h-11 items-center self-start text-sm font-bold text-brand underline">شوف السكريبت كامل</Link>
+    </section>
+  );
+}
 
 // The whole talk, and what it already told us: the answer below is chosen from all of it.
 const KNOWN = { care: 'يحبو مرضى على ', asks: 'يسقسيو على السعر وما يحجزوش', empty: 'عندهم مواعيد فارغة', full: 'مواعيدهم معمرة', have: 'عندهم اللي متكفل', friends: 'مرضاهم بالمعارف', net: 'مرضاهم من الأنترنت', price: 'سقساو على السعر' };
@@ -175,6 +190,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           </div>
         )}
 
+        {['new', 'reply', 'warm'].includes(kind) && found.text && <Step text={found.text} mean={kind === 'reply' && !guided ? guideOf('reply', lead).mean : ''} />}
         {guided && !confirmed && <Guide lead={lead} kind={kind} />}
         {!confirmed && (
           <Card className="!p-0">

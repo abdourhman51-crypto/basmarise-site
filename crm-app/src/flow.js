@@ -100,7 +100,7 @@ export function optionsFor(kind, l, { version, name } = {}) {
     const v = [version, l.version].find(x => OURS.includes(x)) || '1', other = { 1: 'سؤال: تستقبلو مرضى جدد؟', 2: 'سؤال: منين يجيوكم المرضى؟', 3: 'تقترح عليهم الفكرة' };
     return uniq([
       say({ version: v }, 'المقترحة'),
-      ...OURS.filter(x => x !== v).map(x => say({ version: x }, other[x])),
+      ...OURS.filter(x => x !== v && x !== '3').map(x => say({ version: x }, other[x])),
       ...lines.slice(1, 5).map(x => say({ version: v, line: x.line }, x.source ? 'من ' + x.source : '')),
     ]);
   }
@@ -111,7 +111,8 @@ export function optionsFor(kind, l, { version, name } = {}) {
   if (kind === 'reply') {
     const r = replyDoc(l), dz = isDZ(l), ok = x => x && dialectOk(x, dz);
     const ai = [text(r.draft), ...(Array.isArray(r.alts) ? r.alts : []).map(text)].map(human).filter(ok).map((x, i) => ({ text: x, note: i ? 'زاوية أخرى' : 'المقترح', ai: true }));
-    return uniq([...ai, ...quickReplies(l).map(q => ({ text: q.text, note: q.when, kind: q.kind }))]);
+    const own = quickReplies(l).map(q => ({ text: q.text, note: q.when, kind: q.kind })), sure = own[0] && own[0].kind !== 'unsure';
+    return uniq(sure ? [own[0], ...ai, ...own.slice(1)] : [...ai, ...own]); // the script first; the AI only when the script does not know the answer
   }
   return uniq([{ text: buildNudge(l), note: 'المقترحة' }, ...(kind === 'warm' ? [{ ...l, later: '', nudge: '' }, { ...l, later: '', nudge: '1' }].map(x => ({ text: buildNudge(x), note: 'بكلام آخر' })) : [])]);
 }

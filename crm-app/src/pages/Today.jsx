@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply, Compass } from '../icons.jsx';
+import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply, Compass, MessageSquareText } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { capsFor, CALL, OFFER, WON, cnt, gotReply, num, usageOf } from '../lib.js';
 import { dayRow, doneOf, target } from '../flow.js';
@@ -34,7 +34,7 @@ function Path({ leads }) {
   const steps = [['بعثنالهم', sent.length], ['ردو', got], ['وصلو لمكالمة', calls], ['زبائن', won]];
   const say = !sent.length ? 'ابعث أول الرسائل ومن هنا تشوف وين وصلت'
     : !got ? `بعثت لـ ${cnt(sent.length, 'clinic')} ومازال ما رد حتى واحد. المتابعة هي اللي تجيب بزاف ردود، ما تفوتهاش`
-    : !calls ? `ردو ${got} من ${sent.length}. الهدف دروك: كل رد يولي مكالمة 20 دقيقة`
+    : !calls ? `ردو ${got} من ${sent.length}. الهدف دروك: كل رد يولي مكالمة 10 دقايق`
     : !won ? `وصلت ${cnt(calls, 'call')}. راك قريب من الزبون الأول` : won === 1 ? 'الزبون الأول راه عندك، برافو. الثاني يجي بنفس الطريقة' : `عندك ${won} زبائن من ${cnt(sent.length, 'clinic')}`;
   return (
     <Card className="flex flex-col gap-3">
@@ -98,6 +98,7 @@ export default function Today() {
         {n.warm > 0 && <Row icon={Flame} tone="bg-amber-50 text-amber-700" title="جاوبونا من قبل وسكتو" hint="هادو أقرب ناس لمكالمة" count={n.warm} to="/focus/warm" />}
         <Row icon={RefreshCw} tone="bg-blue/10 text-blue" title="متابعات اليوم" hint="بعثنالهم وما ردوش" count={n.follow} to="/focus/follow" />
         <Row icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="عيادات جداد، الرسالة مكتوبة" count={n.ready} to="/focus/send" />
+        <Link to="/script" className="flex min-h-14 items-center gap-3 px-4 font-bold"><MessageSquareText className="size-5 text-brand" /><span className="flex-1">السكريبت: واش نقول وكيفاش نجاوب</span><ChevronLeft className="size-5 text-muted" /></Link>
       </Card>
 
       {!JO && <AutoMail />}
