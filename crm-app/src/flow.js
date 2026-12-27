@@ -6,7 +6,7 @@ import {
 
 export const dayRow = (outreach, t = today()) => outreach.find(o => o.date === t) || {};
 export const target = dailyOf; // messages a day, first ones and follow-ups together
-export const doneOf = d => num(d.count) + num(d.followups);
+export const doneOf = d => Math.max(0, num(d.count) + num(d.followups) - num(d.auto)); // what left by itself (automatic email) is not the owner's work
 // kinds that are messages we start (they count in the day's target)
 export const COUNTED = ['warm', 'follow', 'new'];
 export const MODE_KINDS = { go: ['reply', 'call', 'warm', 'follow', 'new'], send: ['new'], follow: ['follow'], reply: ['reply'], warm: ['warm'], call: ['call'] };

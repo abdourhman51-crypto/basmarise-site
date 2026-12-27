@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Watch } from './mail.jsx';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from './api.js';
 import { StoreProvider, useStore } from './store.jsx';
@@ -73,7 +74,7 @@ export default function App() {
   return (
     <ToastProvider>
       <StoreProvider>
-        <Notices /><PendingAsk />{JO && <InstallAsk />}
+        <Notices /><PendingAsk />{!JO && <Watch />}{JO && <InstallAsk />}
         <Routes>
           <Route path="/focus/:mode" element={<Focus />} />
           <Route path="/focus/:mode/:id" element={<Focus />} />

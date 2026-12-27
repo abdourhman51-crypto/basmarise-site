@@ -8,6 +8,7 @@ import { Channels } from '../channels.jsx';
 import Supply from '../supply.jsx';
 import { Flag, Walker } from '../toon.jsx';
 import Ways from '../ways.jsx';
+import { Answers, AutoMail } from '../mail.jsx';
 import ReplySheet from '../reply.jsx';
 import { Card, ProgressBar, Spinner } from '../ui.jsx';
 import { ThemeButton } from '../theme.jsx';
@@ -85,18 +86,21 @@ export default function Today() {
         <p className="mt-4 text-center text-sm text-white/75">{all ? inside : 'ما كان والو يستنى دروك'}</p>
       </section>
 
+      {JO ? (
       <button onClick={() => setReply(true)} className="flex min-h-14 items-center gap-3 rounded-2xl border border-violet/25 bg-violet/8 px-4 text-start font-bold text-violet transition active:scale-[.98]">
         <MessageSquareReply className="size-5" /><span className="flex-1">رد عليا واحد</span><ChevronLeft className="size-5" />
       </button>
+      ) : <Answers list={due.replies} waited={waited} other={() => setReply(true)} />}
 
       <Card className="divide-y divide-navy/5 overflow-hidden !p-0">
-        {n.replies > 0 && <Row icon={MessageCircle} tone="bg-violet/10 text-violet" title="ردود تستنى" hint={oldest?.replyAt ? `أقدم واحد ${waited(oldest.replyAt)}، جاوب بكري` : 'جاوب عليهم الأوائل'} count={n.replies} to="/focus/reply" />}
+        {JO && n.replies > 0 && <Row icon={MessageCircle} tone="bg-violet/10 text-violet" title="ردود تستنى" hint={oldest?.replyAt ? `أقدم واحد ${waited(oldest.replyAt)}، جاوب بكري` : 'جاوب عليهم الأوائل'} count={n.replies} to="/focus/reply" />}
         {n.calls > 0 && <Row icon={Phone} tone="bg-amber-50 text-amber-700" title="مواعيد مكالمات" hint="أكد الموعد وسجل واش صرا" count={n.calls} to="/focus/call" />}
         {n.warm > 0 && <Row icon={Flame} tone="bg-amber-50 text-amber-700" title="جاوبونا من قبل وسكتو" hint="هادو أقرب ناس لمكالمة" count={n.warm} to="/focus/warm" />}
         <Row icon={RefreshCw} tone="bg-blue/10 text-blue" title="متابعات اليوم" hint="بعثنالهم وما ردوش" count={n.follow} to="/focus/follow" />
         <Row icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="عيادات جداد، الرسالة مكتوبة" count={n.ready} to="/focus/send" />
       </Card>
 
+      {!JO && <AutoMail />}
       {!JO && <Ways leads={leads} />}
       <Supply />
       <Path leads={leads} />

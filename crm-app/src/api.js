@@ -25,4 +25,5 @@ export const research = (ids, opts = {}) => api('research', { body: { ids, ...op
 // Finds how to reach clinics: their own websites, then the number they really use on WhatsApp (runs after the answer).
 // force = one clinic, now, its Facebook page first.
 export const contacts = (ids, opts = {}) => api('contacts', { body: { ids, ...opts } });
+export const mail = body => api('mail', body ? { body } : {});
 export const sendEmail = body => api('email', { body });

@@ -611,6 +611,7 @@ function whenOf(text, t = today()) {
 // Appointments are kept in the clinic's own time (it is what we write to them). The owner also needs the hour on their own clock:
 // 16:00 in Riyadh is 14:00 in Algiers. tz = minutes ahead of UTC on the owner's side.
 const CLOCK = { DZ: 60, JO: 180, SA: 180, KW: 180, QA: 180, BH: 180, AE: 240, OM: 240 };
+const clockOf = l => CLOCK[countryOf(l)] ?? (isDZ(l) ? 60 : 180);
 const hourOf = l => (String((l && l.callAt) || '').match(/\d{2}:\d{2}/) || [''])[0];
 function ownHour(l, hm = hourOf(l), tz = -new Date().getTimezoneOffset()) {
   const m = /^(\d{2}):(\d{2})$/.exec(hm || ''), there = CLOCK[countryOf(l)];
@@ -960,6 +961,6 @@ module.exports = {
   DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
-  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, chatOf, addChat, threadOf, talkOf, dailyOf, asleep, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
+  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, chatOf, addChat, threadOf, talkOf, dailyOf, asleep, clockOf, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

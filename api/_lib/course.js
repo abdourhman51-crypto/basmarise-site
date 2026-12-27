@@ -78,42 +78,48 @@ async function findClinic(test) {
 const forget = () => { index = null; clock = {}; };
 
 // A message from the clinic: it moves to "replied" and counts once. A shop's automatic answer is only noted.
-async function inbound({ instagram, email, whatsapp, text, channel, conversationId }) {
+// at = when it was written. The same message can come twice (two watchers, a retry, the mailbox read again): the second changes nothing.
+const seen = (l, me, text, at) => !!at && C.chatOf(l).some(x => x.me === me && x.text.slice(0, 250).trim() === text.slice(0, 250).trim()) && (Date.now() - Date.parse(at) > 10 * 6e4 || (me ? l.said === text : l.replyAt >= at));
+async function inbound({ instagram, email, whatsapp, text, channel, conversationId, at: wrote }) {
   const ig = instagram ? handle(instagram) : '', em = String(email || '').trim().toLowerCase(), wa = String(whatsapp || '').replace(/\D/g, '');
   if (!ig && !em && wa.length < 8) throw new Error('need instagram, email or whatsapp');
   const hit = await findClinic(l => (ig && handle(l.instagram) === ig) || (em && String(l.email).toLowerCase() === em) || (wa && C.samePhone(l, wa)));
   if (!hit) return { matched: false, lead: null };
-  const day = await dayNow(), at = new Date().toISOString(), said = cut(text, 2000), ch = wa ? 'wa' : ig ? 'ig' : 'em';
-  let field = '', auto = false;
+  const day = await dayNow(), at = new Date().toISOString(), when = Date.parse(wrote) && wrote < at ? wrote : at, said = cut(text, 2000), ch = wa ? 'wa' : ig ? 'ig' : 'em';
+  let field = '', auto = false, old = false;
   const lead = await updateOne('leads', hit.id, r => {
+    if ((old = seen(r, false, said, wrote))) return r;
     const st = r.stage || C.NEW, only = C.isAutoReply(said) ? 'رد تلقائي' : st === C.LOST && (C.isThanks(said) || (r.replyAt && !r.next && C.guessReply(said, r) === 'no')) ? 'رد' : ''; // a goodbye, or a second "no"
     auto = !!only; field = '';
     const next = only ? { ...r, notes: [r.notes, `${day}: ${only} (${channel || C.CH[ch].label}): ${said.slice(0, 160)}`].filter(Boolean).join('\n').slice(-3800) }
-      : (x => { field = x.field; return x.row; })(C.applyMark(r, { what: 'replied', day, at, text: said || 'بعثو صورة ولا صوت', ch, wa }));
+      : (x => { field = x.field; return x.row; })(C.applyMark(r, { what: 'replied', day, at: when, text: said || 'بعثو صورة ولا صوت', ch, wa }));
     if (conversationId) next.dm = cut(conversationId, 80);
     return { ...next, updated: at };
   });
   if (!lead) return { matched: false, lead: null };
+  if (old) return { matched: true, auto: false, old, lead };
   if (field) await bumpDay(day, { [field]: 1 });
   return { matched: true, auto, lead };
 }
 
 // A message we typed on the phone (seen by Zernio). It does what the app's button would have done; when the button was
 // already pressed this changes nothing, so no message is ever counted twice.
-async function outbound({ whatsapp, text }) {
+async function outbound({ whatsapp, text, at }) {
   const wa = String(whatsapp || '').replace(/\D/g, '');
   if (wa.length < 8) throw new Error('need whatsapp');
   const hit = await findClinic(l => C.samePhone(l, wa));
   if (!hit) return { matched: false, firstSend: false, lead: null };
   const day = await dayNow(), said = cut(text, 900);
-  let out = { field: '' };
+  let out = { field: '' }, old = false;
   const lead = await updateOne('leads', hit.id, r => {
+    if ((old = seen(r, true, said, at))) { out = { field: '' }; return r; }
     const st = r.stage || C.NEW, due = (!r.next || r.next <= day) && !(r.fuAt >= day), waits = C.repliesWaiting([r]).length > 0;
     const what = st === C.NEW ? 'sent' : st === C.SENT ? (due ? 'follow' : '') : waits ? 'answered' : [C.REPLIED, C.OFFER].includes(st) && due && !(r.later > day) && r.lastTouch !== day ? 'nudge' : '';
     out = what ? C.applyMark(r, { what, day, ch: 'wa', said, wa }) : { row: { ...r, lastTouch: day, waOk: wa, ...(said ? { said, chat: C.addChat(r, true, said, day) } : {}) }, field: '' };
     return { ...out.row, updated: new Date().toISOString() };
   });
   if (!lead) return { matched: false, firstSend: false, lead: null };
+  if (old) return { matched: true, firstSend: false, old, lead };
   if (out.field) await bumpDay(day, counter(out.field, 'wa', 1));
   return { matched: true, firstSend: out.field === 'count', lead };
 }
@@ -124,7 +130,7 @@ async function brief() {
   const t = dayIn(set), d = days.find(x => x.date === t) || {}, replies = C.repliesWaiting(leads);
   const names = list => list.map(l => l.business).filter(Boolean), target = C.dailyOf(set);
   return {
-    date: t, name: C.myName(set.name), target, done: n(d.count) + n(d.followups),
+    date: t, name: C.myName(set.name), target, done: Math.max(0, n(d.count) + n(d.followups) - n(d.auto)),
     today: { count: n(d.count), followups: n(d.followups), replies: n(d.replies), later: n(d.later), calls: n(d.calls), by: C.usageOf(d) },
     replies: replies.map(l => ({ id: l.id, business: l.business, replyAt: l.replyAt || '', replyType: l.replyType || '' })),
     late: names(replies.filter(l => l.replyAt && Date.now() - Date.parse(l.replyAt) > 3600e3)),

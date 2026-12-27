@@ -87,9 +87,9 @@ export function StoreProvider({ children }) {
     const go = () => {
       if (document.visibilityState !== 'visible') return;
       setDay(today());
-      if (Date.now() - lastSync.current > (pending ? 15e3 : 6e4)) sync().catch(() => { /* next time */ });
+      if (Date.now() - lastSync.current > (pending ? 15e3 : 25e3)) sync().catch(() => { /* next time */ });
     };
-    const t = setInterval(go, pending ? 16e3 : 3e4);
+    const t = setInterval(go, pending ? 16e3 : 2e4);
     document.addEventListener('visibilitychange', go);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', go); };
   }, [loading, pending, sync]);

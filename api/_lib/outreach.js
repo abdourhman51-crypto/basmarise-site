@@ -97,7 +97,7 @@ async function sendEmail({ to, subject, text }) {
   const port = Number(process.env.SMTP_PORT || 465);
   const t = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'mail.spacemail.com', port, secure: port === 465, auth: { user: SMTP_USER, pass: SMTP_PASS } });
   const from = `"${process.env.SMTP_FROM_NAME || 'BasmaRise'}" <${SMTP_USER}>`;
-  const info = await t.sendMail({ from, to, subject, text, replyTo: SMTP_USER });
+  const info = await t.sendMail({ from, to, subject, text, replyTo: SMTP_USER, headers: { 'List-Unsubscribe': `<mailto:${SMTP_USER}?subject=stop>` } });
   return info.messageId;
 }
 

@@ -22,6 +22,7 @@ const adcheck = require('./_lib/adcheck');
 const whatsapp = require('./_lib/whatsapp');
 const partner = require('./_lib/partner');
 const pulse = require('./_lib/pulse');
+const mailer = require('./_lib/mailer'), wahook = require('./_lib/wahook');
 // adCheck = facts about the running ad (hook, offer, call to action, copy, destination), rebuilt whenever its inputs change
 const withAdCheck = r => { try { r.adCheck = clean(adcheck.facts(r), 1500); } catch (e) {} return r; };
 // keep working after the answer is sent (Apify's webhook must get its answer fast, or it retries)
@@ -57,7 +58,7 @@ const FIELDS = {
   tasks: ['title', 'client', 'owner', 'due', 'status'],
   payments: ['client', 'month', 'paid'],
   patients: ['client', 'name', 'phone', 'service', 'source', 'stage', 'appt', 'notes'],
-  outreach: ['date', 'count', 'followups', 'replies', 'price', 'later', 'calls', 'emails', 'wa', 'ig', 'ms', 'sms', 'tel', 'web'], // emails = sent by email; wa, ig… = sent on that channel
+  outreach: ['date', 'count', 'followups', 'replies', 'price', 'later', 'calls', 'emails', 'auto', 'wa', 'ig', 'ms', 'sms', 'tel', 'web'], // emails = sent by email; auto = those sent by mailer.js alone; wa, ig… = sent on that channel
   settings: ['name', 'start', 'meet', 'goal', 'market', 'total', 'daily', 'tz'], // total = messages a day (new + follow-ups), tz = the owner's clock, minutes ahead of UTC
 };
 const clean = (v, max = 2000) => typeof v === 'boolean' ? v : String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
@@ -196,7 +197,7 @@ async function emailLead(b) {
   if (!String(b.subject || '').trim() || String(b.text || '').trim().length < 20) throw new Error('الموضوع والرسالة لازم يكونو مكتوبين');
   if (lead.lastTouch === day && b.what !== 'answered') throw new Error('راسلت هاذ العيادة اليوم من بلاصة أخرى. خليها لغدوة');
   try { await out.sendEmail({ to, subject: clean(b.subject, 200), text: String(b.text).slice(0, 4000) }); }
-  catch (e) { throw new Error('الإيميل ما راحش: ' + String(e.message || e).slice(0, 160)); }
+  catch (e) { throw Object.assign(new Error('الإيميل ما راحش: ' + String(e.message || e).slice(0, 160)), { code5: e.responseCode }); }
   // the email has left: a failure to record it must not make the app send it again
   const what = ['sent', 'follow', 'nudge', 'answered'].includes(b.what) ? b.what : 'sent';
   try { return { sent: true, ...(await course.mark({ ...b, what, ch: 'em', text: '', said: b.said || b.text })) }; }
@@ -269,6 +270,7 @@ async function act(req, res, { a, c, machine, me }) {
     const { leads, skipped } = out.normalisePlaces(r.items, city ? new RegExp(city === 'Riyadh' ? 'Riyadh|الرياض' : city, 'i') : null);
     return res.json({ ok: true, status: r.status, found: r.items.length, skipped, ...(await importLeads(leads)) });
   }
+  if (a === 'mail') return res.json({ ok: true, ...(req.method !== 'POST' ? await mailer.status() : body(req).do === 'step' ? await mailer.step(emailLead) : await mailer.turn(!!body(req).on)) });
   if (a === 'email' && req.method === 'POST') return res.json({ ok: true, ...(await emailLead(body(req))) });
   if (a === 'mark' && req.method === 'POST') return res.json({ ok: true, ...(await course.mark(body(req))) });
   if (a === 'unmark' && req.method === 'POST') return res.json({ ok: true, ...(await course.unmark(body(req))) });
@@ -337,6 +339,8 @@ module.exports = async (req, res) => {
     }
     if (req.headers['x-space'] === 'jo') return await partnerAct(req, res, a, c);
     if (a === 'researchdone' && req.method === 'POST') return res.json({ ok: true, ...(await researchDone(req.query, body(req))) });
+    if (a === 'wahook' && req.method === 'POST') return wahook.ok(req.query.k) ? res.json({ ok: true, ...(await as('', () => wahook.hook(body(req)))) }) : res.status(404).json({ ok: false });
+    if (a === 'tick') later(as('', () => mailer.box()).catch(e => console.error('mailbox', e.message)));
     if (a === 'nudge' || a === 'tick') { later(pulse.sync({ posts: a === 'tick' })); return res.json({ ok: true }); }
     if (a === 'login' && req.method === 'POST') {
       return auth.login(req, res, body(req).password) ? res.json({ ok: true }) : res.status(401).json({ ok: false });
@@ -352,3 +356,4 @@ module.exports = async (req, res) => {
     return res.status(e.status || 500).json({ ok: false, error: /storage is not connected/.test(e.message) ? 'مخزن البيانات مازال مش مربوط' : /[\u0600-\u06FF]|Apify|n8n/.test(e.message) ? e.message : 'خطأ في السيرفر' });
   }
 };
+module.exports.emailLead = emailLead; // for the checks
