@@ -86,7 +86,7 @@ async function inbound({ instagram, email, whatsapp, text, channel, conversation
   const day = await dayNow(), at = new Date().toISOString(), said = cut(text, 2000), ch = wa ? 'wa' : ig ? 'ig' : 'em';
   let field = '', auto = false;
   const lead = await updateOne('leads', hit.id, r => {
-    const st = r.stage || C.NEW, only = C.isAutoReply(said) ? 'رد تلقائي' : st === C.LOST && (C.isThanks(said) || (r.replyAt && !r.next && C.guessReply(said) === 'no')) ? 'رد' : ''; // a goodbye, or a second "no"
+    const st = r.stage || C.NEW, only = C.isAutoReply(said) ? 'رد تلقائي' : st === C.LOST && (C.isThanks(said) || (r.replyAt && !r.next && C.guessReply(said, r) === 'no')) ? 'رد' : ''; // a goodbye, or a second "no"
     auto = !!only; field = '';
     const next = only ? { ...r, notes: [r.notes, `${day}: ${only} (${channel || C.CH[ch].label}): ${said.slice(0, 160)}`].filter(Boolean).join('\n').slice(-3800) }
       : (x => { field = x.field; return x.row; })(C.applyMark(r, { what: 'replied', day, at, text: said || 'بعثو صورة ولا صوت', ch, wa }));

@@ -72,7 +72,7 @@ export function ResearchFacts({ lead }) {
         </div>
       )}
       {!lead.mapsAt && !facts.length ? (
-        <p className="text-muted">ما بحثناش عليها في خرائط جوجل مازال. «اكتب لي الرسائل» يبحث عليها وحدو قبل ما يكتب</p>
+        <p className="text-muted">ما بحثناش عليها في خرائط جوجل مازال. «ابحث عليهم أكثر» يبحث عليها وحدو قبل ما يكتب</p>
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">

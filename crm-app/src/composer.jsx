@@ -194,6 +194,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           </div>
         )}
 
+        {kind === 'reply' && /الصورة/.test(text) && <p className="text-sm font-bold text-amber-700">الرسالة تهدر على الصورة، ابعثها معاها من هنا</p>}
         {['new', 'follow', 'reply', 'warm'].includes(kind) && <Gift lead={lead} start={guided || kind === 'reply'} />}
 
         {kind === 'reply' && r.coach && (
@@ -260,7 +261,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
             </button>
           ))}
           {!jo && (kind === 'new' || kind === 'follow') && (
-            <Button variant="ghost" loading={!!lead.aiPending} onClick={() => write('analyze')}><Sparkles className="size-5" />{lead.aiPending ? 'راه يكتب' : wrongDialect(lead) ? 'المسودة القديمة بلهجة أخرى، عاود اكتبها' : 'خلي الذكاء الاصطناعي يكتبها'}</Button>
+            <Button variant="ghost" loading={!!lead.aiPending} onClick={() => write('analyze')}><Sparkles className="size-5" />{lead.aiPending ? 'راه يكتب' : wrongDialect(lead) ? 'المسودة القديمة بلهجة أخرى، عاود اكتبها' : 'خلي الذكاء الاصطناعي يبحث عليهم'}</Button>
           )}
           {kind === 'follow' && <p className="text-sm text-muted">بعد {FU_DAYS[Math.min(num(lead.fu), 2)]} أيام من الرسالة الأولى</p>}
         </div>

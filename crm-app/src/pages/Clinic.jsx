@@ -5,7 +5,7 @@ import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
 import { ai, del, research } from '../api.js';
 import {
-  LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, versionsFor, hasDrafts, wrongDialect, adsLibUrl, adsState,
+  LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, versionsFor, wrongDialect, adsLibUrl, adsState,
   researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, isJO, reachable, pickChannel, chOf, contactsOf, waState,
 } from '../lib.js';
 import { kindOf, modeOf, optionsFor, stepsFor, waysOf } from '../flow.js';
@@ -164,10 +164,10 @@ export default function Clinic() {
           <Section icon={Contact} title="كيفاش نوصلولهم">
             {ways.length ? <Ways lead={l} /> : <p className="text-muted">ما عندنا حتى رقم ولا صفحة، زيدهم من «تعديل»</p>}
           </Section>
-          <Section icon={MessageSquareText} title="الرسائل" right={!isJO(l) && <Button variant="ghost" loading={busy || !!l.aiPending} onClick={rewrite} className="!min-h-11 !px-3 text-sm"><Sparkles className="size-4" />{hasDrafts(l) ? 'عاود اكتب' : 'اكتب لي الرسائل'}</Button>}>
+          <Section icon={MessageSquareText} title="الرسائل" right={!isJO(l) && <Button variant="ghost" loading={busy || !!l.aiPending} onClick={rewrite} className="!min-h-11 !px-3 text-sm"><Sparkles className="size-4" />ابحث عليهم أكثر</Button>}>
             {l.aiPending && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-700">راه يكتب، تبان وحدها بعد دقيقة ولا زوج</p>}
             {wrongDialect(l) && !l.aiPending && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">المسودة القديمة كانت بلهجة أخرى، ما نستعملوهاش. الرسائل اللي تحت مكتوبة باللهجة الصحيحة</p>}
-            {!versions.length ? <p className="text-muted">مازال ما عندنا حاجة صحيحة نقولوها عليهم. {isJO(l) ? 'اكتبها بيدك من صفحة الإرسال' : '«اكتب لي الرسائل» يبحث ويكتب'}</p> : (
+            {!versions.length ? <p className="text-muted">مازال ما عندنا حاجة صحيحة نقولوها عليهم. {isJO(l) ? 'اكتبها بيدك من صفحة الإرسال' : '«ابحث عليهم أكثر» يجيبها'}</p> : (
               <div className="space-y-4">
                 {versions.map(([v, m]) => (
                   <div key={v}><div className="mb-1 flex items-center justify-between"><h3 className="font-bold">رسالة {v}</h3>

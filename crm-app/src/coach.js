@@ -1,5 +1,5 @@
 // The guide: what hurts this clinic seen from its own side, where this message should lead, and what to ask. The owner writes the words.
-import { adsLibUrl, contactsOf, giftOf, guessReply, hooksOf, isDZ, isJO, toJO, num, careOf, linesOf, url } from './lib.js';
+import { adsLibUrl, contactsOf, giftOf, guessReply, hooksOf, noticeOf, isDZ, isJO, toJO, num, careOf, linesOf, url } from './lib.js';
 
 // key: [what happens to them, what it costs, money / time / effort, do they know, what we want to hear them say]
 const GIFT = {
@@ -30,23 +30,24 @@ const HOOK = {
   result: ['الإعلان يشرح الخدمة، والمريض يحوس يعرف كيفاش راح يولي', 'ناس تقرا وما تتحركش', 'دراهم', 0, '«يعجبهم بصح ما يحجزوش»'],
   old: ['نفس الإعلان من شهور والناس ملت منو', 'يخلصو كل يوم على حاجة ما بقاتش تتشاف', 'دراهم', 0, '«كان يجيب ودروك نقص»'],
 };
-const ORDER = ['down', 'empty', 'noanswer']; // these hurt more than any wording in the ad
 // What is wrong, from their side. null when we know nothing solid.
 export function problemOf(l) {
-  const g = giftOf(l), hs = hooksOf(l).filter(h => HOOK[h.key]), top = hs.find(h => ORDER.includes(h.key)), h = top || (g ? null : hs[0]);
+  const n = noticeOf(l), g = giftOf(l), hs = hooksOf(l).filter(h => HOOK[h.key]), h = n && !n.gift ? hs.find(x => x.key === n.key) : null;
   const row = h ? HOOK[h.key] : g ? GIFT[g.key] : null; if (!row) return null;
   const [see, cost, kind, knows, hear] = row;
   return { key: h ? h.key : g.key, fact: h ? h.line : g.fact, source: h ? h.source : 'مكتبة الإعلانات', see, cost, kind, knows, hear, more: hs.filter(x => x !== h && !(g && !h && x.key === g.key)).slice(0, 2).map(x => x.line) };
 }
 
 /* ---------- where this message should lead ---------- */
-const NEW = { aim: 'يجاوبك برك. ما تبيعش وما تطلبش مكالمة', say: ['السلام واسمك', 'سؤال واحد يقدر يجاوب عليه في 5 ثواني'], avoid: 'ما تشرحش الخدمة، وخلي المشكل كامل حتى يجاوب' };
+const NEW = { aim: 'يجاوبك برك. ما تبيعش وما تطلبش مكالمة', say: ['السلام', 'سؤال واحد يقدر يجاوب عليه اللي شاد التيليفون بكلمة', 'اسمك في الأخير'], avoid: 'ما تقولش واش تبيع، يعرفوها إعلان وما يجاوبوش' };
 const FOLLOW = [
-  { aim: 'يقولك وصلت', say: ['سطر واحد برك', 'اسأل إذا وصلت رسالتك'], avoid: 'ما تعاودش نفس الكلام' },
-  { aim: 'يحس بلي عندك حاجة تنفعو', say: ['قوللو المشكل بكلام بسيط', 'زيد الصورة', 'اسألو إذا على بالو بيها'], avoid: 'ما تلومهمش، أنت تنبه برك' },
-  { aim: 'يجاوب إيه ولا لا، والباب يبقى مفتوح', say: ['قول بلي هاذي آخر رسالة', 'خيرو: نسكرو ولا نرجعلك من بعد'], avoid: 'ما تبانش زعفان' },
+  { aim: 'يحس بلي عندك حاجة تنفعو', say: ['قوللو الحاجة اللي لاحظتها بكلام بسيط', 'اقترح عليه الصورة'], avoid: 'ما تسقسيش «وصلتكم رسالتي؟»، ما يجاوبوش عليها' },
+  { aim: 'يشوف المشكل بعينو', say: ['اعطيه تجربة يديرها وحدو الليلة', 'اسألو على رقم واحد: شحال طول الرد؟'], avoid: 'ما تلومهمش، أنت تنبه برك' },
+  { aim: 'يجاوب إيه ولا لا، والباب يبقى مفتوح', say: ['قول بلي هاذي آخر رسالة', 'خليه يجاوب ب 1 ولا 2'], avoid: 'ما تبانش زعفان' },
 ];
 const REPLY = {
+  waits: { mean: 'قال المشكل بلسانو: اللي يكتب في الليل يستنى', aim: 'يحس شحال هذا الشي يكلفو', say: ['اشكرو على الصراحة', 'اسألو على اللي يستناو: يرجعو ولا يسكتو؟'], avoid: 'ما تقولش المشكل فيكم' },
+  covered: { mean: 'كاين اللي يجاوب عندهم', aim: 'يهدر على اللي يصرا من بعد الرد', say: ['قول مليح', 'اسألو على اللي يسقسي على السعر: يحجز ولا يروح؟'], avoid: 'ما تعارضوش' },
   yes: { mean: 'فتحلك الباب، يحب يعرف واش لاحظت', aim: 'يقول المشكل بلسانو', say: ['اشكرو بكلمة', 'قوللو واش يصرا للمريض', 'زيد الصورة', 'اسألو سؤال واحد على النتيجة'], avoid: 'ما تطلبش المكالمة قبل ما يعترف بالمشكل' },
   got: { mean: 'قراها، ومازال ما فهمش واش تحوس', aim: 'يهدر على وضعو', say: ['قول شكون أنت في سطر', 'اسألو على نتيجة الإعلان'], avoid: 'ما تعاودش الرسالة الأولى كامل' },
   good: { mean: 'يقول راني مليح. يا إما صح، يا إما ما يحبش يهدر', aim: 'يقولك واش يحب يزيد', say: ['افرحلو', 'اسألو على علاج واحد يحب يزيد فيه'], avoid: 'ما تعارضوش. إذا معمر بصح، خليه' },
@@ -64,12 +65,12 @@ const REPLY = {
 const WARM = { aim: 'ترجع الهدرة من وين حبست', say: ['ذكرو بآخر حاجة قالها هو', 'اسألو إذا مازال نفس المشكل'], avoid: 'ما تقولش «علاش ما جاوبتنيش»' };
 
 export function guideOf(kind, l) {
-  const p = problemOf(l), ad = num(l.ads) > 0, care = careOf(l), means = kind === 'reply' ? guessReply(l.replyText) || '' : '';
+  const p = problemOf(l), ad = num(l.ads) > 0, care = careOf(l), means = kind === 'reply' ? guessReply(l.replyText, l) || '' : '';
   const base = kind === 'reply' ? REPLY[means] || REPLY[''] : kind === 'follow' ? FOLLOW[Math.min(num(l.fu), 2)] : kind === 'warm' ? WARM : NEW;
   const say = [...base.say]; let ask = '';
   if (kind === 'new') {
     const o = linesOf(l)[0]; if (o) say.splice(1, 0, `حاجة حقيقية شفتها، مثلا: ${o.line}`);
-    ask = ad ? 'على نتيجة الإعلان: يجيب مواعيد ولا غير أسئلة؟' : 'منين يجيوهم المرضى الجدد؟';
+    ask = p ? 'شكون المتكفل بالإعلان ولا بالصفحة؟' : 'اللي يكتبلهم في الليل، كاين اللي يجاوبو؟';
   } else if (['yes', 'asks', 'got', ''].includes(means) && kind === 'reply') ask = ad ? 'اللي يكتبولو من الإعلان، واش يصرا معاهم من بعد؟' : 'كاين أيام تبقى فيها مواعيد فارغة؟';
   else if (means === 'good') ask = care ? `يحب يزيد في ${care} ولا في علاج آخر؟` : 'على واش من علاج يحب مرضى كثر؟';
   if (kind === 'reply' && /[a-z]{3}/i.test(l.replyText || '') && !/[\u0621-\u064A]/.test(l.replyText || '') && isDZ(l)) say.unshift('كتبلك بالحروف اللاتينية، جاوبو بنفس الكتيبة');

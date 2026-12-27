@@ -94,11 +94,11 @@ const text = v => typeof v === 'string' ? v : (v && (v.draft || v.text)) || '';
 export function optionsFor(kind, l, { version, name } = {}) {
   if (kind === 'new') {
     const lines = linesOf(l), say = (o, note) => { const m = compose(l, { ...o, name }); return { text: m.text, note, version: m.version || o.version, line: m.line, lineSrc: (lines.find(x => x.line === m.line) || {}).source || '', ai: m.source === 'ai' }; };
-    const v = version || l.version || 'أ';
+    const can = versionsFor(l), v = [version, l.version].find(x => can.includes(x)) || can[0], other = { 1: 'سقسي شكون المتكفل', 2: 'اقترح عليهم صورة', 3: 'سؤال على الرد في الليل', 4: 'تعطيهم الملاحظة من الأول' };
     return uniq([
       say({ version: v }, 'المقترحة'),
-      ...lines.slice(1, 6).map(x => say({ version: v, line: x.line }, x.source ? 'من ' + x.source : '')),
-      ...versionsFor(l).filter(x => x !== v).map(x => say({ version: x }, x === 'د' ? 'تعطيهم الملاحظة من الأول' : 'سؤال آخر')),
+      ...can.filter(x => x !== v).map(x => say({ version: x }, other[x])),
+      ...lines.slice(1, 5).map(x => say({ version: '3', line: x.line }, x.source ? 'من ' + x.source : '')),
     ]);
   }
   if (kind === 'follow') {
@@ -117,6 +117,6 @@ export function replyDoc(l) {
   const a = parseReply(l), r = a?.result || a || {};
   return a?.at && l.replyAt && a.at < l.replyAt ? {} : r;
 }
-export const replyMeaning = l => guessReply(l.replyText);
+export const replyMeaning = l => guessReply(l.replyText, l);
 // Channels a message can go through for this clinic, live ones first.
 export const waysOf = l => { const c = channelsOf(l); return [...c.filter(x => !x.dead), ...c.filter(x => x.dead)]; };

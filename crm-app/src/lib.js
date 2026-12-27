@@ -7,7 +7,7 @@ import { toJo } from './jo-words.js';
 export const {
   DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, waState, numbersOf, noWa, fbPage, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, phone, countryOf, url,
-  human, myName, NO_SITE_CLAIM, hooksOf, giftOf, careOf, OWN, VERSIONS, versionsFor, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, hasDrafts, wrongDialect, dialectOk,
+  human, myName, NO_SITE_CLAIM, hooksOf, giftOf, noticeOf, careOf, OWN, VERSIONS, versionsFor, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, hasDrafts, wrongDialect, dialectOk,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 } = C;
 
