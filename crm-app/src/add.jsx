@@ -8,7 +8,7 @@ import { DZ_MARKET, GULF_MARKET, JO_MARKET, JO, igHandle, isDZ, isJO } from './l
 import { Button, Chip, Field, Input, Sheet, useToast } from './ui.jsx';
 
 const BLANK = { business: '', city: '', phone: '', facebook: '', instagram: '', email: '', website: '' };
-export default function AddSheet({ open, onClose }) {
+export default function AddSheet({ open, onClose, source = 'بيدي' }) {
   const { settings, sync, checkAds } = useStore(), toast = useToast(), nav = useNavigate();
   const [f, setF] = useState(BLANK), [market, setMarket] = useState(''), [busy, setBusy] = useState(false);
   const set = k => e => setF(x => ({ ...x, [k]: e.target.value })), m = JO ? JO_MARKET : market || settings.market || DZ_MARKET;
@@ -19,7 +19,7 @@ export default function AddSheet({ open, onClose }) {
     try {
       const row = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
       if (row.instagram) row.instagram = igHandle(row.instagram) || row.instagram;
-      const r = await api('import', { body: { rows: [{ ...row, market: m, source: 'بيدي' }] } }); // the server refuses a clinic we already have
+      const r = await api('import', { body: { rows: [{ ...row, market: m, source }] } }); // the server refuses a clinic we already have
       if (!r.added) { toast(JO ? 'هاذ العيادة مسجلة من قبل، ولا رقمها ماشي أردني' : 'هاذ العيادة راهي عندك من قبل', 'error'); return; }
       await sync(); const id = r.ids[0];
       checkAds([id]).catch(() => { /* can be asked again from its page */ });

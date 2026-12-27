@@ -6,6 +6,7 @@ import { capsFor, CALL, OFFER, WON, cnt, gotReply, num, usageOf } from '../lib.j
 import { dayRow, doneOf, target } from '../flow.js';
 import { Channels } from '../channels.jsx';
 import Supply from '../supply.jsx';
+import Ways from '../ways.jsx';
 import ReplySheet from '../reply.jsx';
 import { Card, ProgressBar, Spinner } from '../ui.jsx';
 import { ThemeButton } from '../theme.jsx';
@@ -90,6 +91,7 @@ export default function Today() {
         <Row icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="عيادات جداد، الرسالة مكتوبة" count={n.ready} to="/focus/send" />
       </Card>
 
+      {!JO && <Ways leads={leads} />}
       <Supply />
       <Path leads={leads} />
       {done > 0 && <Card className="flex flex-col gap-3"><h2 className="text-lg font-extrabold">وين بعثت اليوم</h2><Channels use={use} caps={capsFor(outreach)} /></Card>}

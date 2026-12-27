@@ -67,4 +67,6 @@ html[data-theme=dark] :is(.text-ig) { color: #F08BBB; }
 html[data-theme=dark] :is(.text-sms) { color: #B7A9FF; }
 html[data-theme=dark] :is(.text-tel) { color: #35D6C8; }
 html[data-theme=dark] :is(.text-web) { color: #A9BCCB; }
+/* the agency platform's hero: the brand's own light on navy, the same by day and by night */
+.lux { background: radial-gradient(60% 120% at 100% 0%, rgba(34,211,197,.26), transparent 60%), radial-gradient(55% 120% at 0% 100%, rgba(124,58,237,.34), transparent 62%), linear-gradient(135deg, #0B1A2A, #10314A); }
 input[type=range] { accent-color: #12877C; }

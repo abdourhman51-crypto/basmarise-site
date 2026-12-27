@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
-import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass, Signpost } from 'lucide-react';
+import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass, Signpost, Landmark } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { Sheet, Badge } from './ui.jsx';
 import { api } from './api.js';
@@ -10,30 +10,37 @@ import { ThemeButton } from './theme.jsx';
 const NAV = {
   home: { to: '/', label: 'اليوم', icon: House, end: true }, clinics: { to: '/clinics', label: 'العيادات', icon: Building2 },
   send: { to: '/focus/go', label: 'ابعث', icon: Send, badge: 'now' }, find: { to: '/find', label: 'جيب', long: 'جيب عيادات', icon: Search },
+  agency: { to: '/agency', label: 'الوكالة', icon: Landmark },
   now: { to: '/now', label: 'وين رانا دروك', icon: Compass },
   sources: { to: '/sources', label: 'منين يجو', icon: Signpost },
   stats: { to: '/stats', label: 'الأرقام', icon: BarChart3 }, sort: { to: '/sort', label: 'فرز', icon: ListChecks, badge: 'sort' }, clients: { to: '/clients', label: 'الزبائن', icon: Users }, settings: { to: '/settings', label: 'الإعدادات', icon: Settings },
 };
-const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], MORE = [!JO && NAV.now, !JO && NAV.sources, NAV.stats, NAV.sort, !JO && NAV.clients, NAV.settings].filter(Boolean);
+const TABS = [NAV.home, NAV.clinics, NAV.send, NAV.find], WORK = [NAV.stats, NAV.sort];
+// The daily work comes first and never moves. The agency platform is the second part, under its own name.
+const PLATFORM = JO ? [] : [NAV.agency, NAV.now, NAV.sources, NAV.clients];
 const Count = ({ n, dark }) => n > 0 ? <Badge tone="teal" className={`min-w-6 justify-center ${dark ? '!bg-white/15 !text-white' : ''}`}>{n}</Badge> : null;
 
 export default function Layout() {
   const { due, sortList, error, loading, refresh } = useStore(), [more, setMore] = useState(false);
   const counts = { now: due.replies.length + due.calls.length, sort: sortList.length }; // what can't wait
   const logout = async () => { try { await api('logout', { body: {} }); } catch { /* the page reloads anyway */ } location.reload(); };
+  const side = n => (
+    <NavLink key={n.to} to={n.to} end={n.end}
+      className={({ isActive }) => `flex min-h-11 shrink-0 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${n === NAV.send ? 'bg-teal text-navy' : isActive ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/8'}`}>
+      <n.icon className="size-5" /><span className="flex-1">{n.long || n.label}</span>{n === NAV.send ? counts.now > 0 && <span className="rounded-full bg-navy px-2 text-xs text-white">{counts.now}</span> : <Count dark n={counts[n.badge]} />}
+    </NavLink>
+  );
+  const row = n => <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-5 text-brand" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} /></NavLink>;
   return (
     <div className="min-h-dvh md:flex">
       {/* desktop sidebar (right side in RTL) */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 bg-navy p-4 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 overflow-y-auto bg-navy p-4 pb-14 md:flex">
         <div className={`mt-1 flex items-center justify-between ps-3 ${JO ? 'mb-1' : 'mb-5'}`}><img src="/img/logo.webp" alt="BasmaRise" className="h-10 w-auto brightness-0 invert" /><ThemeButton className="text-white/75 hover:bg-white/8" /></div>
         {JO && <p className="mb-5 text-center text-sm font-bold text-teal">الأردن</p>}
-        {[TABS[0], ...(JO ? [] : [NAV.now]), ...TABS.slice(1), ...MORE.filter(n => n !== NAV.now)].map(n => (
-          <NavLink key={n.to} to={n.to} end={n.end}
-            className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${n === NAV.send ? 'bg-teal text-navy' : isActive ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/8'}`}>
-            <n.icon className="size-5" /><span className="flex-1">{n.long || n.label}</span>{n === NAV.send ? counts.now > 0 && <span className="rounded-full bg-navy px-2 text-xs text-white">{counts.now}</span> : <Count dark n={counts[n.badge]} />}
-          </NavLink>
-        ))}
-        <button onClick={logout} className="mt-auto flex min-h-11 items-center gap-3 rounded-2xl px-4 text-sm text-white/70 hover:bg-white/8"><LogOut className="size-4" />خروج</button>
+        {[...TABS, ...WORK].map(side)}
+        {PLATFORM.length > 0 && <><p className="mt-4 mb-1 border-t border-white/10 px-4 pt-4 text-xs font-bold text-teal">منصة الوكالة</p>{PLATFORM.map(side)}</>}
+        <div className="mt-auto pt-4">{side(NAV.settings)}</div>
+        <button onClick={logout} className="flex shrink-0 min-h-11 items-center gap-3 rounded-2xl px-4 text-sm text-white/70 hover:bg-white/8"><LogOut className="size-4" />خروج</button>
       </aside>
 
       <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8">
@@ -57,9 +64,10 @@ export default function Layout() {
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} title="المزيد">
         <div className="space-y-2">
-          {MORE.map(n => (
-            <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-5 text-brand" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} /></NavLink>
-          ))}
+          {WORK.map(row)}
+          {PLATFORM.length > 0 && <><p className="px-1 pt-3 text-sm font-bold text-muted">منصة الوكالة</p>
+            <div className="grid grid-cols-2 gap-2">{PLATFORM.map(n => <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-20 flex-col justify-between gap-2 rounded-2xl bg-white p-4 font-bold shadow-soft"><n.icon className="size-6 text-brand" />{n.label}</NavLink>)}</div><div className="h-1" /></>}
+          {row(NAV.settings)}
           <ThemeButton label className="min-h-14 w-full !justify-start !rounded-2xl bg-white px-4 text-lg font-bold shadow-soft [&>svg]:text-brand" />
           <button onClick={logout} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-muted"><LogOut className="size-5" />خروج</button>
         </div>

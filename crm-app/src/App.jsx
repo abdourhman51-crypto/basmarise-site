@@ -18,6 +18,7 @@ import Clinic from './pages/Clinic.jsx';
 import Stats from './pages/Stats.jsx';
 import Settings from './pages/Settings.jsx';
 import Now from './pages/Now.jsx';
+import Agency from './pages/Agency.jsx';
 import Sources from './pages/Sources.jsx';
 import Clients from './pages/Clients.jsx';
 
@@ -84,6 +85,7 @@ export default function App() {
             <Route path="clinic/:id" element={<Clinic />} />
             <Route path="stats" element={<Stats />} />
             <Route path="settings" element={<Settings />} />
+            {!JO && <Route path="agency" element={<Agency />} />}
             {!JO && <Route path="sources" element={<Sources />} />}
             {!JO && <Route path="now" element={<Now />} />}
             {!JO && <Route path="clients" element={<Clients />} />}

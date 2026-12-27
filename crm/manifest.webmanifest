@@ -1,7 +1,7 @@
 {
  "id": "/crm/",
- "name": "BasmaRise CRM",
- "short_name": "CRM تاعي",
+ "name": "منصة بسمة رايز",
+ "short_name": "بسمة رايز",
  "lang": "ar",
  "dir": "rtl",
  "start_url": "/crm/",
