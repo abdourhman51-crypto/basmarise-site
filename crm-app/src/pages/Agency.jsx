@@ -53,7 +53,7 @@ export default function Agency() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-        <Room to="/now" prop="content" name="المحتوى" v={s ? short(posts.reduce((a, p) => a + p.views, 0)) : wait} hint={s ? (s.sync.on ? `مشاهدة في ${posts.length} منشور` : 'القنوات مازال ما تربطوش') : 'مشاهدات'} />
+        <Room to="/now" prop="content" name="المحتوى" v={s ? short(posts.reduce((a, p) => a + p.views, 0)) : wait} hint={s ? (s.sync.on ? `مشاهدة في ${posts.length} منشور` : 'ناقص مفتاح زيرنيو باش نجيبو الأرقام') : 'مشاهدات'} />
         <Room to="/now?t=people" prop="people" name="الناس" v={s ? s.people.all : wait} hint="جاوبو في الخاص" />
         <Room to="/sources" prop="sources" name="منين يجو" v={ways.site.in} hint="حجز من الموقع" />
         <Room to="/clients" prop="clients" name="الزبائن" v={s ? s.clients : wait} hint="يخدمو معانا دروك" />

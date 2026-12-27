@@ -42,7 +42,7 @@ export default function Now() {
   const Tab = { pic: Picture, people: People, learn: Learning, road: Road }[tab];
   return (
     <div className="flex flex-col gap-4 pb-6">
-      <PageHead live prop={{ pic: 'content', people: 'people', learn: 'learn', road: 'road' }[tab]} title="وين رانا دروك" hint={saving ? 'نسجلو ونعاودو نحسبو…' : s.sync.at ? `آخر أرقام ${ago(s.sync.at)}` : s.sync.on ? 'نجيبو في الأرقام دروك…' : 'القنوات مازال ما تربطوش'}>
+      <PageHead live prop={{ pic: 'content', people: 'people', learn: 'learn', road: 'road' }[tab]} title="وين رانا دروك" hint={saving ? 'نسجلو ونعاودو نحسبو…' : s.sync.at ? `آخر أرقام ${ago(s.sync.at)}` : s.sync.on ? 'نجيبو في الأرقام دروك…' : 'ناقص مفتاح زيرنيو باش نجيبو الأرقام'}>
         <button type="button" onClick={refresh} disabled={busy || !s.sync.on} aria-label="جيب الأرقام الجديدة" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-bold text-brand shadow-soft disabled:opacity-50"><RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} /><span className="hidden sm:inline">{busy ? 'لحظة…' : 'جديد'}</span></button>
       </PageHead>
       <Seg wide value={tab} onChange={t => setQ({ t }, { replace: true })} options={TABS} label="النوافذ" />
