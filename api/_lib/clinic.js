@@ -812,6 +812,23 @@ const emailSubject = l => (isDZ(l) ? 'سؤال صغير على المرضى ال
 // An email needs a way out for the reader and a name at the end (the greeting and the name of the message itself are not repeated).
 const emailBody = (l, text, name) => { const t = String(text || ''); return `${/^(السلام عليكم|هلا|مرحبا)/.test(t) ? '' : 'السلام عليكم\n\n'}${t}\n\n${isDZ(l) ? 'إذا الموضوع ما يهمكمش قولولي وما نزيدش نبعثلكم' : 'إذا الموضوع ما يهمكم قولوا لي وما أرسل لكم مرة ثانية'}\n\n${myName(name)}\nبسمة رايز`; };
 
+// "This number is for patients, write to us at name@clinic.com": the address they gave, or ''.
+function mailAsked(t) {
+  const s = String(t || ''), m = s.match(/[\w.+-]+@[\w-]+(?:\.[a-z]{2,})+/i);
+  return m && /send|e-?mail|write|contact|reach|envoy|[ée]cri|contacte|mail|راسل|[أا]رسل|[إا]بعث|تواصل|[إا]يميل|بريد/i.test(s.replace(m[0], '')) ? m[0].toLowerCase() : '';
+}
+// The email to the management they sent us to, in the language they wrote in. Same aim as a first message: one easy question.
+const MAIL_CARE = [[/تنظيف|cleaning|d[ée]tartrage/i, 'teeth cleaning', 'le détartrage'], [/زراع|زرع|implant/i, 'dental implants', 'les implants'], [/تقويم|braces|orthodon/i, 'braces', "l'orthodontie"], [/تبييض|whitening|blanchiment/i, 'teeth whitening', 'le blanchiment'], [/ابتسام|فينير|veneer|facette/i, 'veneers', 'les facettes']];
+function mailToOffice(l, name) {
+  const t = String(l.replyText || ''), latin = (t.match(/[a-z]/gi) || []).length > (t.match(/[\u0621-\u064A]/g) || []).length, me = myName(name), ads = num(l.ads) > 0;
+  const care = MAIL_CARE.find(c => c[0].test(`${l.line || ''} ${l.said || ''} ${chatOf(l).filter(x => x.me).map(x => x.text).join(' ')}`));
+  const latinName = me === 'عبد المعز' ? 'Abdelmoez' : /[a-z]/i.test(me) ? me : '';
+  if (latin && isDZ(l)) return { subject: 'À l’attention de la direction', text: `Bonjour,\n\nVotre équipe m’a demandé d’écrire à cette adresse.\n\n${latinName ? `Je suis ${latinName}, de BasmaRise.` : 'Je vous écris de la part de BasmaRise.'} Nous aidons les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité en ligne.${ads ? ` J’ai vu votre publicité${care ? ` pour ${care[2]}` : ''}, c’est pour cela que je vous écris.` : ''}\n\nUne seule question : avez-vous de la place pour de nouveaux patients en ce moment, ou votre agenda est-il déjà plein ?\n\nSi le sujet ne vous intéresse pas, répondez « non » et je ne vous écrirai plus.\n\nMerci,\n${latinName ? latinName + '\n' : ''}BasmaRise` };
+  if (latin) return { subject: 'For the clinic management', text: `Hello,\n\nYour team asked me to write to this address, so I am sending my message here.\n\n${latinName ? `My name is ${latinName}, from BasmaRise.` : 'I am writing from BasmaRise.'} We help dental clinics get new patients through online ads.${ads ? ` I saw your ad${care ? ` for ${care[1]}` : ''}, which is why I reached out.` : ''}\n\nI have one question: do you have room for new patients these days, or is your schedule already full?\n\nIf this is not relevant to you, just reply "no" and I will not write again.\n\nThank you,\n${latinName ? latinName + '\n' : ''}BasmaRise` };
+  const dz = isDZ(l), text = `السلام عليكم\n\n${dz ? 'قالولي نبعثلكم هنا' : 'فريقكم طلب مني أرسل لكم على هذا الإيميل'}\n\n${dz ? `معاكم ${me} من بسمة رايز نعاونو عيادات الأسنان يجيوهم مرضى جدد بالإعلانات` : `معكم ${me} من بسمة رايز نساعد عيادات الأسنان يوصلون لمرضى جدد بالإعلانات`}\n\n${dz ? 'عندكم بلاصة لمرضى جدد هاذ الأيام ولا الجدول معمر؟' : 'عندكم مكان لمرضى جدد هالأيام ولا جدولكم مليان؟'}`;
+  return { subject: dz ? 'رسالة لمسؤول العيادة' : 'رسالة لإدارة العيادة', text: emailBody(l, text, name) };
+}
+
 /* ---------- lists of the day ---------- */
 const qFailed = l => ['q1', 'q2', 'q3'].some(k => l[k] === '0' || l[k] === 'false');
 const daysSince = (d, t = today()) => d ? daysBetween(d, t) : Infinity;
@@ -962,5 +979,5 @@ module.exports = {
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
   dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, chatOf, addChat, threadOf, talkOf, dailyOf, asleep, clockOf, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
-  emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
+  emailSubject, emailBody, mailAsked, mailToOffice, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

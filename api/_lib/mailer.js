@@ -24,6 +24,8 @@ function atWork(l, now = Date.now()) {
 }
 const mailTo = l => (C.channelsOf(l).some(c => c.k === 'em' && !c.dead) ? C.contactsOf(l).em.toLowerCase() : '');
 const hasWa = l => C.channelsOf(l).some(c => c.k === 'wa' && !c.dead);
+// They told us to write to an address: that email goes before everything else. Only answers of the last day, once.
+const asked = leads => leads.filter(l => C.mailAsked(l.replyText) && C.chOf(l.channel) !== 'em' && ![C.LOST, C.WON].includes(l.stage) && Date.now() - Date.parse(l.replyAt || 0) < 864e5);
 // Follow-ups of emails first, then new clinics: those without WhatsApp, then the ones WhatsApp would reach last.
 function candidates(leads, day) {
   const used = new Set(leads.filter(l => (l.stage || C.NEW) !== C.NEW).map(l => C.contactsOf(l).em.toLowerCase()).filter(Boolean));
@@ -33,6 +35,7 @@ function candidates(leads, day) {
   return [...follow.map(l => ({ l, what: 'follow' })), ...fresh.map(l => ({ l, what: 'sent' }))];
 }
 function write({ l, what }, leads, name) {
+  if (what === 'answered') { const m = C.mailToOffice(l, name); return { id: l.id, what, subject: m.subject, text: m.text, said: m.text }; }
   const m = what === 'follow' ? { text: C.buildFollowup(l, undefined, { name }) } : C.compose(l, { version: C.pickVersion(leads), name });
   return m.text && { id: l.id, what, subject: C.emailSubject(l), text: C.emailBody(l, m.text, name), said: m.text, ...(what === 'sent' ? { version: m.version, line: m.line, lineSrc: m.source } : {}) };
 }
@@ -44,31 +47,39 @@ async function status() {
   const list = candidates(leads.rows, day), d = days.rows.find(x => x.date === day) || {};
   return view(s, { cap: capOf(days.rows, day), sent: Number(d.emails) || 0, waiting: list.length, open: list.filter(x => atWork(x.l)).length });
 }
+// How it goes, in numbers only: no clinic, no address, no text.
+async function health() {
+  const s = await status(), leads = (await read('leads')).rows, x = await state();
+  return { on: s.on, sent: s.sent, cap: s.cap, waiting: s.waiting, open: s.open, asked: asked(leads).length, boxAt: x.boxAt || '', next: s.next, stop: hide(s.stop),
+    log: s.log.slice(0, 20).map(m => ({ at: m.at, what: m.what, error: hide(m.error) })) };
+}
+const hide = t => String(t || '').replace(/\S+@\S+/g, '…');
 async function turn(on) { await state(); await save(s => ({ ...s, on: on ? '1' : '', stop: '', bad: 0, next: '' })); return status(); }
 
 // Called every minute by the open CRM. Does one thing at most: read the mailbox, or send one email.
 let turnNow = false; // one at a time in this process; between processes the clock below decides
-async function step(sendOne) {
+async function step(sendOne, onlyAsked) {
   if (turnNow) return { did: '' };
-  turnNow = true; try { return await work(sendOne); } finally { turnNow = false; }
+  turnNow = true; try { return await work(sendOne, onlyAsked); } finally { turnNow = false; }
 }
-async function work(sendOne) {
+async function work(sendOne, onlyAsked) {
   const s = await state(), now = Date.now();
-  if (now - (Date.parse(s.boxAt) || 0) > BOX_EVERY) {
+  if (!onlyAsked && now - (Date.parse(s.boxAt) || 0) > BOX_EVERY) {
     let mine = false; await save(x => { mine = x.boxAt === s.boxAt; return mine ? { ...x, boxAt: new Date(now).toISOString() } : x; });
     if (mine) return { did: 'box', ...(await box().catch(e => { console.error('mailbox', String(e.message || e).slice(0, 160)); return { replies: 0, error: true }; })) };
   }
-  if (s.on !== '1' || Date.parse(s.next) > now) return { did: '' };
+  if (s.on !== '1' || (!onlyAsked && Date.parse(s.next) > now)) return { did: '' };
   const [leads, days, set, day] = await Promise.all([read('leads').then(r => r.rows), read('outreach').then(r => r.rows), readOne('settings', 'main'), course.dayNow()]);
   const d = days.find(x => x.date === day) || {};
   if ((Number(d.emails) || 0) >= capOf(days, day)) return { did: '' };
-  const pick = candidates(leads, day).find(x => atWork(x.l)), mail = pick && write(pick, leads, (set || {}).name);
+  const first = asked(leads)[0], pick = first ? { l: first, what: 'answered' } : onlyAsked ? null : candidates(leads, day).find(x => atWork(x.l)), mail = pick && write(pick, leads, (set || {}).name);
   if (!mail) return { did: '' };
   // two open screens must not send twice: only the one that moves the clock forward sends
   let mine = false; await save(x => { mine = x.on === '1' && (x.next || '') === (s.next || ''); return mine ? { ...x, next: new Date(now + GAP()).toISOString() } : x; });
   if (!mine) return { did: '' };
   const note = { at: new Date().toISOString(), id: pick.l.id, business: pick.l.business, what: pick.what, subject: mail.subject, text: mail.text };
   try {
+    if (first) await updateOne('leads', first.id, l => ({ ...l, email: C.mailAsked(l.replyText), dead: C.deadOf(l).filter(k => k !== 'em').join(',') }));
     await sendOne({ ...mail, day });
     await save(x => ({ ...x, bad: 0, log: [note, ...x.log].slice(0, 60) }));
     await bumpDay(day, { auto: 1 }).catch(e => console.error('auto count', e.message));
@@ -120,4 +131,4 @@ async function box() {
   } finally { await im.logout().catch(() => im.close()); }
   return { replies, names };
 }
-module.exports = { state, status, turn, step, box, candidates, capOf, atWork, typed };
+module.exports = { state, status, health, asked, turn, step, box, candidates, capOf, atWork, typed };

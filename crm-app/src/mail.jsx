@@ -85,7 +85,7 @@ export function AutoMail() {
       </div>
       {(s.on || s.sent > 0) && <p className="text-sm"><b className="tabular-nums">{s.sent}</b> من {s.cap} إيميل اليوم</p>}
       {shown.length > 0 && <ul className="divide-y divide-navy/5 border-t border-navy/5">{shown.map(m => (
-        <li key={m.at + m.id}><button type="button" onClick={() => setOpen(m)} className="flex min-h-12 w-full items-center gap-2 py-2 text-start"><span className="w-20 shrink-0 text-xs text-muted tabular-nums">{clock(m.at)}</span><b className="min-w-0 flex-1 truncate">{m.business}</b><span className={`shrink-0 text-sm font-bold ${m.error ? 'text-red-700' : 'text-brand'}`}>{m.error ? 'ما راحش' : m.what === 'follow' ? 'متابعة' : 'راح'}</span><ChevronLeft className="size-4 shrink-0 text-muted" /></button></li>
+        <li key={m.at + m.id}><button type="button" onClick={() => setOpen(m)} className="flex min-h-12 w-full items-center gap-2 py-2 text-start"><span className="w-20 shrink-0 text-xs text-muted tabular-nums">{clock(m.at)}</span><b className="min-w-0 flex-1 truncate">{m.business}</b><span className={`shrink-0 text-sm font-bold ${m.error ? 'text-red-700' : 'text-brand'}`}>{m.error ? 'ما راحش' : m.what === 'follow' ? 'متابعة' : m.what === 'answered' ? 'طلبو إيميل' : 'راح'}</span><ChevronLeft className="size-4 shrink-0 text-muted" /></button></li>
       ))}</ul>}
       {log.length > shown.length && <button type="button" onClick={() => setAll(true)} className="min-h-11 text-sm font-bold text-brand">شوف كل واش بعث ({log.length})</button>}
       <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.business}>

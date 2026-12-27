@@ -339,7 +339,7 @@ module.exports = async (req, res) => {
     }
     if (req.headers['x-space'] === 'jo') return await partnerAct(req, res, a, c);
     if (a === 'researchdone' && req.method === 'POST') return res.json({ ok: true, ...(await researchDone(req.query, body(req))) });
-    if (a === 'wahook' && req.method === 'POST') return wahook.ok(req.query.k) ? res.json({ ok: true, ...(await as('', () => wahook.hook(body(req)))) }) : res.status(404).json({ ok: false });
+    if (a === 'wahook' && req.method === 'POST') return wahook.ok(req.query.k) ? res.json({ ok: true, ...(await as('', () => { const b = body(req); return b.do === 'health' ? mailer.health() : b.do === 'asked' ? mailer.step(emailLead, true).then(r => ({ did: r.did, error: String((r.mail || {}).error || '').replace(/\S+@\S+/g, '…') })) : wahook.hook(b); })) }) : res.status(404).json({ ok: false });
     if (a === 'tick') later(as('', () => mailer.box()).catch(e => console.error('mailbox', e.message)));
     if (a === 'nudge' || a === 'tick') { later(pulse.sync({ posts: a === 'tick' })); return res.json({ ok: true }); }
     if (a === 'login' && req.method === 'POST') {
