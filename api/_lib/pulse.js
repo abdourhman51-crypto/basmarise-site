@@ -91,7 +91,7 @@ async function clinicLead(c, f, was) {
   const info = cut(f.clinic_info, 200), pain = cut(f.clinic_pain, 300), ig = C.igHandle(f.clinic_handle || '') || '', at = c.lastMessageReceivedAt || c.updatedAt || new Date().toISOString();
   const [name, ...rest] = info.split(/\s*(?:[،,\n|]|\s-\s|\sفي\s)\s*/).filter(Boolean), said = pain ? 'اللي يتعبهم: ' + pain : info ? 'عرّفو بروحهم: ' + info : 'أخذو البطاقة من فيديو';
   if (was?.lead) { // more was said since: the same clinic moves on, it is never added twice
-    await updateOne('leads', was.lead, l => ({ ...l, replyText: said, replyAt: at, ...(l.stage === C.NEW || l.stage === C.SENT || !l.stage ? { stage: C.REPLIED } : {}), ...(name && l.business === was.name ? { business: cut(name, 120), city: l.city || cut(rest[0], 60) } : {}), answered: '', updated: new Date().toISOString() }));
+    await updateOne('leads', was.lead, l => ({ ...l, replyText: said, replyAt: at, snooze: '', ...(l.stage === C.NEW || l.stage === C.SENT || !l.stage ? { stage: C.REPLIED } : {}), ...(name && l.business === was.name ? { business: cut(name, 120), city: l.city || cut(rest[0], 60) } : {}), answered: '', updated: new Date().toISOString() }));
     return { lead: was.lead, name: name ? cut(name, 120) : was.name, pain };
   }
   if (ig) { const m = await course.inbound({ instagram: ig, text: said, channel: 'إنستغرام' }).catch(() => null); if (m?.matched) return { lead: m.lead.id, name: m.lead.business, pain }; }

@@ -7,7 +7,7 @@ import { toJo } from './jo-words.js';
 export const {
   DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, waState, numbersOf, noWa, fbPage, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, phone, countryOf, url,
-  human, myName, NO_SITE_CLAIM, hooksOf, giftOf, noticeOf, careOf, OWN, VERSIONS, OURS, chatOf, talkOf, dailyOf, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, hasDrafts, wrongDialect, dialectOk,
+  human, myName, NO_SITE_CLAIM, hooksOf, giftOf, noticeOf, careOf, OWN, VERSIONS, OURS, chatOf, talkOf, dailyOf, asleep, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, hasDrafts, wrongDialect, dialectOk,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 } = C;
 
@@ -37,7 +37,7 @@ export const needAdsCheck = (leads, t = today()) => leads.filter(l => isNew(l) &
 // clinics from the finder nobody has looked at yet (looking is optional: they are sendable without it)
 export const toSort = leads => leads.filter(l => isNew(l) && !l.q1 && l.source === 'بحث ذكي');
 export const dayWork = (leads, t = today()) => ({
-  ready: readyToSend(leads, t), unchecked: needAdsCheck(leads, t), followups: followupsDue(leads, t), replies: repliesWaiting(leads), warm: warmDue(leads, t), calls: callsToday(leads, t),
+  ready: readyToSend(leads, t), unchecked: needAdsCheck(leads, t), followups: followupsDue(leads, t), replies: repliesWaiting(leads, t), warm: warmDue(leads, t), calls: callsToday(leads, t),
 });
 
 /* ---------- ads proof (Meta Ad Library) ---------- */
@@ -63,7 +63,7 @@ export const researchStale = l => !l?.mapsAt || daysSince(l.mapsAt) > 30;
 export const adsStale = l => adsState(l) === 'unknown' || daysSince(l.adsAt) > 7;
 
 // Everything a mark can change on a clinic: what must be put back when it is undone.
-export const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo', 'chat'];
+export const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo', 'chat', 'snooze'];
 export const touchedOf = l => Object.fromEntries(TOUCHED.map(k => [k, l[k] || '']));
 
 // full-row snapshot restore: keys that exist now but not in the snapshot are blanked (the server merges)

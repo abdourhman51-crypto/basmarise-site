@@ -48,6 +48,8 @@ const FIELDS = {
     'waOk', 'waNo', 'waAt',
     // chat = the whole talk, JSON [['u' us | 't' them, text, day]…], so that an answer knows what was said before
     'chat',
+    // snooze = the day the owner put it off to
+    'snooze',
     // booked on the site: from = the channel, fromVia = the video, fromFirst = the channel they first came by, fromSaid = they told us (sources.js)
     'from', 'fromVia', 'fromFirst', 'fromSaid'],
   clients: ['business', 'owner', 'phone', 'fee', 'start', 'payday', 'freelancer', 'status', 'notes'],

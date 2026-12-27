@@ -1,7 +1,7 @@
 // One clinic, one message, every way to send it. The same screen for first messages, follow-ups, replies and booked calls.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, Loader2, ThumbsDown, CalendarClock, Lightbulb, AlertTriangle, Link2 } from './icons.jsx';
+import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, Loader2, CalendarClock, Lightbulb, AlertTriangle, Link2 } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
@@ -11,7 +11,7 @@ import {
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
 import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, targetOf } from './channels.jsx';
 import { AskSent, WaCheck } from './ask.jsx';
-import { Outcomes } from './steps.jsx';
+import { Outcomes, PutOff } from './steps.jsx';
 import { Guide, useDraft, useMode } from './guide.jsx';
 import { tipsOn } from './coach.js';
 import { AdsBadge, AdText } from './ads.jsx';
@@ -162,6 +162,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
     <>
       <div className="flex flex-col gap-3 [animation:next_.25s_ease-out]">
         <Head lead={lead} kind={kind} />
+        {kind !== 'call' && <PutOff onDone={outcome} />}
 
         {['reply', 'warm'].includes(kind) && (
           <div className="flex flex-col gap-2 rounded-2xl bg-sand p-3">
@@ -256,7 +257,6 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
               </div>
               <div className="flex justify-center gap-1">
                 {CH[ch].off && <button type="button" onClick={() => dead(ch)} className="min-h-11 rounded-xl px-3 text-sm font-bold text-muted hover:bg-sand">{CH[ch].off}</button>}
-                {kind === 'new' && <button type="button" onClick={() => record({ ...payload, ch: '', steps: [{ what: 'reject' }], label: 'مش مناسبة' })} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-red-700 hover:bg-red-50"><ThumbsDown className="size-4" />مش مناسبة</button>}
               </div>
             </>
           )}

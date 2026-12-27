@@ -10,7 +10,7 @@ export const doneOf = d => num(d.count) + num(d.followups);
 // kinds that are messages we start (they count in the day's target)
 export const COUNTED = ['warm', 'follow', 'new'];
 export const MODE_KINDS = { go: ['reply', 'call', 'warm', 'follow', 'new'], send: ['new'], follow: ['follow'], reply: ['reply'], warm: ['warm'], call: ['call'] };
-export const kindOf = l => !l ? '' : repliesWaiting([l]).length ? 'reply' : l.stage === CALL ? 'call' : [REPLIED, OFFER].includes(l.stage) ? 'warm' : l.stage === SENT ? 'follow' : (l.stage || NEW) === NEW ? 'new' : '';
+export const kindOf = l => !l ? '' : repliesWaiting([{ ...l, snooze: '' }]).length ? 'reply' : l.stage === CALL ? 'call' : [REPLIED, OFFER].includes(l.stage) ? 'warm' : l.stage === SENT ? 'follow' : (l.stage || NEW) === NEW ? 'new' : '';
 // the list a clinic belongs to, to open the send page on it
 export const modeOf = l => ({ reply: 'reply', call: 'call', warm: 'warm', follow: 'follow' }[kindOf(l)] || 'send');
 

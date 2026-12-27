@@ -20,7 +20,7 @@ async function dayOf(day) {
 }
 
 /* ---------- one action = one record ---------- */
-const WHATS = ['sent', 'follow', 'nudge', 'answered', 'replied', 'call', 'later', 'offer', 'won', 'no', 'reject', 'dead', 'undead'];
+const WHATS = ['sent', 'follow', 'nudge', 'answered', 'replied', 'call', 'later', 'offer', 'won', 'no', 'reject', 'dead', 'undead', 'snooze'];
 const cut = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
 const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
 const counter = (field, ch, by) => field ? { [field]: by, ...(C.CH[ch] ? { [ch === 'em' ? 'emails' : ch]: by } : {}) } : null;
@@ -42,7 +42,7 @@ async function mark(b) {
 }
 
 // Takes one mark back. `before` = the clinic's fields as they were. Does nothing when something new happened since (a reply).
-const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo', 'chat'];
+const TOUCHED = ['stage', 'sent', 'fu', 'fuAt', 'nudge', 'next', 'lastTouch', 'source', 'channel', 'version', 'line', 'lineSrc', 'said', 'answered', 'later', 'callAt', 'replyText', 'replyAt', 'notes', 'dead', 'waOk', 'waNo', 'chat', 'snooze'];
 async function unmark(b) {
   const day = await dayOf(b.day), before = b.before || {}, was = k => cut(before[k], k === 'chat' ? 9000 : 4000);
   let state = '';

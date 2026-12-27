@@ -811,14 +811,16 @@ const TRUST_NO_ADS = '2026-12-22';
 const adsState = l => !l || !l.adsAt ? 'unknown' : num(l.ads) > 0 ? 'yes' : String(l.adsAt) < TRUST_NO_ADS ? 'unknown' : 'no';
 // Only clinics whose ads were checked in the Ad Library and are running now (checked in the last 14 days) are ready to send.
 const adsFresh = (l, t) => adsState(l) === 'yes' && daysSince(l.adsAt, t) <= 14;
+// Put off by the owner: in no list until that day, then back exactly where it was. A message from the clinic wakes it at once.
+const asleep = (l, t = today()) => String((l && l.snooze) || '') > t;
 const isNew = l => (l.stage || NEW) === NEW && !qFailed(l);
 // touchedToday = called today and nobody answered: its turn is tomorrow.
 const touchedToday = (l, t = today()) => String(l.lastTouch || '') >= t;
-const readyToSend = (leads, t = today()) => leads.filter(l => isNew(l) && adsFresh(l, t) && !touchedToday(l, t) && reachable(l) && buildMessage(l));
-const needAdsCheck = (leads, t = today()) => leads.filter(l => isNew(l) && adsState(l) !== 'no' && !adsFresh(l, t) && reachable(l));
-const isDue = (l, t) => (!l.next || l.next <= t) && !(l.fuAt >= t);
+const readyToSend = (leads, t = today()) => leads.filter(l => isNew(l) && adsFresh(l, t) && !asleep(l, t) && !touchedToday(l, t) && reachable(l) && buildMessage(l));
+const needAdsCheck = (leads, t = today()) => leads.filter(l => isNew(l) && !asleep(l, t) && adsState(l) !== 'no' && !adsFresh(l, t) && reachable(l));
+const isDue = (l, t) => !asleep(l, t) && (!l.next || l.next <= t) && !(l.fuAt >= t);
 const followupsDue = (leads, t = today()) => leads.filter(l => l.stage === SENT && isDue(l, t) && reachable(l)).sort((a, b) => (a.next || '').localeCompare(b.next || ''));
-const repliesWaiting = leads => leads.filter(l => l.answered !== '1' && (l.stage === REPLIED || ([CALL, OFFER].includes(l.stage) && l.replyAt && l.replyText))).sort((a, b) => (b.replyAt || '').localeCompare(a.replyAt || ''));
+const repliesWaiting = (leads, t = today()) => leads.filter(l => !asleep(l, t) && l.answered !== '1' && (l.stage === REPLIED || ([CALL, OFFER].includes(l.stage) && l.replyAt && l.replyText))).sort((a, b) => (b.replyAt || '').localeCompare(a.replyAt || ''));
 // They answered us before, we answered back, and nothing happened since: the closest clinics to a first client.
 const warmDue = (leads, t = today()) => leads.filter(l => ((l.stage === REPLIED && l.answered === '1') || l.stage === OFFER) && isDue(l, t)).sort((a, b) => (a.next || '').localeCompare(b.next || ''));
 // A booked call stays in the list from its day until its result is written: a call nobody closed is never forgotten.
@@ -881,7 +883,9 @@ function applyMark(l, m = {}) {
   const onWa = digitsOf(m.wa) || (m.ch === 'wa' && !m.page && ['sent', 'follow', 'nudge', 'answered'].includes(m.what) ? contactsOf(l).wa : '');
   if (onWa) { r.waOk = onWa; r.waNo = noWa(l).filter(n => n !== onWa).join(','); r.dead = deadOf(l).filter(k => k !== 'wa').join(','); }
   const again = String(l.fuAt || '') >= day;
+  if (l.snooze && !['snooze', 'dead', 'undead'].includes(m.what)) r.snooze = '';
   switch (m.what) {
+    case 'snooze': { const d = m.next > day ? m.next : addDays(day, 7); r.snooze = d; if (l.next && [SENT, REPLIED, OFFER].includes(st)) r.next = d; return done(); }
     case 'sent':
       if (st !== NEW) { if (st === SENT) used(); return done(); }
       used();
@@ -948,6 +952,6 @@ module.exports = {
   DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
-  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, chatOf, addChat, threadOf, talkOf, dailyOf, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
+  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, chatOf, addChat, threadOf, talkOf, dailyOf, asleep, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };

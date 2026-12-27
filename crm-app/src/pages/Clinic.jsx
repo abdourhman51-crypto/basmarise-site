@@ -6,11 +6,12 @@ import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Texta
 import { ai, del, research } from '../api.js';
 import {
   LEAD_STAGES, STAGE_LABEL, NEW, OFFER, WON, LOST, today, num, when, igProfile, parseAI, parseJSON, buildFollowup, atHour, compose, OURS, wrongDialect, adsLibUrl, adsState,
-  researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, isJO, reachable, pickChannel, chOf, contactsOf, waState,
+  researchStale, gapOf, adsFresh, plain, copyText, marketOf, isDZ, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, isJO, asleep, reachable, pickChannel, chOf, contactsOf, waState,
 } from '../lib.js';
 import { kindOf, modeOf, optionsFor, stepsFor, waysOf } from '../flow.js';
 import { hrefOf, LOOK, markOf, shownAs, useTrip } from '../channels.jsx';
 import { AskSent, WaCheck } from '../ask.jsx';
+import { PutOff } from '../steps.jsx';
 import { useStage } from '../stage.jsx';
 import { ResearchFacts } from '../research.jsx';
 import { AdsBadge, AdText, CheckAdsButton } from '../ads.jsx';
@@ -28,6 +29,7 @@ const d10 = s => String(s || '').slice(0, 10);
 
 function nextStep(l) {
   const t = today();
+  if (asleep(l) && kindOf(l) !== 'call') return { text: `أجلتها، نذكرك بيها ${when(l.snooze)}`, btn: 'ابعثلها دروك', soft: true };
   switch (kindOf(l)) {
     case 'new':
       if (!reachable(l)) return { text: 'ما عندناش كيفاش نوصلولهم. زيد رقم ولا صفحة في «المعلومات»' };
@@ -101,7 +103,7 @@ function Ways({ lead }) {
 
 export default function Clinic() {
   const { id } = useParams(), nav = useNavigate(), toast = useToast();
-  const { leads, loading, updateLead, dropLead, settings, setAiPending } = useStore();
+  const { leads, loading, mark, updateLead, dropLead, settings, setAiPending } = useStore();
   const l = leads.find(x => x.id === id);
   const [edit, setEdit] = useState(false), [confirm, setConfirm] = useState(false), [showCall, setShowCall] = useState(false), [busy, setBusy] = useState(false), { move, ui, bar, askReply } = useStage();
   const aiDoc = useMemo(() => parseAI(l), [l]), audit = useMemo(() => parseJSON(l?.audit), [l]), events = useMemo(() => (l ? timeline(l) : []), [l]);
@@ -155,6 +157,7 @@ export default function Clinic() {
               {step.btn && best && <Link to={go} className={`inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl px-5 text-lg font-extrabold ${step.soft ? 'border border-navy/10 bg-white text-navy' : LOOK[best].solid + ' text-white shadow-soft'}`}><Icon className="size-5" />{step.btn}</Link>}
               {kindOf(l) !== 'reply' && <Button variant="ghost" className="min-h-14" onClick={() => askReply(l)}><MessageSquareReply className="size-5 text-violet" />ردو عليا</Button>}
             </div>
+            {['new', 'follow', 'reply', 'warm'].includes(kindOf(l)) && <PutOff className="mt-3" onDone={(m, label) => { mark(l.id, m); toast(label); }} />}
           </div>
         )}
       </header>
