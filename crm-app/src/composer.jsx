@@ -5,14 +5,13 @@ import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, 
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
-  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, isJO, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion, versionsFor,
+  CH, capsFor, contactsOf, copyText, DEFAULT_MEET, dialectOk, emailBody, emailSubject, FU_DAYS, gapOf, isDZ, isPhone, marketOf, isJO, waState, DZ_MARKET, num, parseAI, pickChannel, chOf, OWN, pickVersion,
   plain, seedOf, today, usageOf, when, wrongDialect, addDays, atHour,
 } from './lib.js';
 import { afterThat, dayRow, kindOf, MARK_OF, optionsFor, proposed, replyDoc, replyMeaning, stepsFor, waysOf } from './flow.js';
 import { ChannelPills, HOW, hrefOf, keepHow, LOOK, markOf, otherHow, shownAs, targetOf } from './channels.jsx';
 import { AskSent, WaCheck } from './ask.jsx';
 import { Outcomes } from './steps.jsx';
-import Gift from './gift.jsx';
 import { Guide, useDraft, useMode } from './guide.jsx';
 import { tipsOn } from './coach.js';
 import { AdsBadge, AdText } from './ads.jsx';
@@ -76,7 +75,7 @@ function Known({ lead }) {
 export default function Composer({ item, lead, trip, ask, setAsk, record, skip }) {
   const { leads, settings, outreach, email, mark, updateLead, setAiPending, dropCh, findWa } = useStore(), toast = useToast();
   const kind = item.forced ? kindOf(lead) || 'new' : item.kind, dz = isDZ(lead), jo = isJO(lead), t = today();
-  const [version] = useState(() => pickVersion(leads, seedOf(lead.id), versionsFor(lead)));
+  const [version] = useState(() => pickVersion(leads));
   const day = dayRow(outreach), usage = usageOf(day), caps = capsFor(outreach);
   const all = waysOf(lead), seeOnly = w => ['fb', 'map'].includes(w.k), ways = all.filter(w => !seeOnly(w)), live = ways.filter(w => !w.dead);
   const views = all.filter(seeOnly).map(w => ({ ...w, href: hrefOf(w.k, lead, '') }));
@@ -194,8 +193,6 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           </div>
         )}
 
-        {kind === 'reply' && /الصورة/.test(text) && <p className="text-sm font-bold text-amber-700">الرسالة تهدر على الصورة، ابعثها معاها من هنا</p>}
-        {['new', 'follow', 'reply', 'warm'].includes(kind) && <Gift lead={lead} start={guided || kind === 'reply'} />}
 
         {kind === 'reply' && r.coach && (
           <Card className="flex flex-col gap-1 border-violet-200 bg-violet-50">

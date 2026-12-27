@@ -1,7 +1,7 @@
 // The day's work as one list: which clinic is next, why, and on which channel. Pure functions.
 import {
   NEW, SENT, REPLIED, CALL, OFFER, today, num, usageOf, capsFor, pickChannel, chOf, channelsOf, CH, CH_ORDER, topHook, dayWork,
-  compose, linesOf, versionsFor, isDZ, buildFollowup, buildNudge, quickReplies, parseReply, parseAI, human, dialectOk, guessReply, whenOf, atHour, norm, applyMark, addDays, when, LOST, repliesWaiting,
+  compose, linesOf, OURS, isDZ, buildFollowup, buildNudge, quickReplies, parseReply, parseAI, human, dialectOk, guessReply, whenOf, atHour, norm, applyMark, addDays, when, LOST, repliesWaiting,
 } from './lib.js';
 
 export const dayRow = (outreach, t = today()) => outreach.find(o => o.date === t) || {};
@@ -94,11 +94,11 @@ const text = v => typeof v === 'string' ? v : (v && (v.draft || v.text)) || '';
 export function optionsFor(kind, l, { version, name } = {}) {
   if (kind === 'new') {
     const lines = linesOf(l), say = (o, note) => { const m = compose(l, { ...o, name }); return { text: m.text, note, version: m.version || o.version, line: m.line, lineSrc: (lines.find(x => x.line === m.line) || {}).source || '', ai: m.source === 'ai' }; };
-    const can = versionsFor(l), v = [version, l.version].find(x => can.includes(x)) || can[0], other = { 1: 'سقسي شكون المتكفل', 2: 'اقترح عليهم صورة', 3: 'سؤال على الرد في الليل', 4: 'تعطيهم الملاحظة من الأول' };
+    const v = [version, l.version].find(x => OURS.includes(x)) || '1', other = { 1: 'سؤال: تستقبلو مرضى جدد؟', 2: 'سؤال: منين يجيوكم المرضى؟', 3: 'تقترح عليهم الفكرة' };
     return uniq([
       say({ version: v }, 'المقترحة'),
-      ...can.filter(x => x !== v).map(x => say({ version: x }, other[x])),
-      ...lines.slice(1, 5).map(x => say({ version: '3', line: x.line }, x.source ? 'من ' + x.source : '')),
+      ...OURS.filter(x => x !== v).map(x => say({ version: x }, other[x])),
+      ...lines.slice(1, 5).map(x => say({ version: v, line: x.line }, x.source ? 'من ' + x.source : '')),
     ]);
   }
   if (kind === 'follow') {

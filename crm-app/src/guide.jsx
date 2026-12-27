@@ -16,7 +16,7 @@ export function Guide({ lead, kind }) {
   const g = guideOf(kind, lead), p = g.problem;
   return (
     <div data-testid="guide" className="flex flex-col gap-3">
-      {p && (
+      {p && kind !== 'new' && kind !== 'follow' && (
         <section className="flex flex-col gap-2 rounded-2xl border border-navy/10 bg-white p-4">
           <h3 className="text-sm font-bold text-muted">المشكل بعينيهم</h3>
           <p className="text-lg font-bold leading-relaxed">{p.see}</p>

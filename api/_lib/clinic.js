@@ -379,12 +379,8 @@ function careOf(l) {
 // True, neutral facts to open with, best first: [{ line, source }]. They show we looked, without judging anything.
 function openersOf(l) {
   const dz = isDZ(l), jo = isJO(l), out = [], add = (line, source) => out.push({ line: jo ? toJO(line) : line, source, free: true }), n = num(l.reviews);
-  if (num(l.ads) > 0) {
-    const m = monthOf(l.adsSince, dz), since = m ? (dz ? ` اللي طالق من ${m}` : ` اللي شغال من ${m}`) : '';
-    if (careOf(l)) add(`شفت ${adName(l)}`, 'مكتبة الإعلانات');
-    add(m ? `شفت إعلانكم${since}` : dz ? 'شفت إعلانكم الطالق دروك' : jo ? 'شفت إعلانكم اللي شغال هلأ' : 'شفت إعلانكم الشغال الحين', 'مكتبة الإعلانات');
-  }
-  if (l.rating && n >= 10 && num(l.rating) >= 4.3) add(dz ? `شفت بلي عندكم ${l.rating} من ${n} مراجعة في قوقل ربي يبارك` : `شفت تقييمكم ${l.rating} من ${n} مراجعة بقوقل ما شاء الله`, 'قوقل');
+  if (l.rating && n >= 10 && num(l.rating) >= 4.3) add(dz ? `شفت تقييمكم في قوقل ${l.rating} من ${n} مراجعة ربي يبارك` : `شفت تقييمكم ${l.rating} من ${n} مراجعة بقوقل ما شاء الله`, 'قوقل');
+  if (num(l.ads) > 0) add(dz ? `شفت ${adName(l)} وعليه كتبتلكم` : jo ? `شفت ${adName(l)} وعشانه بعتلكم` : `شفت ${adName(l)} وعشانه راسلتكم`, 'مكتبة الإعلانات');
   if (l.website && l.siteCheck) add(dz ? 'كنت نشوف في موقعكم' : jo ? 'كنت أتفرج على موقعكم' : 'كنت أشوف موقعكم', 'موقعهم');
   if (!out.length && (l.rating || l.peek || l.mapsAt)) add(dz ? 'لقيت عيادتكم في قوقل' : 'لقيت عيادتكم بقوقل', 'قوقل');
   return out;
@@ -440,87 +436,49 @@ function giftOf(l) {
     { seen: ad.length });
   return null;
 }
-// The most useful thing we noticed, the same everywhere: in the messages, in the answers and in the picture.
-// { key, line, so, fix, gift, where: 'ad' | 'site' | 'maps', pic: we can draw it }. null when we know nothing solid.
+// The most useful thing we noticed. It is for the owner (what to talk about on the call), never for a first message.
 const FIRST = ['down', 'empty', 'noanswer']; // these hurt more than any wording in the ad
-const DRAWN = ['noanswer', 'down', 'empty', 'nobook', 'noform', 'heavy', 'chat', 'callonly'];
 function noticeOf(l) {
   const hs = hooksOf(l).filter(h => h.key !== 'ad'), g = giftOf(l), h = hs.find(x => FIRST.includes(x.key)) || (g ? null : hs[0]);
-  if (h) return { key: h.key, line: h.line, so: '', fix: '', gift: null, where: /الإعلان/.test(h.source) ? 'ad' : /موقع/.test(h.source) ? 'site' : 'maps', pic: DRAWN.includes(h.key) || !!g };
-  return g ? { key: g.key, line: g.fact, so: g.so, fix: g.fix, gift: g, where: 'ad', pic: true } : null;
+  return h ? { key: h.key, line: h.line, gift: null } : g ? { key: g.key, line: g.fact, gift: g } : null;
 }
 const OWN = 'ه'; // the owner wrote it alone
-// 1 = who looks after it? 2 = shall I send the picture? 3 = who answers your patients at night? 4 = the thing itself, then the picture.
+// One message, three endings: 1 = are you taking new patients? 2 = where do your patients come from? 3 = shall I tell you the idea?
 // (The letters أ ب ج د were the first messages: they stay on the clinics that got them and are counted apart.)
-const VERSIONS = ['1', '2', '3', '4', OWN];
-// The wordings this clinic can get: we only say "I noticed something" when we did, and only offer a picture we can draw.
-function versionsFor(l) { const n = noticeOf(l); return VERSIONS.filter(v => v === '3' || (n && (v === '1' || (n.pic && v === '2') || (n.gift && v === '4')))); }
+const VERSIONS = ['1', '2', '3', OWN], OURS = VERSIONS.slice(0, 3);
 
 const tongue = l => (isDZ(l) ? 'dz' : isJO(l) ? 'jo' : 'gulf');
 const drOf = l => { const o = String(l.owner || '').trim(); return o && o.length < 30 ? ' ' + (/^(د\.|د |دكتور|دكتورة)/.test(o) ? o : 'د. ' + o) : ''; };
-// Every first message: something true about them, then one question that whoever holds the phone can answer in one word.
-// Nothing about our service: a name at the end says who writes, the rest is told when they ask. "ad" = their ad, by its treatment.
-const NIGHT = {
-  dz: ['المريض اللي يكتبلكم في الليل يلقى اللي يجاوبو ولا يستنى للصباح؟', 'كي يكتبلكم مريض من بعد ما تسكرو كاين اللي يرد عليه ولا يستنى للصباح؟'],
-  gulf: ['المريض اللي يراسلكم بالليل يلقى أحد يرد عليه ولا ينتظر للصبح؟', 'لما يراسلكم مريض بعد الدوام فيه أحد يرد عليه ولا ينتظر للصبح؟'],
-  jo: ['المريض اللي ببعتلكم بالليل بلاقي حدا يرد عليه ولا بستنى للصبح؟', 'لما يبعتلكم مريض بعد الدوام في حدا برد عليه ولا بستنى للصبح؟'],
+// First message, four small parts: hello and my name, one good true thing about them, what I do in plain words, one question that
+// whoever holds the phone answers in a word. No price, no link, no criticism, nothing vague.
+const DO = {
+  dz: k => [`خدمتي نعاون عيادات ${k} باش يجيوهم مرضى جدد`, `نعاون عيادات ${k} باش يزيدو مرضى جدد`],
+  gulf: k => [`شغلي أساعد عيادات ${k} يجيهم مرضى جدد`, `أساعد عيادات ${k} توصل لمرضى جدد`],
+  jo: k => [`شغلي أساعد عيادات ${k} يجيهم مرضى جداد`, `بساعد عيادات ${k} توصل لمرضى جداد`],
 };
-const FIRSTS = {
-  dz: {
-    1: { ad: ad => [`شفت ${ad} ولقيت فيه حاجة صغيرة\nشكون المتكفل بيه عندكم باش نقولهالو؟`, `عندي ملاحظة صغيرة على ${ad}\nنقولهالك هنا ولا كاين واحد متكفل بيه؟`],
-      site: () => ['دخلت لموقعكم ولقيت فيه حاجة صغيرة\nشكون المتكفل بيه عندكم باش نقولهالو؟', 'عندي ملاحظة صغيرة على موقعكم\nنقولهالك هنا ولا كاين واحد متكفل بيه؟'],
-      maps: () => ['كنت نشوف صفحتكم في قوقل ولقيت فيها حاجة صغيرة\nشكون المتكفل بيها عندكم باش نقولهالو؟', 'عندي ملاحظة صغيرة على صفحتكم في قوقل\nنقولهالك هنا ولا كاين واحد متكفل بيها؟'] },
-    2: { ad: ad => [`شفت ${ad} كيما يشوفو المريض\nكاين حاجة وحدة تقدر تحبسو قبل ما يكتبلكم\nنبعثلكم صورة توضحها؟`, `كي يشوف المريض ${ad}\nكاين بلاصة يقدر يحبس فيها وما يكملش\nنبعثلكم صورة توضحها؟`],
-      site: () => ['دخلت لموقعكم كيما يدخل المريض\nكاين بلاصة يحبس فيها\nنبعثلكم صورة توضحها؟'],
-      maps: () => ['شفت صفحتكم في قوقل كيما يشوفها المريض\nكاين حاجة وحدة تستاهل تشوفوها\nنبعثلكم صورة توضحها؟'] },
-    4: 'نبعثلكم صورة كيفاش تبان للمريض؟',
-  },
-  gulf: {
-    1: { ad: ad => [`شفت ${ad} ولقيت فيه شي صغير\nمين المسؤول عنه عندكم عشان أقوله له؟`, `عندي ملاحظة صغيرة على ${ad}\nأقولها لك هنا ولا فيه أحد مسؤول عنه؟`],
-      site: () => ['دخلت موقعكم ولقيت فيه شي صغير\nمين المسؤول عنه عندكم عشان أقوله له؟', 'عندي ملاحظة صغيرة على موقعكم\nأقولها لك هنا ولا فيه أحد مسؤول عنه؟'],
-      maps: () => ['كنت أشوف صفحتكم بقوقل ولقيت فيها شي صغير\nمين المسؤول عنها عندكم عشان أقوله له؟', 'عندي ملاحظة صغيرة على صفحتكم بقوقل\nأقولها لك هنا ولا فيه أحد مسؤول عنها؟'] },
-    2: { ad: ad => [`شفت ${ad} مثل ما يشوفه المريض\nفيه شي واحد ممكن يوقفه قبل ما يراسلكم\nأرسل لكم صورة توضحه؟`, `لما يشوف المريض ${ad}\nفيه نقطة ممكن يوقف عندها وما يكمل\nأرسل لكم صورة توضحها؟`],
-      site: () => ['دخلت موقعكم مثل ما يدخله المريض\nفيه نقطة يوقف عندها\nأرسل لكم صورة توضحها؟'],
-      maps: () => ['شفت صفحتكم بقوقل مثل ما يشوفها المريض\nفيه شي واحد يستاهل تشوفونه\nأرسل لكم صورة توضحه؟'] },
-    4: 'أرسل لكم صورة كيف تطلع للمريض؟',
-  },
-  jo: {
-    1: { ad: ad => [`شفت ${ad} ولقيت فيه إشي صغير\nمين المسؤول عنه عندكم عشان أحكيله؟`, `عندي ملاحظة صغيرة على ${ad}\nأحكيلك ياها هون ولا في حدا مسؤول عنه؟`],
-      site: () => ['دخلت على موقعكم ولقيت فيه إشي صغير\nمين المسؤول عنه عندكم عشان أحكيله؟', 'عندي ملاحظة صغيرة على موقعكم\nأحكيلك ياها هون ولا في حدا مسؤول عنه؟'],
-      maps: () => ['كنت أتفرج على صفحتكم بجوجل ولقيت فيها إشي صغير\nمين المسؤول عنها عندكم عشان أحكيله؟', 'عندي ملاحظة صغيرة على صفحتكم بجوجل\nأحكيلك ياها هون ولا في حدا مسؤول عنها؟'] },
-    2: { ad: ad => [`شفت ${ad} مثل ما بشوفه المريض\nفي إشي واحد ممكن يوقفه قبل ما يبعتلكم\nأبعتلكم صورة توضحه؟`, `لما يشوف المريض ${ad}\nفي نقطة ممكن يوقف عندها وما يكمل\nأبعتلكم صورة توضحها؟`],
-      site: () => ['دخلت على موقعكم مثل ما بدخله المريض\nفي نقطة بوقف عندها\nأبعتلكم صورة توضحها؟'],
-      maps: () => ['شفت صفحتكم بجوجل مثل ما بشوفها المريض\nفي إشي واحد بستاهل تشوفوه\nأبعتلكم صورة توضحه؟'] },
-    4: 'أبعتلكم صورة كيف بتبين للمريض؟',
-  },
+const ASK = {
+  dz: { 1: c => [`راكم تستقبلو مرضى جدد${c} هاذ الأيام ولا الجدول معمر؟`, `عندكم بلاصة لمرضى جدد${c} هاذ الأيام ولا راكم معمرين؟`], 2: () => ['المرضى الجدد يجيوكم كثر من الأنترنت ولا من ناس يعرفوكم؟'], 3: () => ['عندي فكرة لعيادتكم نبعثهالكم في زوج سطور؟'] },
+  gulf: { 1: c => [`تستقبلون مرضى جدد${c} هالأيام ولا الجدول مليان؟`, `عندكم مكان لمرضى جدد${c} هالأيام ولا جدولكم مليان؟`], 2: () => ['المرضى الجدد يجونكم أكثر من الإنترنت ولا من ناس يعرفونكم؟'], 3: () => ['عندي فكرة لعيادتكم أرسلها لكم بسطرين؟'] },
+  jo: { 1: c => [`بتستقبلوا مرضى جداد${c} هالأيام ولا الجدول مليان؟`, `عندكم مجال لمرضى جداد${c} هالأيام ولا جدولكم مليان؟`], 2: () => ['المرضى الجداد بيجوكم أكثر من الإنترنت ولا من ناس بتعرفكم؟'], 3: () => ['عندي فكرة لعيادتكم أبعتلكم ياها بسطرين؟'] },
 };
+const forCare = c => !c ? '' : ' ' + (/^الل/.test(c) ? 'ل' + c.slice(2) : /^ال/.test(c) ? 'لل' + c.slice(2) : 'ل' + c);
+const question = (l, v = '1', care = '') => pick(ASK[tongue(l)][v](forCare(care)), seedOf(l.id || l.business) >>> 3);
 const adName = l => { const c = careOf(l); return isDZ(l) ? `إعلانكم${c && ' تاع ' + c}` : `إعلانكم${c && ' عن ' + c}`; };
-// What their ad brings: asked once they have answered, never in a first message (nobody tells a stranger).
-function resultQ(l, seed = 0) {
-  const t = tongue(l);
-  if (!(num(l.ads) > 0)) return { dz: 'المرضى الجدد يجيوكم كثر من الأنترنت ولا من ناس يعرفوكم؟', gulf: 'المرضى الجدد يجونكم أكثر من الإنترنت ولا من ناس يعرفونكم؟', jo: 'المرضى الجداد بيجوكم أكثر من الإنترنت ولا من ناس بتعرفكم؟' }[t];
-  return pick({ dz: ['اللي يكتبولكم من الإعلان يحجزو ولا بزاف يسقسيو على السعر ويروحو؟', 'الإعلان راه يجيبلكم مواعيد ولا كثر ناس يسقسيو على السعر برك؟'],
-    gulf: ['اللي يراسلونكم من الإعلان يحجزون ولا كثير يسألون عن السعر ويروحون؟', 'الإعلان يجيب لكم مواعيد ولا أكثرهم يسألون عن السعر بس؟'],
-    jo: ['اللي ببعتولكم من الإعلان بحجزوا ولا كثير بسألوا عن السعر وبروحوا؟', 'الإعلان بيجيبلكم مواعيد ولا أغلبهم بسألوا عن السعر بس؟'] }[t], seed);
-}
 const fill = (t, me, line, line2) => String(t || '').replace(/«سطر»/g, line || '«سطر»').replace(/«سطر2»/g, line2 || '«سطر2»')
   .replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز');
 
 // First message. Returns { text, line, version, source: 'ai'|'free' }, text '' when we know nothing true.
 function compose(l, { version, line, name } = {}) {
-  const dz = isDZ(l), t = tongue(l), me = myName(name), can = versionsFor(l), own = (linesOf(l)[0] || {}).line || '';
-  const v = [version, l.version].find(x => can.includes(x)) || can[0], n = noticeOf(l);
-  const chosen = line && okLine(String(line), dz) ? String(line) : own;
-  if (!chosen && !n) return { text: '', line: '', version: v, source: 'free' };
+  const dz = isDZ(l), t = tongue(l), me = myName(name), v = [version, l.version].find(x => OURS.includes(x)) || '1';
+  const chosen = line && okLine(String(line), dz) ? String(line) : (linesOf(l)[0] || {}).line || '';
+  if (!chosen) return { text: '', line: '', version: v, source: 'free' };
   const draft = t === 'jo' ? '' : str(((wordsAI(l) || {}).drafts || {})[v]); // the AI writes for Algeria and the Gulf only
   if (draft) {
     const x = fill(draft, me, chosen);
     if (!HOLE.test(x) && dialectOk(x, dz)) return { text: human(x), line: chosen, version: v, source: 'ai' };
   }
-  const seed = seedOf(l.id || l.business), W = FIRSTS[t];
-  const body = v === '4' ? `${n.line}\n${n.fix}\n${W[4]}` : v === '3' ? `${chosen}\n${pick(NIGHT[t], seed >>> 3)}` : pick(W[v][n.where](adName(l)), seed >>> 3);
-  if (v === '3' && !chosen) return { text: '', line: '', version: v, source: 'free' };
-  return { text: human(`${pick(['السلام عليكم', 'السلام عليكم ورحمة الله'], seed >>> 7)}${drOf(l)}\n${body}\n${pick([me, dz ? `معاك ${me}` : `معك ${me}`], seed >>> 5)} من بسمة رايز`), line: v === '4' ? n.line : v === '3' ? chosen : own, version: v, source: 'free' };
+  const seed = seedOf(l.id || l.business), care = careOf(l), kind = isDental(l) ? 'الأسنان' : 'التجميل';
+  return { text: human(`السلام عليكم${drOf(l)} ${dz ? 'معاك' : 'معك'} ${me} من بسمة رايز\n${chosen}\n${pick(DO[t](kind), seed >>> 5)}\n${question(l, v, chosen.includes(care) ? '' : care)}`), line: chosen, version: v, source: 'free' };
 }
 const buildMessage = (l, o) => compose(l, o).text;
 const hasDrafts = l => !!(wordsAI(l) || {}).drafts;
@@ -528,27 +486,19 @@ const hasDrafts = l => !!(wordsAI(l) || {}).drafts;
 const wrongDialect = l => { const d = (wordsAI(l) || {}).drafts; return !!d && !dialectOk(Object.values(d).map(str).join('\n'), isDZ(l)); };
 
 const greet = l => `${{ dz: 'السلام عليكم', gulf: 'هلا', jo: 'مرحبا' }[tongue(l)]}${drOf(l)}`;
-// Follow-up i (0..2) to a clinic that never answered. Each one gives something new; "did you get my message?" gives nothing.
-// 0 = the thing we noticed, 1 = a test they can do alone tonight, 2 = goodbye, answered with one digit.
+// Follow-up i (0..2) to a clinic that never answered: 0 = a light reminder with the same easy question, 1 = something useful they can
+// do alone, 2 = goodbye with the door open.
 function buildFollowup(l, i = num(l.fu), { name } = {}) {
-  const n = Math.min(Math.max(i, 0), 2), dz = isDZ(l), t = tongue(l), hi = greet(l), x = noticeOf(l), seed = seedOf(l.id || l.business), own = String(l.line2 || '').trim();
+  const n = Math.min(Math.max(i, 0), 2), dz = isDZ(l), t = tongue(l), hi = greet(l);
   const f = t === 'jo' ? '' : str(((wordsAI(l) || {}).followups || [])[n]);
-  if (f) { const y = fill(f, myName(name), l.line, own); if (!HOLE.test(y) && dialectOk(y, dz)) return human(y); }
-  if (n === 0) {
-    const told = !!x && norm(l.line) === norm(x.line), next = own && okLine(own, dz) ? { line: own } : !told ? x : hooksOf(l).filter(h => !['ad', x.key].includes(h.key)).map(h => ({ line: h.line }))[0];
-    if (next) return human(`${hi} ${(['1', '2'].includes(l.version) ? { dz: 'هاذي هي الحاجة اللي قلتلكم عليها', gulf: 'هذا الشي اللي قلت لكم عنه', jo: 'هاد الإشي اللي حكيتلكم عنه' } : { dz: 'حاجة صغيرة لاحظتها عندكم', gulf: 'شي صغير لاحظته عندكم', jo: 'إشي صغير لاحظته عندكم' })[t]}\n${next.line}\n${next.fix ? next.fix + '\n' : ''}${x && x.pic && next === x
-      ? { dz: 'نبعثلكم الصورة؟', gulf: 'أرسل لكم الصورة؟', jo: 'أبعتلكم الصورة؟' }[t] : { dz: 'كانت على بالكم؟', gulf: 'كنتوا تدرون عنها؟', jo: 'كنتوا بتعرفوا عنها؟' }[t]}`);
-    if (l.version !== '3') return human(`${hi} ${{ dz: 'سؤال واحد برك', gulf: 'سؤال واحد بس', jo: 'سؤال واحد بس' }[t]}\n${pick(NIGHT[t], seed >>> 3)}`);
-    const d = isDental(l);
-    return human({ dz: `${hi} سؤال واحد برك\nعلى واش تحبو يجيوكم مرضى كثر ${d ? 'الزرع ولا التقويم' : 'الليزر ولا البشرة'}؟`, gulf: `${hi} سؤال واحد بس\nوش تبون يجيكم عليه مرضى أكثر ${d ? 'الزراعة ولا التقويم' : 'الليزر ولا البشرة'}؟`,
-      jo: `${hi} سؤال واحد بس\nعلى شو بدكم يجيكم مرضى أكثر ${d ? 'الزراعة ولا التقويم' : 'الليزر ولا البشرة'}؟` }[t]);
-  }
-  const what = isDental(l) ? (dz ? 'تبييض الأسنان' : 'التبييض') : 'الليزر';
-  if (n === 1) return human({ dz: `${hi} جربو حاجة الليلة\nابعثو لعيادتكم من تيليفون آخر شحال سعر ${what} واحسبو الوقت حتى يجي الرد\nشحال طول؟`,
-    gulf: `${hi} جربوا شي الليلة\nأرسلوا لعيادتكم من جوال ثاني كم سعر ${what} واحسبوا الوقت لين يجي الرد\nكم طول؟`,
-    jo: `${hi} جربوا إشي الليلة\nابعتوا لعيادتكم من تلفون ثاني قديش سعر ${what} واحسبوا الوقت لحد ما يجي الرد\nقديش طول؟` }[t]);
-  const yes = x && x.pic ? { dz: '1 ابعثلنا الصورة', gulf: '1 أرسل الصورة', jo: '1 ابعتلنا الصورة' } : { dz: '1 يهمنا نهدرو', gulf: '1 يهمنا نتكلم', jo: '1 بهمنا نحكي' };
-  return human({ dz: `${hi} هاذي آخر رسالة مني\nجاوبوني برقم برك\n${yes.dz}\n2 ما يهمناش`, gulf: `${hi} هذي آخر رسالة مني\nردوا علي برقم بس\n${yes.gulf}\n2 ما يهمنا`, jo: `${hi} هاي آخر رسالة مني\nردوا علي برقم بس\n${yes.jo}\n2 ما بهمنا` }[t]);
+  if (f) { const y = fill(f, myName(name), l.line, String(l.line2 || '')); if (!HOLE.test(y) && dialectOk(y, dz)) return human(y); }
+  return human([
+    { dz: `${hi} عارف راكم مشغولين\nكلمة وحدة تكفيني\n${question(l)}`, gulf: `${hi} أدري إنكم مشغولين\nكلمة وحدة تكفيني\n${question(l)}`, jo: `${hi} بعرف إنكم مشغولين\nكلمة وحدة بتكفيني\n${question(l)}` },
+    { dz: `${hi} فكرة صغيرة تديروها وحدكم\nكي يسقسيكم مريض على السعر اعطوه السعر ومعاه زوج مواعيد يختار منهم\nنبعثلكم مثال مكتوب؟`,
+      gulf: `${hi} فكرة بسيطة تسوونها بنفسكم\nلما يسألكم مريض عن السعر أعطوه السعر ومعه موعدين يختار منهم\nأرسل لكم مثال مكتوب؟`,
+      jo: `${hi} فكرة بسيطة بتعملوها لحالكم\nلما يسألكم مريض عن السعر أعطوه السعر ومعه موعدين يختار منهم\nأبعتلكم مثال مكتوب؟` },
+    { dz: `${hi} هاذي آخر رسالة مني باش ما نقلقكمش\nإذا ماشي وقتها ما كاين حتى مشكل\nوكي تحبو مرضى جدد راني هنا`, gulf: `${hi} هذي آخر رسالة مني عشان ما أزعجكم\nإذا مو وقتها عادي جدا\nومتى ما احتجتوا مرضى جدد أنا موجود`, jo: `${hi} هاي آخر رسالة مني عشان ما أزعجكم\nإذا مش وقتها ولا يهمكم\nولما بدكم مرضى جداد أنا موجود` },
+  ][n][t]);
 }
 // To a clinic that already answered us once and went quiet, asked for later, has a call today, or got our offer.
 function buildNudge(l) {
@@ -599,21 +549,18 @@ const MEANING = [
   ['yes', new RegExp(['^(نعم|ايه|ايوا|ايوه|ايي|اي|اكيد|طبعا|تفضل\\S*|اتفضل\\S*|احكي|احكيلي|ابعت\\S*|ابعث\\S*|بعثلي|بعثلنا|ارسل\\S*|oui|ok|okay|okey|d accord|yes|yep|yeah|sure|واه|وي|هيه|يس|مهتم\\S*|تمام|اوكي|اوك|موافق\\S*|عادي|ماشي|ياريت|يا ريت|قول\\S*|خبرن\\S*|لا مانع|لا باس|ما عن(دي|دنا) مانع|pourquoi pas|why not|bien sur|envoye\\S*|send|go ahead|كيف|كيفاش|كيفاه|ما (هي|هو))( |$)',
     'تفاصيل|معلومات اكثر|(^| )(اشرح|وضح|توضح|توضيح|فهمني|فهمنا|فهمونا)', '(^| )(نحب|حاب|نحبو|حابين|نبي|ابي|ابغي|نبغي|ودي|ودنا|اود|نود|حبيت|ارغب) (ا|ن)?(عرف|شوف|ستفسر|فهم)', '(^| )(يهمني|يهمنا|مهتم|مهتمين|مهتمه)( |$)', '(^| )(واش|وش|ايش|شنو|ما) (هي|هو|هيا)( |$)', 'كيف الطريقه|(وين|وش|واش|ايش|شنو) (هو |هي )?(ال)?(خلل|مشكل|غلط|ملاحظ|فكره|فايده|حل)|(وش|واش|ايش|شنو) (راك )?تقصد|(^| )ما ?فهمت|(^| )(وريني|وروني|ورينا|ورونا)( |$)|^\\S+( \\S+)? (نعم|ايه|تفضل)$', '(details|pour quoi|c est quoi|expliquez|explique moi|tell me more|more info|what is it)'].join('|'))],
 ];
-// What our last message asked (l.said) changes what a short answer means: "no" to "does somebody answer at night?" is not a refusal,
-// and "tomorrow morning" is not an appointment.
-const ASKED = { night: /للصباح|للصبح/, test: /من (تيليفون|جوال|تلفون) (اخر|ثاني)/, owner: /المتكفل|متكفل بي|المسوول عن|مسوول عن/, digit: /(^|\s)1 \S+[\s\S]*\s2 ما ?(يهمنا|بهمنا)/ };
-const COVERED = /(^| )(نعم|ايه|ايوا|ايوه|اي|واه|oui|yes|اكيد|طبعا|يلقي\S*|بلاقي\S*|نجاوب\S*|يجاوب\S*|تجاوب\S*|نرد|نردو|يرد|ترد|بنرد|برد|بترد|سكرتير\S*|موظف\S*|الاستقبال|استقبال|ريسبشن|بوت|البوت|كاين|24)( |$)/;
-const WAITS = /(^| )(يستني\S*|ينتظر\S*|بستن\S*|يستنو|للصباح|للصبح|الصباح|الصبح|صباح|غدوه|بكره|بكرا|لبكرا|كي نحلو|لما نفتح|بس نفتح|الدوام|matin|demain|lendemain)( |$)|(^| )(ما|لا) ?(كانش|كاينش|في|فيه|حد|حدا|احد|يلقا\S*|يلقي|نردوش|نجاوبوش|نرد|بنرد)( |$)|(^| )ماكانش( |$)/;
-const TOOK = /دقيق|دقايق|ساعه|ساعات|ساعتين|ثواني|ما ?رد|ما ?جاوب|مازال|لسه|لسا|طول|minute|heure/;
+// What our last message asked (l.said) changes what a short answer means: a bare "no" to "are you taking new patients?" is not a refusal.
+const ASKED = { open: /مرضي جد(د|اد)/, from: /من ناس (يعرف|بتعرف)/, sample: /مثال مكتوب/ };
+const FROM = /(^| )(ال)?(معارف|انترنت|نت|انستا\S*|انستغرام|فيسبوك|الفيس|فيس|قوقل|جوجل|تيك ?توك|زوج|الزوج|الاثنين|التنين|كلهم|بزوج|internet|instagram|facebook|bouche)( |$)|يعرفونا|بعرفونا|بتعرفنا/;
 const guessReply = (t, l) => {
   const s = said(t).replace(HELLO, '').trim(), last = said(l && l.said), k = plainReply(t);
   if (!s || !last || STOP.some(re => re.test(s))) return k;
-  if (ASKED.digit.test(last)) { const d = (s.match(/^(1|2)( |$)/) || [])[1]; if (d) return d === '1' ? 'yes' : 'no'; }
-  const call = /عيط|اتصل|كلمني|كلمنا|appel/.test(s), bare = NO[0].test(s);
-  if (['price', 'num', 'where', 'who'].includes(k) || (k === 'no' && !bare) || call) return k;
-  if (ASKED.night.test(last)) return bare || WAITS.test(s) ? 'waits' : COVERED.test(s) ? 'covered' : k === 'time' ? '' : k;
-  if (ASKED.test.test(last) && TOOK.test(s)) return 'waits';
-  if (ASKED.owner.test(last) && !bare && k !== 'have' && /^(ايه |نعم |اي )?(انا|نا|معاك|معك|مدير|المدير|الدكتور|دكتور|الطبيب|طبيب|المالك|صاحب|مسوول|المسوول)( |\S|$)/.test(s)) return 'yes';
+  if (ASKED.from.test(last)) return ['price', 'num', 'where', 'who', 'no'].includes(k) || !FROM.test(s) ? k : 'from';
+  if (ASKED.sample.test(last)) return k === 'yes' ? 'sample' : k;
+  if (!ASKED.open.test(last)) return k;
+  if (k === 'no' && NO[0].test(s) && !/شكر|merci|thank/.test(s)) return 'later';
+  if (/(^| )(معمرين|معمر|مليان|فل|full|complet|ممتلي)( |$)|ما ?(نستقبل|بنستقبل)/.test(s)) return 'good';
+  if (!k && /نستقبل|بنستقبل|مرحبا بي|اهلا|حياك|تنور|عندنا (بلاص|مكان|مجال|مواعيد)|(^| )(كاين|فيه|في|متوفر|احجز|موعد|واش عندك|شو عندك|bienvenue)( |$)/.test(s)) return 'yes';
   return k;
 };
 const plainReply = t => {
@@ -653,83 +600,80 @@ const isAutoReply = t => { const s = norm(t); return !!s && AUTO.test(s) && !/[?
 const isThanks = t => /^(شكرا( لك| لكم| جزيلا)?|مشكور(ين)?|العفو|عفوا|(الله )?يبارك فيك(م)?|بارك الله فيك(م)?|(الله )?يعطيك(م)? (العافيه|الصحه)|صحيتو?|تسلم(ون|و)?|الله يسلمك(م)?|(ربي|الله) يحفظك(م)?|بالتوفيق|ربي يوفقك(م)?|تمام|حسنا|اوكي|merci( beaucoup)?|de rien|bon courage|bonne journee|thanks|thank you|ok(ay)?)?$/.test(norm(t));
 
 // What they said, for the owner's screen: always in the owner's words, whatever the clinic's dialect.
-const SAID = { waits: 'إذا قالو يستنى للصباح', covered: 'إذا قالو كاين اللي يجاوب', asks: 'إذا قالو يسقسيو على السعر برك', good: 'إذا قالو راضيين ولا معمرين', got: 'إذا قالو وصلت ولا عاود ابعث', yes: 'إذا قالو إيه ولا ابعث', price: 'إذا سقساو على السعر', later: 'إذا ماشي وقتها', who: 'إذا سقساو شكون نتوما', have: 'إذا عندهم اللي يخدملهم', no: 'إذا قالو لا', time: 'إذا عطاوك وقت للمكالمة', num: 'إذا سقساو منين جبت رقمهم', where: 'إذا سقساو وين راكم' };
+const SAID = { from: 'إذا قالو منين يجيوهم المرضى', sample: 'إذا حبو المثال المكتوب', asks: 'إذا قالو يسقسيو على السعر برك', good: 'إذا قالو راضيين ولا معمرين', got: 'إذا قالو وصلت ولا عاود ابعث', yes: 'إذا قالو إيه ولا ابعث', price: 'إذا سقساو على السعر', later: 'إذا ماشي وقتها', who: 'إذا سقساو شكون نتوما', have: 'إذا عندهم اللي يخدملهم', no: 'إذا قالو لا', time: 'إذا عطاوك وقت للمكالمة', num: 'إذا سقساو منين جبت رقمهم', where: 'إذا سقساو وين راكم' };
 // Ready answers for the usual replies, for when the AI hasn't written one. The aim is always the 20-minute call, never a price
 // or a sale in the chat, with no pressure. "Clients" says the truth: we are new.
 const FR_WORDS = /(^| )(je|vous|nous|on|le|la|les|est|oui|non|merci|bonjour|bonsoir|svp|pour|quel|quels|combien|avez|avons|deja|msg|message|renvoie|pas|qui|agence|prix|tarifs?)( |$)/;
 const inFrench = t => !/[\u0621-\u064A]/.test(String(t || '')) && FR_WORDS.test(said(t));
 function quickReplies(l) {
-  const dz = isDZ(l), at = whenOf(l.replyText), n = noticeOf(l), jo = isJO(l), q = resultQ(l, seedOf(l.id || l.business) >>> 3);
-  // what we noticed, said once: after a message that already told it, only what it means for the patient is left to say
-  const told = !!n && norm(l.said || '').includes(norm(n.line)), extra = !n ? '' : told ? n.so : [n.line, n.so].filter(Boolean).join('\n');
-  const pic = n && n.pic && /صوره/.test(norm(l.said || '')) ? { dz: ' هاهي الصورة', gulf: ' هذي الصورة', jo: ' هاي الصورة' }[tongue(l)] : '';
+  const dz = isDZ(l), at = whenOf(l.replyText), jo = isJO(l), q = question(l);
   const T = dz && inFrench(l.replyText) ? [
     ['asks', 'Je vois docteur souvent ce n\'est pas le prix c\'est ce que la pub promet au patient\nJe vous montre en 20 minutes ce que je changerais pour avoir de vrais rendez-vous\nDemain ou après-demain ça vous va ?'],
     ['good', 'Très bien docteur ça fait plaisir\nEt s\'il y avait un soin où vous aimeriez avoir plus de patients ce serait lequel ?'],
     ['got', `Merci pour votre retour\nJe suis de BasmaRise on aide les cabinets à remplir leur agenda grâce à la publicité\n${num(l.ads) > 0 ? 'Votre pub vous ramène des rendez-vous ou surtout des gens qui demandent le prix ?' : 'Vos nouveaux patients viennent plutôt d\'internet ou du bouche à oreille ?'}`],
-    ['waits', 'Merci pour votre franchise\nEt ceux qui attendent jusqu\'au matin reviennent prendre rendez-vous ou beaucoup ne répondent plus ?'],
-    ['covered', 'Très bien\nEt ceux qui demandent le prix prennent rendez-vous ensuite ou beaucoup disparaissent ?'],
-    ['yes', n && n.pic ? 'Merci pour votre retour\nJe vous envoie l\'image ici\nCeux qui vous écrivent prennent rendez-vous ou beaucoup demandent juste le prix ?' : 'Merci pour votre retour\nLe plus simple c\'est que je vous montre ça en 20 minutes sans engagement\nDemain ou après-demain ça vous va ?'],
+    ['from', 'Merci docteur\nEt ceux qui vous écrivent sur internet prennent rendez-vous ou beaucoup demandent juste le prix ?'],
+    ['sample', 'Voici un exemple\nBonjour le blanchiment est à (votre prix) on examine vos dents d\'abord\nOn a mardi 17h ou jeudi 19h qu\'est-ce qui vous arrange ?\n\nSi ça vous plaît je vous montre la suite en 20 minutes demain ou après-demain ?'],
+    ['yes', 'Merci pour votre retour\nEn bref beaucoup de patients demandent le prix puis disparaissent\nOn organise les réponses et les rappels puis on amène de nouveaux patients par la publicité\nJe vous montre ça en 20 minutes demain ou après-demain ?'],
     ['price', 'Ça dépend du nombre de rendez-vous que vous voulez en plus\nOn regarde votre situation en 20 minutes et je vous donne un prix clair\nDemain ou après-demain ça vous va ?'],
     ['later', 'Je comprends docteur\nJuste pour ne pas revenir au mauvais moment c\'est le sujet qui ne vous intéresse pas ou seulement le timing ?'],
     ['who', 'BasmaRise on aide les cabinets à remplir leur agenda grâce à la publicité\nOn débute et on prend peu de cabinets pour bien suivre chacun\nIl vous reste des créneaux vides dans la semaine ou l\'agenda est plein ?'],
     ['have', 'Très bien que quelqu\'un s\'en occupe\nAvec ça l\'agenda est plein toute la semaine ou il reste des créneaux vides ?'],
     ['time', at.time ? 'Parfait c\'est noté\nJe vous appelle sur quel numéro ?' : 'Parfait\nÀ quelle heure je vous appelle ?'],
-    ['num', 'Le numéro du cabinet est public sur internet\nJ\'ai remarqué quelque chose qui peut vous amener plus de rendez-vous et je voulais vous le dire\nSi vous ne voulez pas de messages dites-le moi et j\'arrête'],
+    ['num', 'Le numéro du cabinet est public sur internet\nJ\'aide les cabinets à recevoir de nouveaux patients et je voulais vous poser une question\nSi vous ne voulez pas de messages dites-le moi et j\'arrête'],
     ['where', 'On travaille à distance par téléphone et internet\nJe vous montre en 20 minutes ce que je ferais pour votre cabinet\nDemain ou après-demain ça vous va ?'],
     ['no', 'Pas de souci docteur merci pour votre réponse\nBonne continuation'],
   ] : dz ? [
     ['asks', 'فهمتك وهذا ماشي ديما مشكل سعر غالبا الإعلان ما يعطيش للمريض علاش يختاركم\nنوريك في 20 دقيقة واش نبدلو باش يجيوكم ناس يحجزو بصح\nغدوة ولا بعد غدوة واش يساعدك؟'],
     ['good', 'مليح ربي يزيد\nوإذا كاين علاج تحبو يجيكم عليه مرضى كثر واش يكون؟'],
-    ['waits', 'صحيت على الصراحة\nواللي يستنى حتى للصباح يرجع يكمل الحجز ولا بزاف يسكتو؟'],
-    ['covered', 'مليح بزاف\nواللي يسقسي على السعر يحجز من بعد ولا كاين بزاف يروحو؟'],
+    ['from', 'صحيت على الرد\nواللي يكتبولكم من الأنترنت يحجزو ولا بزاف يسقسيو على السعر ويروحو؟'],
+    ['sample', 'هاهو المثال\nوعليكم السلام التبييض بالسعر تاعكم ونفحصو الأسنان الأول\nعندنا الثلاثاء على 5 ولا الخميس على 7 واش يساعدك؟\n\nإذا عجبكم نوريكم الباقي في 20 دقيقة غدوة ولا بعد غدوة؟'],
     ['got', `صحيت على الرد\nسؤال واحد برك باش نفهم وضعكم\n${q}`],
-    ['yes', `صحيت على الرد${pic}\n${extra || 'سؤال صغير باش ما نهدرش في الهوا'}\n${q}`],
+    ['yes', 'صحيت على الرد\nباختصار بزاف مرضى يسقسيو على السعر ويروحو بلا ما يحجزو\nحنا نرتبو الرد والتذكير بالموعد ومن بعد نجيبو مرضى جدد بالإعلان\nنوريك في مكالمة 20 دقيقة غدوة ولا بعد غدوة؟'],
     ['price', 'السعر يتبدل من عيادة لعيادة على حساب شحال من حجز تحوسو تزيدو\nنهدرو 20 دقيقة نشوف وضعكم ونعطيك رقم واضح\nغدوة ولا بعد غدوة واش يساعدك؟'],
     ['later', 'مفهوم ماشي مشكل ونحترم وقتك\nبرك باش ما نرجعلكش في وقت غالط الموضوع ما يهمكش ولا غير الوقت ماشي مناسب؟'],
     ['who', 'سؤال في محلو\nحنا بسمة رايز نعاونو العيادات تعمر مواعيدها بالإعلانات ومازلنا في البداية ونبداو مع عدد قليل باش نعطيو كل وحدة وقتها\nكاين أيام تبقى فيها مواعيد فارغة عندكم ولا راكم معمرين؟'],
     ['have', 'مليح بلي عندكم اللي متكفل بيها\nوالمواعيد اللي تجيكم منو راهي تعمر السيمانة كامل ولا تبقى أوقات فارغة؟'],
     ['time', at.time ? 'صحيت نأكدو الموعد\nعلى واش من رقم نعيطلك؟' : 'مليح\nعلى واش من ساعة نعيطلك؟'],
-    ['num', 'رقم العيادة لقيتو منشور على الأنترنت\nلاحظت حاجة تنقصلكم الحجوزات وحبيت نقولهالك\nوإذا ما تحبش نراسلكم قولي برك ونحبس'],
+    ['num', 'رقم العيادة لقيتو منشور على الأنترنت\nنعاون العيادات باش يجيوهم مرضى جدد وحبيت نسقسيكم سؤال واحد برك\nوإذا ما تحبش نراسلكم قولي برك ونحبس'],
     ['where', 'خدمتنا كامل عن بعد في التيليفون والأنترنت\nنوريك واش نقدر ندير لعيادتك في 20 دقيقة وبلا التزام\nغدوة ولا بعد غدوة واش يساعدك؟'],
     ['no', 'مفهوم وصحيت على الصراحة\nما نزيدش نقلقكم وإذا احتجتو حاجة راني هنا'],
   ] : jo ? [
     ['asks', 'واضح وغالبا المشكلة مش بالسعر الإعلان ما بعطي المريض سبب يختاركم\nبفرجيك في 20 دقيقة شو بنغير عشان يجيكم ناس تحجز فعلا\nبكرا ولا بعد بكرا شو بناسبك؟'],
     ['good', 'ما شاء الله الله يزيدكم\nوإذا في خدمة بدكم يجيكم عليها ناس أكثر شو بتكون؟'],
-    ['waits', 'بشكرك على الصراحة\nواللي بستنى للصبح برجع يكمل الحجز ولا كثير بسكتوا؟'],
-    ['covered', 'ممتاز ما شاء الله\nواللي بسأل عن السعر بحجز بعدها ولا كثير بروحوا؟'],
+    ['from', 'يعطيك العافية على الرد\nواللي ببعتولكم من الإنترنت بحجزوا ولا كثير بسألوا عن السعر وبروحوا؟'],
+    ['sample', 'هاي المثال\nوعليكم السلام التبييض بسعركم وبنفحص الأسنان بالأول\nعنا الثلاثاء الساعة 5 ولا الخميس الساعة 7 شو بناسبك؟\n\nإذا عجبكم بفرجيكم الباقي في 20 دقيقة بكرا ولا بعد بكرا؟'],
     ['got', `يعطيك العافية على الرد\nسؤال واحد بس عشان أفهم وضعكم\n${q}`],
-    ['yes', `يعطيك العافية على الرد${pic}\n${extra || 'سؤال بسيط بس عشان أفهم وضعكم'}\n${q}`],
+    ['yes', 'يعطيك العافية على الرد\nباختصار كثير مرضى بسألوا عن السعر وبروحوا بدون ما يحجزوا\nإحنا بنرتب الرد والتذكير بالموعد وبعدها بنجيب مرضى جداد بالإعلان\nبفرجيك بمكالمة 20 دقيقة بكرا ولا بعد بكرا؟'],
     ['price', 'السعر بختلف من عيادة لعيادة حسب كم حجز بدكم تزيدوا\nبنحكي 20 دقيقة بشوف وضعكم وبعطيك رقم واضح\nبكرا ولا بعد بكرا شو بناسبك؟'],
     ['later', 'مفهوم وبحترم وقتك\nبس عشان ما أرجعلك بوقت غلط الموضوع ما بهمك ولا بس الوقت مش مناسب؟'],
     ['who', 'سؤال بمحله\nإحنا بسمة رايز بنساعد العيادات تعبي مواعيدها بالإعلانات ولسا إحنا بالبداية وبنبدأ مع عدد قليل عشان نعطي كل عيادة وقتها\nفي أيام بضل فيها مواعيد فاضية عندكم ولا جدولكم مليان؟'],
     ['have', 'منيح إنه عندكم حدا ماسكها\nوالمواعيد اللي بتيجيكم منه بتعبي الأسبوع كله ولا بضل في أوقات فاضية؟'],
     ['time', at.time ? 'ممتاز بنأكد الموعد\nعلى أي رقم بتصل فيك؟' : 'ممتاز\nأي ساعة بتناسبك أتصل فيك؟'],
-    ['num', 'رقم العيادة لقيته منشور على الإنترنت\nلاحظت إشي بضيع عليكم حجوزات وحبيت أحكيلك ياه\nوإذا ما بدكم أبعتلكم احكولي وبوقف'],
+    ['num', 'رقم العيادة لقيته منشور على الإنترنت\nبساعد العيادات يجيهم مرضى جداد وحبيت أسألكم سؤال واحد بس\nوإذا ما بدكم أبعتلكم احكولي وبوقف'],
     ['where', 'شغلنا كله عن بعد وأونلاين\nبفرجيك شو بقدر أعمل لعيادتك في 20 دقيقة وبدون التزام\nبكرا ولا بعد بكرا شو بناسبك؟'],
     ['no', 'مفهوم وبشكرك على الصراحة\nما بزعجكم مرة ثانية وإذا احتجتوا إشي أنا موجود'],
   ] : [
     ['asks', 'واضح وغالبا المشكلة مو بالسعر الإعلان ما يعطي المريض سبب يختاركم\nأوريك في 20 دقيقة وش نغير عشان يجيكم ناس يحجزون فعلا\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['good', 'ما شاء الله الله يزيدكم\nوإذا فيه خدمة تبون يجيكم عليها ناس أكثر وش تكون؟'],
-    ['waits', 'أشكرك على الصراحة\nواللي ينتظر للصبح يرجع يكمل الحجز ولا كثير يسكتون؟'],
-    ['covered', 'ممتاز ما شاء الله\nواللي يسأل عن السعر يحجز بعدها ولا كثير يروحون؟'],
+    ['from', 'يعطيك العافية على الرد\nواللي يراسلونكم من الإنترنت يحجزون ولا كثير يسألون عن السعر ويروحون؟'],
+    ['sample', 'هذا المثال\nوعليكم السلام التبييض بسعركم ونفحص الأسنان أول\nعندنا الثلاثاء الساعة 5 ولا الخميس الساعة 7 وش يناسبك؟\n\nإذا عجبكم أوريكم الباقي في 20 دقيقة بكرة ولا بعد بكرة؟'],
     ['got', `يعطيك العافية على الرد\nسؤال واحد بس عشان أفهم وضعكم\n${q}`],
-    ['yes', `يعطيك العافية على الرد${pic}\n${extra || 'سؤال بسيط بس عشان أفهم وضعكم'}\n${q}`],
+    ['yes', 'يعطيك العافية على الرد\nباختصار كثير مرضى يسألون عن السعر ويروحون بدون ما يحجزون\nحنا نرتب الرد والتذكير بالموعد وبعدها نجيب مرضى جدد بالإعلان\nأوريك بمكالمة 20 دقيقة بكرة ولا بعد بكرة؟'],
     ['price', 'السعر يختلف من عيادة لعيادة حسب كم حجز تبون تزيدون\nنتكلم 20 دقيقة أشوف وضعكم وأعطيك رقم واضح\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['later', 'مفهوم وأحترم وقتك\nبس عشان ما أرجع لك بوقت غلط الموضوع ما يهمك ولا بس الوقت مو مناسب؟'],
     ['who', 'سؤال بمحله\nحنا بسمة رايز نساعد العيادات تعبي مواعيدها بالإعلانات وتونا في البداية ونبدأ مع عدد قليل عشان نعطي كل وحدة وقتها\nفيه أيام تبقى فيها مواعيد فاضية عندكم ولا جدولكم مليان؟'],
     ['have', 'زين إن عندكم اللي ماسكها\nوالمواعيد اللي تجيكم منه تعبي الأسبوع كله ولا تبقى أوقات فاضية الحين؟'],
     ['time', at.time ? 'ممتاز نأكد الموعد\nأرسل لك رابط المكالمة قبلها بشوي' : 'ممتاز\nأي ساعة تناسبك وأرسل لك رابط المكالمة؟'],
-    ['num', 'رقم العيادة لقيته منشور على الإنترنت\nلاحظت شي يضيع عليكم حجوزات وحبيت أقوله لك\nوإذا ما تبون أرسل لكم قولوا لي وأوقف'],
+    ['num', 'رقم العيادة لقيته منشور على الإنترنت\nأساعد العيادات يجيهم مرضى جدد وحبيت أسألكم سؤال واحد بس\nوإذا ما تبون أرسل لكم قولوا لي وأوقف'],
     ['where', 'خدمتنا كلها عن بعد وأونلاين\nأوريك وش أقدر أسوي لعيادتك في 20 دقيقة وبدون التزام\nبكرة ولا بعد بكرة وش يناسبك؟'],
     ['no', 'مفهوم وأشكرك على الصراحة\nما أزعجكم مرة ثانية وإذا احتجتوا شي أنا موجود'],
   ];
   const kind = guessReply(l.replyText, l), out = T.map(([k, t]) => ({ kind: k, when: SAID[k], text: human(t) }));
   return kind ? [...out.filter(x => x.kind === kind), ...out.filter(x => x.kind !== kind)] : out; // the likely one first
 }
-const emailSubject = l => isDZ(l) ? (num(l.ads) > 0 ? 'ملاحظة صغيرة على إعلانكم' : 'ملاحظة صغيرة على عيادتكم') : (num(l.ads) > 0 ? 'ملاحظة سريعة على إعلانكم' : 'ملاحظة سريعة على عيادتكم');
+const emailSubject = l => (isDZ(l) ? 'سؤال صغير على المرضى الجدد' : 'سؤال بسيط عن المرضى الجدد');
 // An email needs a way out for the reader and a name at the end (the greeting and the name of the message itself are not repeated).
-const emailBody = (l, text, name) => { const t = String(text || '').replace(/\n[^\n]{2,30} من بسمة رايز\s*$/, ''); return `${/^(السلام عليكم|هلا|مرحبا)/.test(t) ? '' : 'السلام عليكم\n\n'}${t}\n\n${isDZ(l) ? 'إذا الموضوع ما يهمكمش قولولي وما نزيدش نبعثلكم' : 'إذا الموضوع ما يهمكم قولوا لي وما أرسل لكم مرة ثانية'}\n\n${myName(name)}\nبسمة رايز`; };
+const emailBody = (l, text, name) => { const t = String(text || ''); return `${/^(السلام عليكم|هلا|مرحبا)/.test(t) ? '' : 'السلام عليكم\n\n'}${t}\n\n${isDZ(l) ? 'إذا الموضوع ما يهمكمش قولولي وما نزيدش نبعثلكم' : 'إذا الموضوع ما يهمكم قولوا لي وما أرسل لكم مرة ثانية'}\n\n${myName(name)}\nبسمة رايز`; };
 
 /* ---------- lists of the day ---------- */
 const qFailed = l => ['q1', 'q2', 'q3'].some(k => l[k] === '0' || l[k] === 'false');
@@ -764,13 +708,13 @@ function capsFor(days = [], day = today()) {
   return { wa: Math.min(50, 20 + 5 * worked), ms: CH.ms.cap, ig: CH.ig.cap, em: CH.em.cap, sms: CH.sms.cap };
 }
 const gotReply = l => [REPLIED, CALL, OFFER, WON].includes(l.stage) || !!l.replyAt;
-// Which wording to send next: try them evenly, then mostly the one that gets the most replies.
 // Sent with a wording we no longer use (or none was noted): never compared with today's.
 const oldWords = l => !!l.sent && !VERSIONS.includes(l.version);
-function pickVersion(leads, seed = 0, can = VERSIONS.slice(0, 4)) {
-  const s = can.map(v => { const x = leads.filter(l => l.sent && l.version === v); return { v, n: x.length, r: x.filter(gotReply).length }; });
-  const least = [...s].sort((a, b) => a.n - b.n)[0], best = [...s].sort((a, b) => b.r / (b.n || 1) - a.r / (a.n || 1))[0];
-  return least.n < 25 || !best.r || seed % 5 === 0 ? least.v : best.v;
+// The same ending for the first 50 clinics: changed every day it would teach nothing. Kept while one clinic in ten answers, else the
+// next ending gets its 50. After the three, the best one.
+function pickVersion(leads) {
+  const s = OURS.map(v => { const x = leads.filter(l => l.sent && l.version === v); return { v, n: x.length, rate: x.filter(gotReply).length / (x.length || 1) }; });
+  return (s.find(x => x.n < 50 || x.rate >= 0.1) || [...s].sort((a, b) => b.rate - a.rate)[0]).v;
 }
 
 // Reading the numbers: compare yourself with yourself, find where it breaks. Only said when there is enough to say it.
@@ -868,6 +812,6 @@ module.exports = {
   DZ_MARKET, GULF_MARKET, JO_MARKET, STAGES, NEW, SENT, REPLIED, CALL, OFFER, WON, LOST, CH, CH_ORDER, FU_DAYS,
   today, addDays, num, cnt, daysBetween, daysSince, parseJSON, norm, seedOf,
   phone, samePhone, countryOf, cityCountry, marketOf, isDZ, isJO, toJO, contactsOf, channelsOf, numbersOf, noWa, waState, pickChannel, reachable, linkFor, deadOf, chOf, igHandle, fbPage, url,
-  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, versionsFor, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
+  dialectOf, dialectOk, human, myName, monthOf, NO_SITE_CLAIM, hooksOf, openersOf, careOf, giftOf, noticeOf, OWN, VERSIONS, OURS, linesOf, compose, buildMessage, buildFollowup, buildNudge, quickReplies, guessReply, whenOf, hourOf, ownHour, isAutoReply, isThanks, hasDrafts, wrongDialect, aiOf,
   emailSubject, emailBody, qFailed, isNew, isDue, adsState, adsFresh, readyToSend, needAdsCheck, followupsDue, repliesWaiting, warmDue, callsBooked, callsToday, usageOf, capsFor, gotReply, pickVersion, touchedToday, replyBy, versionOf, oldWords, insights, applyMark,
 };
