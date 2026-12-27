@@ -1,6 +1,6 @@
 // Settings page: every door to the system in one place, and the partner's account (name, password, how much they work).
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, DoorOpen, UserPlus, Users } from 'lucide-react';
+import { Copy, DoorOpen, UserPlus, Users } from './icons.jsx';
 import { api } from './api.js';
 import { copyText, cnt } from './lib.js';
 import { Badge, Button, Card, Field, Input, Sheet, useToast } from './ui.jsx';

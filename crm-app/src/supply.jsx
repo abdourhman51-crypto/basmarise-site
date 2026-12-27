@@ -1,7 +1,7 @@
 // Enough clinics for the day's target? What is missing, and the one press that brings more.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Megaphone, Search, Loader2 } from 'lucide-react';
+import { Megaphone, Search, Loader2 } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { find } from './api.js';
 import { cnt, ls, reachable, NEW, qFailed, JO, JO_MARKET } from './lib.js';
@@ -55,8 +55,8 @@ export default function Supply({ className = '' }) {
           <Button variant="ghost" loading={busy === 'ads'} onClick={check} className="grow sm:grow-0">افحصها</Button>
         </div>
       )}
-      {s.checking > 0 && <div className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" />{cnt(s.checking, 'clinic')} راهي تتفحص</div>}
-      {run ? <div className="flex items-center gap-2 rounded-2xl bg-sand p-3 text-sm font-bold"><Loader2 className="size-4 animate-spin text-brand" />راه يحوس على عيادات في {run.city}، تبان هنا بعد 3 حتى 8 دقايق</div> : (
+      {s.checking > 0 && <div className="flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4" />{cnt(s.checking, 'clinic')} راهي تتفحص</div>}
+      {run ? <div className="flex items-center gap-2 rounded-2xl bg-sand p-3 text-sm font-bold"><Loader2 className="size-4 text-brand" />راه يحوس على عيادات في {run.city}، تبان هنا بعد 3 حتى 8 دقايق</div> : (
         <div className="flex gap-2">
           <Button variant={s.missing ? 'primary' : 'ghost'} loading={busy === 'find'} onClick={more} className="flex-1 !px-3 py-2 leading-tight"><Search className="size-5 shrink-0" />جيب من {city}</Button>
           <Button variant="ghost" onClick={() => nav('/find')} className="shrink-0 !px-4">بلاصة أخرى</Button>

@@ -1,6 +1,6 @@
 // Day or night: the owner's own choice, kept on this device. index.html puts it on before the first paint.
 import { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from './icons.jsx';
 
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 function setDark(on) {

@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useState } from 'react';
-import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass, Signpost, Landmark } from 'lucide-react';
+import { House, Search, ListChecks, Building2, BarChart3, Settings, Users, Menu, LogOut, Send, WifiOff, Compass, Signpost, Landmark, Basma } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { Sheet, Badge } from './ui.jsx';
 import { api } from './api.js';
@@ -27,10 +27,10 @@ export default function Layout() {
   const side = n => (
     <NavLink key={n.to} to={n.to} end={n.end}
       className={({ isActive }) => `flex min-h-11 shrink-0 items-center gap-3 rounded-2xl px-4 text-base font-bold transition ${n === NAV.send ? 'bg-teal text-navy' : isActive ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/8'}`}>
-      <n.icon className="size-5" /><span className="flex-1">{n.long || n.label}</span>{n === NAV.send ? counts.now > 0 && <span className="rounded-full bg-navy px-2 text-xs text-white">{counts.now}</span> : <Count dark n={counts[n.badge]} />}
+      <n.icon className="size-6" /><span className="flex-1">{n.long || n.label}</span>{n === NAV.send ? counts.now > 0 && <span className="rounded-full bg-navy px-2 text-xs text-white">{counts.now}</span> : <Count dark n={counts[n.badge]} />}
     </NavLink>
   );
-  const row = n => <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-5 text-brand" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} /></NavLink>;
+  const row = n => <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-lg font-bold shadow-soft"><n.icon className="size-6 text-brand" /><span className="flex-1">{n.label}</span><Count n={counts[n.badge]} /></NavLink>;
   return (
     <div className="min-h-dvh md:flex">
       {/* desktop sidebar (right side in RTL) */}
@@ -38,7 +38,7 @@ export default function Layout() {
         <div className={`mt-1 flex items-center justify-between ps-3 ${JO ? 'mb-1' : 'mb-5'}`}><img src="/img/logo.webp" alt="BasmaRise" className="h-10 w-auto brightness-0 invert" /><ThemeButton className="text-white/75 hover:bg-white/8" /></div>
         {JO && <p className="mb-5 text-center text-sm font-bold text-teal">الأردن</p>}
         {[...TABS, ...WORK].map(side)}
-        {PLATFORM.length > 0 && <><p className="mt-4 mb-1 border-t border-white/10 px-4 pt-4 text-xs font-bold text-teal">منصة الوكالة</p>{PLATFORM.map(side)}</>}
+        {PLATFORM.length > 0 && <><p className="mt-4 mb-1 border-t border-white/10 flex items-center gap-2 px-4 pt-4 text-xs font-bold text-teal"><Basma still={!loading} className="size-4" />منصة الوكالة</p>{PLATFORM.map(side)}</>}
         <div className="mt-auto pt-4">{side(NAV.settings)}</div>
         <button onClick={logout} className="flex shrink-0 min-h-11 items-center gap-3 rounded-2xl px-4 text-sm text-white/70 hover:bg-white/8"><LogOut className="size-4" />خروج</button>
       </aside>
@@ -54,18 +54,18 @@ export default function Layout() {
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-navy/10 bg-white/95 backdrop-blur md:hidden">
         {TABS.map(n => n === NAV.send ? (
           <NavLink key={n.to} to={n.to} className="relative flex min-h-16 flex-col items-center justify-end gap-0.5 pb-2.5 text-xs font-extrabold text-brand">
-            <span className="absolute -top-5 grid size-14 place-items-center rounded-full border-4 border-paper bg-brand text-white shadow-soft"><n.icon className="size-6 -scale-x-100" /></span>{n.label}
+            <span className="absolute -top-5 grid size-14 place-items-center rounded-full border-4 border-paper bg-brand text-white shadow-soft"><n.icon className="size-6" /></span>{n.label}
             {counts.now > 0 && <span className="absolute -top-5 start-1/2 ms-3 grid min-w-5 place-items-center rounded-full bg-violet px-1 text-[11px] text-white">{counts.now}</span>}
           </NavLink>
         ) : (
-          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold ${isActive ? 'text-brand' : 'text-muted'}`}><n.icon className="size-6" />{n.label}</NavLink>
+          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold ${isActive ? 'text-brand' : 'text-muted'}`}><n.icon className="size-7" />{n.label}</NavLink>
         ))}
-        <button onClick={() => setMore(true)} className="flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold text-muted"><Menu className="size-6" />المزيد</button>
+        <button onClick={() => setMore(true)} className="flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold text-muted"><Menu className="size-7" />المزيد</button>
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} title="المزيد">
         <div className="space-y-2">
           {WORK.map(row)}
-          {PLATFORM.length > 0 && <><p className="px-1 pt-3 text-sm font-bold text-muted">منصة الوكالة</p>
+          {PLATFORM.length > 0 && <><p className="flex items-center gap-2 px-1 pt-3 text-sm font-bold text-muted"><Basma still={!loading} className="size-4 text-brand" />منصة الوكالة</p>
             <div className="grid grid-cols-2 gap-2">{PLATFORM.map(n => <NavLink key={n.to} to={n.to} onClick={() => setMore(false)} className="flex min-h-20 flex-col justify-between gap-2 rounded-2xl bg-white p-4 font-bold shadow-soft"><n.icon className="size-6 text-brand" />{n.label}</NavLink>)}</div><div className="h-1" /></>}
           {row(NAV.settings)}
           <ThemeButton label className="min-h-14 w-full !justify-start !rounded-2xl bg-white px-4 text-lg font-bold shadow-soft [&>svg]:text-brand" />

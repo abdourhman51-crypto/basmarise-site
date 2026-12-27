@@ -1,7 +1,7 @@
 // The picture: the one thing to work on, then how far people go, from a view to a client.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, Eye, MessageCircle, Pin, Target, UserPlus, ChevronLeft } from 'lucide-react';
+import { Building2, Eye, MessageCircle, Pin, Target, UserPlus, ChevronLeft } from '../icons.jsx';
 import L from '../../../api/_lib/learn.js';
 import { addDays, today } from '../lib.js';
 import { Card, Chip } from '../ui.jsx';

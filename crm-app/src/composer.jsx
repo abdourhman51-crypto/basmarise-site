@@ -1,7 +1,7 @@
 // One clinic, one message, every way to send it. The same screen for first messages, follow-ups, replies and booked calls.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, Loader2, ThumbsDown, CalendarClock, Lightbulb, AlertTriangle, Link2 } from 'lucide-react';
+import { Pencil, Shuffle, Languages, ChevronDown, Star, Globe, Check, Sparkles, Loader2, ThumbsDown, CalendarClock, Lightbulb, AlertTriangle, Link2 } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { ai as askAI } from './api.js';
 import {
@@ -235,7 +235,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
           ) : (
             <>
               {mail
-                ? <button ref={main} type="button" disabled={busy || !text} onClick={sendMail} className={`${btn} ${B.solid} disabled:opacity-60`}>{busy ? <Loader2 className="size-6 animate-spin" /> : <B.icon className="size-6" />}{busy ? 'راه يبعث' : B.go}</button>
+                ? <button ref={main} type="button" disabled={busy || !text} onClick={sendMail} className={`${btn} ${B.solid} disabled:opacity-60`}>{busy ? <Loader2 className="size-6" /> : <B.icon className="size-6" />}{busy ? 'راه يبعث' : B.go}</button>
                 : needsText && !text ? <button type="button" onClick={() => (guided ? pen.current?.focus() : setEditing(true))} className={`${btn} bg-navy`}><Pencil className="size-6" />اكتب الرسالة</button>
                 : <a ref={main} data-testid="go" href={hrefOf(ch, lead, text)} target={targetOf(ch)} onClick={leave} className={`${btn} ${B.solid}`}><B.icon className="size-6" />{B.go}</a>}
               {stuck && another('ما تحلش؟')}

@@ -1,7 +1,7 @@
 // Shown instead of a ready message: the clinic's problem from its own side, and where the owner's words should lead.
 import { JO } from './space.js';
 import { useState } from 'react';
-import { Ear, Eye, HelpCircle, Target } from 'lucide-react';
+import { Ear, Eye, HelpCircle, Target } from './icons.jsx';
 import { guideOf } from './coach.js';
 
 const get = (s, k) => { try { return s.getItem(k) || ''; } catch { return ''; } }, put = (s, k, v) => { try { v ? s.setItem(k, v) : s.removeItem(k); } catch { /* private window */ } };

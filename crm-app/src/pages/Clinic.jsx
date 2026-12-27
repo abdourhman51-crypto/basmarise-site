@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowRight, Pencil, Trash2, Sparkles, Copy, ChevronDown, Footprints, Target, MessageSquareText, History, Info, Megaphone, ExternalLink, RotateCcw, Send, Contact, MessageSquareReply } from 'lucide-react';
+import { ArrowRight, Pencil, Trash2, Sparkles, Copy, ChevronDown, Footprints, Target, MessageSquareText, History, Info, Megaphone, ExternalLink, RotateCcw, Send, Contact, MessageSquareReply } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { Badge, Button, Card, Empty, Field, Input, Select, Sheet, Spinner, Textarea, useToast } from '../ui.jsx';
 import { ai, del, research } from '../api.js';

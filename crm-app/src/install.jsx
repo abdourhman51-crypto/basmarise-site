@@ -1,7 +1,7 @@
 // Puts the partner's space on their phone or computer like an app. The browser offers it through an event (kept by index.html, it can
 // come before React); where there is no event (iPhone, Firefox...) the same window shows the presses to make.
 import { useEffect, useState } from 'react';
-import { Download, MonitorSmartphone, MoreVertical, Share, SquarePlus } from 'lucide-react';
+import { Download, MonitorSmartphone, MoreVertical, Share, SquarePlus } from './icons.jsx';
 import { Button, Card, Sheet, useToast } from './ui.jsx';
 import { isApple, isPhone, ls, num } from './lib.js';
 

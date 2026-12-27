@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Megaphone, Loader2, Search } from 'lucide-react';
+import { Megaphone, Loader2, Search } from './icons.jsx';
 import { adsState, adsLabel } from './lib.js';
 import { useStore } from './store.jsx';
 import { useToast } from './ui.jsx';
@@ -10,7 +10,7 @@ export function AdsBadge({ lead, className = '' }) {
   const st = adsState(lead);
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold ${TONE[st]} ${className}`}>
-      {lead.adsPending ? <Loader2 className="size-4 animate-spin" /> : <Megaphone className="size-4" />}
+      {lead.adsPending ? <Loader2 className="size-4" /> : <Megaphone className="size-4" />}
       {lead.adsPending ? 'راه يتفحص' : adsLabel(lead)}
     </span>
   );
@@ -33,7 +33,7 @@ export function CheckAdsButton({ lead, label = 'افحص الإعلانات', cl
   return (
     <button type="button" onClick={run} disabled={lead.adsPending}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-navy/10 bg-white px-4 text-base font-bold text-navy transition hover:bg-sand active:scale-[.98] disabled:opacity-60 ${className}`}>
-      {lead.adsPending ? <><Loader2 className="size-5 animate-spin" />راه يفحص</> : <><Search className="size-5" />{label}</>}
+      {lead.adsPending ? <><Loader2 className="size-5" />راه يفحص</> : <><Search className="size-5" />{label}</>}
     </button>
   );
 }

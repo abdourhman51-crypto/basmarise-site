@@ -2,7 +2,7 @@
 // Counted from the clinics themselves (their source), so it works without the channels' numbers.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Check, ChevronLeft, Clapperboard, Copy, Handshake, Plus, Send } from 'lucide-react';
+import { CalendarCheck, Check, ChevronLeft, Clapperboard, Copy, Handshake, Plus, Send } from './icons.jsx';
 import { CALL, cnt, gotReply, OFFER, repliesWaiting, WON } from './lib.js';
 import { Button, Card, Sheet, useToast } from './ui.jsx';
 import AddSheet from './add.jsx';

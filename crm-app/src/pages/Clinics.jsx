@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, List, Columns3, CalendarClock, Building2, Megaphone } from 'lucide-react';
+import { Plus, Search, List, Columns3, CalendarClock, Building2, Megaphone } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { Button, Badge, Chip, Empty, Input, Select, Spinner, useToast } from '../ui.jsx';
 import { LEAD_STAGES, STAGE_LABEL, STAGE_TONE, stageLabel, NEW, today, adsState, adsStale, cnt, ls, marketOf, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, say, norm, when } from '../lib.js';

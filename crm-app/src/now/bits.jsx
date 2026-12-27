@@ -1,6 +1,6 @@
 // Small pieces shared by the four windows of «وين رانا دروك»: switches, steppers, bars, the ring, the columns.
 import { useState } from 'react';
-import { Minus, Plus, CircleCheck, CircleAlert, CircleDashed, TriangleAlert, Table2, ChartColumn } from 'lucide-react';
+import { Minus, Plus, CircleCheck, CircleAlert, CircleDashed, TriangleAlert, Table2, ChartColumn } from '../icons.jsx';
 import { addDays, dateAr, today } from '../lib.js';
 
 export const PF = { tiktok: ['تيك توك', 'var(--color-c1)'], instagram: ['إنستغرام', 'var(--color-c2)'], youtube: ['يوتيوب', 'var(--color-c3)'] };

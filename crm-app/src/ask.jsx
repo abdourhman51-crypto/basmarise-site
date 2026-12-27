@@ -1,6 +1,6 @@
 // "Did you send it?" asked every time the owner comes back from another app. Nothing is recorded before their answer.
 import { useEffect, useRef } from 'react';
-import { Check, Loader2, Search } from 'lucide-react';
+import { Check, Loader2, Search } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { CH, daysSince, fbPage, numbersOf, waState } from './lib.js';
 import { LOOK } from './channels.jsx';
@@ -40,7 +40,7 @@ export function WaCheck({ lead }) {
     if (was.current && !lead.waPending) toast(waState(lead) === 'yes' ? 'لقينا رقم الواتساب تاعهم' : 'ما لقيناش رقم واتساب يخدم عندهم', waState(lead) === 'yes' ? 'ok' : 'error');
     was.current = !!lead.waPending;
   }, [lead, toast]);
-  if (lead.waPending) return <p role="status" className="flex items-center gap-2 text-sm font-bold text-brand"><Loader2 className="size-4 animate-spin" />نحوسو على رقم الواتساب تاعهم</p>;
+  if (lead.waPending) return <p role="status" className="flex items-center gap-2 text-sm font-bold text-brand"><Loader2 className="size-4" />نحوسو على رقم الواتساب تاعهم</p>;
   if (st === 'yes' || (!have && !page) || (!st && looked)) return null;
   const say = st === 'unknown' ? 'مازال ما تأكدناش بلي هاذ الرقم فيه واتساب' : st === 'no' ? `الرقم اللي عندنا ما فيهش واتساب${looked && page ? '، وما لقيناش واحد في صفحتهم' : ''}` : 'ما عندناش رقم واتساب تاعهم';
   const can = st === 'unknown' || (page && !looked);

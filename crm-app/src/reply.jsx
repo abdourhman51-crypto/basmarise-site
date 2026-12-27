@@ -1,7 +1,7 @@
 // "Somebody answered me": for the channels nobody watches for us (Messenger, email, texts). Two presses and the answer is ready.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ChevronLeft, MessageCircle } from 'lucide-react';
+import { Search, ChevronLeft, MessageCircle } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { CH, chOf, norm, NEW, stageLabel } from './lib.js';
 import { waysOf } from './flow.js';

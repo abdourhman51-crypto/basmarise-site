@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, CheckCircle2, Clock } from 'lucide-react';
+import { Search, Plus, CheckCircle2, Clock } from '../icons.jsx';
 import { Button, Card, Chip, Input, useToast } from '../ui.jsx';
 import { find } from '../api.js';
 import { useStore } from '../store.jsx';

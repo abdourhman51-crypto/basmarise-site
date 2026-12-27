@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapPinned, Loader2, RefreshCw, Star, Globe, MessageSquareQuote, Megaphone } from 'lucide-react';
+import { MapPinned, Loader2, RefreshCw, Star, Globe, MessageSquareQuote, Megaphone } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { useToast, Card } from './ui.jsx';
 import { research } from './api.js';
@@ -51,7 +51,7 @@ export function ResearchFacts({ lead }) {
         <h2 className="flex-1 text-lg font-extrabold">اللي لقيناه عليهم</h2>
         <button type="button" onClick={run} disabled={waiting}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-brand hover:bg-sand disabled:opacity-60">
-          {waiting ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}{waiting ? 'راه يبحث' : lead.mapsAt ? 'عاود ابحث' : 'ابحث في جوجل'}
+          {waiting ? <Loader2 className="size-4" /> : <RefreshCw className="size-4" />}{waiting ? 'راه يبحث' : lead.mapsAt ? 'عاود ابحث' : 'ابحث في جوجل'}
         </button>
       </div>
       {adFacts.length > 0 && (

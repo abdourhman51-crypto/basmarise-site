@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Smartphone, ExternalLink, LogOut, Save, MessageCircle, MessagesSquare } from 'lucide-react';
+import { Bell, Smartphone, ExternalLink, LogOut, Save, MessageCircle, MessagesSquare } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { Card, Chip, Field, Input, Button, useToast } from '../ui.jsx';
 import { api } from '../api.js';

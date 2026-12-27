@@ -1,6 +1,6 @@
 // The people: what the filter tells us. Shares only, never a name; and the sentence that shows a clinic we know its patients.
 import { useState } from 'react';
-import { Copy, ShieldCheck } from 'lucide-react';
+import { Copy, ShieldCheck } from '../icons.jsx';
 import { Button, Card, useToast } from '../ui.jsx';
 import { Bars, Donut, n3, pct, Title, TOPIC } from './bits.jsx';
 

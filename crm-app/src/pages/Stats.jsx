@@ -1,6 +1,6 @@
 // What works and what doesn't, from the real numbers only.
 import { Link } from 'react-router-dom';
-import { Lightbulb, BarChart3 } from 'lucide-react';
+import { Lightbulb, BarChart3 } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { Card, Empty, ProgressBar, Spinner } from '../ui.jsx';
 import { CALL, CH, CH_ORDER, chOf, cnt, VERSIONS, DZ_MARKET, GULF_MARKET, JO_MARKET, JO, gotReply, insights, isNew, LOST, marketOf, OFFER, reachable, replyBy, oldWords, versionOf, WON, adsState } from '../lib.js';

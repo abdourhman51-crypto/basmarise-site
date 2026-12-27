@@ -1,7 +1,7 @@
 // «الوكالة»: the second interface. «اليوم» stays the place to work; this page shows the whole agency and opens its rooms.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { atHour, CALL, cnt, gotReply, OFFER, when, WON } from '../lib.js';

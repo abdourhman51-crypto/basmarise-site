@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, X, Inbox } from 'lucide-react';
+import { Loader2, X, Inbox } from './icons.jsx';
 
 const cx = (...a) => a.filter(Boolean).join(' ');
 
@@ -36,7 +36,7 @@ export const Empty = ({ icon: Icon = Inbox, title, hint, children }) => (
     {hint && <div className="max-w-xs text-sm">{hint}</div>}{children}
   </div>
 );
-export const Spinner = ({ className = 'size-6' }) => <Loader2 className={cx('animate-spin', className)} />;
+export const Spinner = ({ className = 'size-6' }) => <Loader2 className={className} />;
 export const StatCard = ({ label, value, hint, icon: Icon, tone = 'teal' }) => (
   <Card className="flex items-center gap-3">
     {Icon && <span className={cx('grid size-11 place-items-center rounded-xl', TONES[tone])}><Icon className="size-5" /></span>}

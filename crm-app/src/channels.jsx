@@ -1,6 +1,6 @@
 // How each way of reaching a clinic looks, and what happens around opening it.
 import { useCallback, useEffect, useRef } from 'react';
-import { MessageCircle, MessagesSquare, Instagram, Mail, MessageSquareText, Phone, Globe, Facebook, MapPin, ExternalLink } from 'lucide-react';
+import { MessageCircle, MessagesSquare, Instagram, Mail, MessageSquareText, Phone, Globe, Facebook, MapPin, ExternalLink } from './icons.jsx';
 import { CH, CH_ORDER, contactsOf, isApple, isPhone, linkFor, ls, num, NEW } from './lib.js';
 import { ProgressBar } from './ui.jsx';
 

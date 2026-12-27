@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { norm, today, WON } from '../lib.js';
-import { Plus, Pencil, Trash2, Phone, Building2, PartyPopper } from 'lucide-react';
+import { Plus, Pencil, Trash2, Phone, Building2, PartyPopper } from '../icons.jsx';
 import { list, save, del } from '../api.js';
 import { desk, DeskButton } from '../clinicdesk.jsx';
 import { Card, Empty, Button, Badge, Sheet, Field, Input, Select, Textarea, Spinner, useToast } from '../ui.jsx';

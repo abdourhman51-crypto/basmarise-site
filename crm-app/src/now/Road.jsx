@@ -1,6 +1,6 @@
 // The road: two years in five stops. The targets are ours to change; a stop opens the next one when its three numbers are reached.
 import { useState } from 'react';
-import { Check, Flag, MapPin, Pencil } from 'lucide-react';
+import { Check, Flag, MapPin, Pencil } from '../icons.jsx';
 import L from '../../../api/_lib/learn.js';
 import { cnt } from '../lib.js';
 import { Button, Card, Field, Input, ProgressBar } from '../ui.jsx';

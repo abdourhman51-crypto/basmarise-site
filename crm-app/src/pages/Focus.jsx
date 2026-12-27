@@ -1,7 +1,7 @@
 // Sending, one clinic after the other. The list is made once when the page opens and stays still while the owner works.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { X, SkipForward, Undo2, PartyPopper, MessageCircle, CloudOff, ArrowLeft } from 'lucide-react';
+import { X, SkipForward, Undo2, PartyPopper, MessageCircle, CloudOff, ArrowLeft } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { capsFor, CH, chOf, cnt, pickChannel, today, usageOf } from '../lib.js';
 import { buildQueue, dayRow, doneOf, stale, target } from '../flow.js';

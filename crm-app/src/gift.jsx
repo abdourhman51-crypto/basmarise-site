@@ -1,6 +1,6 @@
 // The free gift: their own ad, drawn the way a patient sees it, with one thing marked. Drawn on the phone: no cost, no server.
 import { useEffect, useState } from 'react';
-import { ChevronDown, Copy, Download, ExternalLink, Gift as GiftIcon, Share2 } from 'lucide-react';
+import { ChevronDown, Copy, Download, ExternalLink, Gift as GiftIcon, Share2 } from './icons.jsx';
 import { giftOf, isDZ, isJO, toJO, isPhone } from './lib.js';
 import { pictureOf } from './coach.js';
 import { Button, useToast } from './ui.jsx';

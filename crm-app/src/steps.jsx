@@ -1,6 +1,6 @@
 // What the owner answers after a call or a reply: a booked call, "later", or "no". Each answer is one record.
 import { useState } from 'react';
-import { CalendarCheck, Clock, Ban, FileText, UserCheck, PhoneMissed } from 'lucide-react';
+import { CalendarCheck, Clock, Ban, FileText, UserCheck, PhoneMissed } from './icons.jsx';
 import { addDays, atHour, dayName, ownHour, today, when, OFFER, CALL } from './lib.js';
 import { Button, Chip, Input } from './ui.jsx';
 

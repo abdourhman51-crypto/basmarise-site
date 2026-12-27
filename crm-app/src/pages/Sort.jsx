@@ -1,7 +1,7 @@
 // A quick look at the clinics the search brought. Optional: they are in the sending list without it, this is for throwing out the wrong ones fast.
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Undo2, Check, X, SkipForward, ExternalLink, PartyPopper } from 'lucide-react';
+import { Undo2, Check, X, SkipForward, ExternalLink, PartyPopper } from '../icons.jsx';
 import { Button, Card, Badge, Empty, Spinner, useToast } from '../ui.jsx';
 import { useStore } from '../store.jsx';
 import { adsState, buildMessage, contactsOf, gapOf, igProfile, num, parseJSON, plain } from '../lib.js';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply, Compass } from 'lucide-react';
+import { Send, RefreshCw, MessageCircle, Search, ChevronLeft, Phone, Flame, MessageSquareReply, Compass } from '../icons.jsx';
 import { useStore } from '../store.jsx';
 import { capsFor, CALL, OFFER, WON, cnt, gotReply, num, usageOf } from '../lib.js';
 import { dayRow, doneOf, target } from '../flow.js';
@@ -80,7 +80,7 @@ export default function Today() {
           <ProgressBar tone="dark" value={done} max={goal} label="رسائل اليوم" className="!h-3" />
         </div>
         {all > 0
-          ? <Link to="/focus/go" className="press mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy"><Send className="size-6 -scale-x-100" />{done ? 'كمل الإرسال' : 'ابدا الإرسال'}</Link>
+          ? <Link to="/focus/go" className="press mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy"><Send className="size-6" />{done ? 'كمل الإرسال' : 'ابدا الإرسال'}</Link>
           : <Link to="/find" className="mt-4 flex min-h-16 items-center justify-center gap-2.5 rounded-2xl bg-teal px-5 text-xl font-extrabold text-navy"><Search className="size-6" />جيب عيادات جداد</Link>}
         <p className="mt-4 text-center text-sm text-white/75">{all ? inside : 'ما كان والو يستنى دروك'}</p>
       </section>

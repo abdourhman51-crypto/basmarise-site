@@ -1,7 +1,7 @@
 // A clinic added by hand. One phone field: whether it is also a WhatsApp is worked out from the number itself.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus } from './icons.jsx';
 import { useStore } from './store.jsx';
 import { api } from './api.js';
 import { DZ_MARKET, GULF_MARKET, JO_MARKET, JO, igHandle, isDZ, isJO } from './lib.js';

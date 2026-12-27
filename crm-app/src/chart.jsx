@@ -1,7 +1,7 @@
 // Messages of the last days: one series, one hue, a dashed line for the target. Press or point at a day to read it; the same
 // numbers are available as a table.
 import { useState } from 'react';
-import { Table2, ChartColumn } from 'lucide-react';
+import { Table2, ChartColumn } from './icons.jsx';
 import { addDays, cnt, dayName, dateAr, num, today } from './lib.js';
 import { doneOf } from './flow.js';
 

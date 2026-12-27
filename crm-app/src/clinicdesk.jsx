@@ -1,6 +1,6 @@
 // Clients page: give a clinic its own desk (/clinic), its goal, and a new password when they lose it.
 import { useState } from 'react';
-import { CalendarDays, Copy } from 'lucide-react';
+import { CalendarDays, Copy } from './icons.jsx';
 import { Button, Field, Input, Sheet, useToast } from './ui.jsx';
 import { today } from './lib.js';
 export async function desk(a, body = {}) {

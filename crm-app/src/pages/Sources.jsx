@@ -2,7 +2,7 @@
 // The site finds the channel (main.js), the server names it (api/_lib/sources.js); nothing is guessed: what we don't know says so.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, Copy } from 'lucide-react';
+import { Check, ChevronLeft, Copy } from '../icons.jsx';
 import { api } from '../api.js';
 import { Button, Card, Spinner, useToast } from '../ui.jsx';
 import { Nothing, PageHead } from '../toon.jsx';

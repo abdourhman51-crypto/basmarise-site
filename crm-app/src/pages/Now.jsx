@@ -2,7 +2,7 @@
 // this page shows results and lets the owner steer. Four windows: the picture, the people, the learning, the road.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '../icons.jsx';
 import { api } from '../api.js';
 import { Button, Card, Spinner, useToast } from '../ui.jsx';
 import { Seg, ago } from '../now/bits.jsx';

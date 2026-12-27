@@ -1,6 +1,6 @@
 // The learning: what we aim for, what the machine proposes next, and every handle to steer it.
 import { useState } from 'react';
-import { Lightbulb, SlidersHorizontal, Check, X, FlaskConical, ThumbsUp } from 'lucide-react';
+import { Lightbulb, SlidersHorizontal, Check, X, FlaskConical, ThumbsUp } from '../icons.jsx';
 import L from '../../../api/_lib/learn.js';
 import { dateAr } from '../lib.js';
 import { Badge, Card, Input } from '../ui.jsx';
