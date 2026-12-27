@@ -74,6 +74,7 @@ export function stepsFor(kind, l, { ch = '', text: said = '', opt = {}, open = f
   const means = kind === 'reply' && !open ? opt.kind || replyMeaning(l) : '';
   if (means === 'no') return [m, { what: 'no' }];
   if (means === 'later') { const d = String(replyDoc(l).laterDate || ''); return [m, { what: 'later', next: /^\d{4}-\d\d-\d\d$/.test(d) && d > t ? d : addDays(t, 14) }]; }
+  if (means === 'month') return [m, { what: 'later', next: addDays(t, 30) }];
   if (means === 'timing') return [m, { what: 'later', next: addDays(t, /شهر|mois|رمضان|العيد/.test(l.replyText || '') ? 30 : 14) }];
   if (means === 'time' || (means === 'phone' && l.stage !== CALL)) { const w = proposed(l, t); if (w.day && w.time) return [m, { what: 'call', next: w.day, callAt: `${w.day} ${w.time}` }]; }
   return [m];
