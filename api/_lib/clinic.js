@@ -659,7 +659,11 @@ function ownHour(l, hm = hourOf(l), tz = -new Date().getTimezoneOffset()) {
 }
 // WhatsApp Business "we'll get back to you" answers are sent by the phone, not by a person: they must not stop the follow-ups.
 const AUTO = /سنرد|سوف نرد|سيتم الرد|سنتواصل|سنقوم بالرد|نرد علي\S* (في )?اقرب|(في )?اقرب (وقت|فرصه)|خارج (اوقات|ساعات)|رد (الي|تلقائي)|nous vous (repondrons|contacterons|recontacterons)|on vous repond|plus brefs delais|des que possible|(reponse|message) automatique|we will (reply|respond|get back)|we ll (reply|respond|get back)|as soon as possible|automatic (reply|message)/;
-const isAutoReply = t => { const s = norm(t); return !!s && AUTO.test(s) && !/[?؟]\s*$/.test(String(t).trim()) && (s.length > 90 || !['no', 'price'].includes(guessReply(t))); };
+// the welcome text of WhatsApp Business and "press 1" menus: nobody has read us yet
+const WELCOME = /(شكرا|نشكر\S*|اهلا|مرحبا) .{0,25}(لتواصل|تواصلك|لاتصال|لمراسل|لاختيار)\S* .{0,12}(مع|ب|عياد|مركز|نا)|(thank you|thanks) for (contacting|reaching|messaging|getting in touch)|merci (de nous avoir contacte|de votre message|d avoir contacte)|bienvenue (chez|au|a la) .{3,60}comment pouvons nous/;
+const MENU = /(اضغط|اختر|اختار|ارسل|اكتب|press|reply|type|tapez|choisissez)\S* .{0,25}(الرقم|رقم|[1١]|number|option|خيار|القائمه|numero)/;
+const PERSON = /مهتم|يهمن|نحتاج|عندنا|لدينا|لكن|بس |ولكن|للاسف|السعر|not interested|we have|but |mais |interesse/;
+const isAutoReply = t => { const s = norm(t); if (s && ((WELCOME.test(s) && !PERSON.test(s) && !['no', 'later', 'have', 'num'].includes(guessReply(t))) || (MENU.test(s) && /2|٢|رقم|number|numero/.test(s) && s.length > 40))) return true; return !!s && AUTO.test(s) && !/[?؟]\s*$/.test(String(t).trim()) && (s.length > 90 || !['no', 'price'].includes(guessReply(t))); };
 
 // "Thank you", "ok", a thumbs up: nothing left to answer after we already closed politely.
 const isThanks = t => /^(شكرا( لك| لكم| جزيلا)?|مشكور(ين)?|العفو|عفوا|(الله )?يبارك فيك(م)?|بارك الله فيك(م)?|(الله )?يعطيك(م)? (العافيه|الصحه)|صحيتو?|تسلم(ون|و)?|الله يسلمك(م)?|(ربي|الله) يحفظك(م)?|بالتوفيق|ربي يوفقك(م)?|تمام|حسنا|اوكي|merci( beaucoup)?|de rien|bon courage|bonne journee|thanks|thank you|ok(ay)?)?$/.test(norm(t));
