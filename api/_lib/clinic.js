@@ -380,8 +380,8 @@ const careIn = (t, dz = true) => { const h = CARE.find(([re]) => re.test(String(
 // True, neutral facts to open with, best first: [{ line, source }]. They show we looked, without judging anything.
 function openersOf(l) {
   const dz = isDZ(l), jo = isJO(l), out = [], add = (line, source) => out.push({ line: jo ? toJO(line) : line, source, free: true }), n = num(l.reviews);
+  if (num(l.ads) > 0) add(dz ? `شفت ${adName(l)} في فيسبوك وعليه كتبتلكم` : jo ? `شفت ${adName(l)} على فيسبوك وعشانه بعتلكم` : `شفت ${adName(l)} في فيسبوك وعشانه راسلتكم`, 'مكتبة الإعلانات');
   if (l.rating && n >= 10 && num(l.rating) >= 4.3) add(dz ? `شفت بلي عندكم ${l.rating} نجوم من ${n} تقييم في موقعكم على جوجل مابس ربي يبارك` : `شفت إن عندكم ${l.rating} نجوم من ${n} تقييم في موقعكم على جوجل مابس ما شاء الله`, 'جوجل مابس');
-  if (num(l.ads) > 0) add(dz ? `شفت ${adName(l)} وعليه كتبتلكم` : jo ? `شفت ${adName(l)} وعشانه بعتلكم` : `شفت ${adName(l)} وعشانه راسلتكم`, 'مكتبة الإعلانات');
   if (l.website && l.siteCheck) add(dz ? 'كنت نشوف في موقعكم' : jo ? 'كنت أتفرج على موقعكم' : 'كنت أشوف موقعكم', 'موقعهم');
   if (!out.length && (l.rating || l.peek || l.mapsAt)) add(dz ? 'لقيت عيادتكم على جوجل مابس' : 'لقيت عيادتكم على جوجل مابس', 'جوجل مابس');
   return out;
@@ -392,6 +392,7 @@ function linesOf(l) {
   const add = (line, source, free) => { line = String(line || '').trim(); const k = norm(line); if (line && !(/مراجع|تقييم|نجوم/.test(line) && !/مابس/.test(line)) && !seen.has(k) && okLine(line, dz) && !GAP.test(line.replace(/ما شاء الله/g, ''))) { seen.add(k); out.push({ line, source: source || '', free }); } };
   const lines = (freshAI(l) || {}).lines, own = openersOf(l);
   if (l.line && (l.stage || NEW) !== NEW) add(l.line, l.lineSrc);
+  if (num(l.ads) > 0) own.slice(0, 1).forEach(o => add(o.line, o.source, true)); // where we saw them comes before anything else
   (Array.isArray(lines) ? lines : []).filter(x => x && x.verified !== false).forEach(x => add(str(x), x.source));
   own.forEach(o => add(o.line, o.source, true));
   return out;
@@ -446,35 +447,36 @@ function noticeOf(l) {
 const OWN = 'ه'; // the owner wrote it alone
 // One message, three endings: 1 = are you taking new patients? 2 = where do your patients come from? 3 = shall I tell you the idea?
 // (The letters أ ب ج د were the first messages: they stay on the clinics that got them and are counted apart.)
-const VERSIONS = ['1', '2', '3', OWN], OURS = VERSIONS.slice(0, 3);
+// 4 = who handles the clinic's ads? (the only one sent now: 1 to 3 sounded like a patient or like somebody spying on their schedule)
+const VERSIONS = ['4', '1', '2', '3', OWN], OURS = ['4'];
 
 const tongue = l => (isDZ(l) ? 'dz' : isJO(l) ? 'jo' : 'gulf');
 const drOf = l => { const o = String(l.owner || '').trim(); return o && o.length < 30 ? ' ' + (/^(د\.|د |دكتور|دكتورة)/.test(o) ? o : 'د. ' + o) : ''; };
 // First message, four small parts: hello and my name, one good true thing about them, what I do in plain words, one question that
 // whoever holds the phone answers in a word. No price, no link, no criticism, nothing vague.
 const DO = {
-  dz: k => [`خدمتي نعاون عيادات ${k} باش يجيوهم مرضى جدد من الإعلانات`],
-  gulf: k => [`شغلي أساعد عيادات ${k} يجيهم مرضى جدد من الإعلانات`],
-  jo: k => [`شغلي أساعد عيادات ${k} يجيهم مرضى جداد من الإعلانات`],
+  dz: k => [`نعاونو عيادات ${k} باش الناس اللي تكتب من الإعلانات تحجز وتجي`],
+  gulf: k => [`نساعد عيادات ${k} عشان اللي يراسلون من الإعلانات يحجزون ويجون`],
+  jo: k => [`بنساعد عيادات ${k} عشان اللي ببعتوا من الإعلانات يحجزوا وييجوا`],
 };
 const ASK = {
-  dz: { 1: c => [`راكم تستقبلو مرضى جدد${c} هاذ الأيام ولا الجدول معمر؟`, `عندكم بلاصة لمرضى جدد${c} هاذ الأيام ولا راكم معمرين؟`], 2: () => ['المرضى الجدد يجيوكم كثر من الإعلانات ولا من ناس يعرفوكم؟'], 3: () => ['عندي فكرة لعيادتكم نبعثهالكم في زوج سطور؟'] },
-  gulf: { 1: c => [`تستقبلون مرضى جدد${c} هالأيام ولا الجدول مليان؟`, `عندكم مكان لمرضى جدد${c} هالأيام ولا جدولكم مليان؟`], 2: () => ['المرضى الجدد يجونكم أكثر من الإعلانات ولا من ناس يعرفونكم؟'], 3: () => ['عندي فكرة لعيادتكم أرسلها لكم بسطرين؟'] },
-  jo: { 1: c => [`بتستقبلوا مرضى جداد${c} هالأيام ولا الجدول مليان؟`, `عندكم مجال لمرضى جداد${c} هالأيام ولا جدولكم مليان؟`], 2: () => ['المرضى الجداد بيجوكم أكثر من الإعلانات ولا من ناس بتعرفكم؟'], 3: () => ['عندي فكرة لعيادتكم أبعتلكم ياها بسطرين؟'] },
+  dz: { 4: () => ['مع شكون نقدر نهدر على إعلانات العيادة؟'], 1: c => [`راكم تستقبلو مرضى جدد${c} هاذ الأيام ولا الجدول معمر؟`, `عندكم بلاصة لمرضى جدد${c} هاذ الأيام ولا راكم معمرين؟`], 2: () => ['المرضى الجدد يجيوكم كثر من الإعلانات ولا من ناس يعرفوكم؟'], 3: () => ['عندي فكرة لعيادتكم نبعثهالكم في زوج سطور؟'] },
+  gulf: { 4: () => ['مع مين أقدر أتكلم عن إعلانات العيادة؟'], 1: c => [`تستقبلون مرضى جدد${c} هالأيام ولا الجدول مليان؟`, `عندكم مكان لمرضى جدد${c} هالأيام ولا جدولكم مليان؟`], 2: () => ['المرضى الجدد يجونكم أكثر من الإعلانات ولا من ناس يعرفونكم؟'], 3: () => ['عندي فكرة لعيادتكم أرسلها لكم بسطرين؟'] },
+  jo: { 4: () => ['مع مين بقدر أحكي عن إعلانات العيادة؟'], 1: c => [`بتستقبلوا مرضى جداد${c} هالأيام ولا الجدول مليان؟`, `عندكم مجال لمرضى جداد${c} هالأيام ولا جدولكم مليان؟`], 2: () => ['المرضى الجداد بيجوكم أكثر من الإعلانات ولا من ناس بتعرفكم؟'], 3: () => ['عندي فكرة لعيادتكم أبعتلكم ياها بسطرين؟'] },
 };
 const forCare = c => !c ? '' : ' ' + (/^الل/.test(c) ? 'ل' + c.slice(2) : /^ال/.test(c) ? 'لل' + c.slice(2) : 'ل' + c);
-const question = (l, v = '1', care = '') => pick(ASK[tongue(l)][v](forCare(care)), seedOf(l.id || l.business) >>> 3);
+const question = (l, v = '4', care = '') => pick(ASK[tongue(l)][v](forCare(care)), seedOf(l.id || l.business) >>> 3);
 const adName = l => { const c = careOf(l); return isDZ(l) ? `إعلانكم${c && ' تاع ' + c}` : `إعلانكم${c && ' عن ' + c}`; };
 const fill = (t, me, line, line2) => String(t || '').replace(/«سطر»/g, line || '«سطر»').replace(/«سطر2»/g, line2 || '«سطر2»')
   .replace(/\[(اسمي|اسمك)\]/g, me).replace(/عبد\s*ال?معي?ز/g, 'عبد المعز');
 
 // First message. Returns { text, line, version, source: 'ai'|'free' }, text '' when we know nothing true.
 function compose(l, { version, line, name } = {}) {
-  const dz = isDZ(l), t = tongue(l), me = myName(name), v = [version, l.version].find(x => OURS.includes(x)) || '1';
+  const dz = isDZ(l), t = tongue(l), me = myName(name), v = [version, l.version].find(x => OURS.includes(x)) || '4';
   const chosen = line && okLine(String(line), dz) ? String(line) : (linesOf(l)[0] || {}).line || '';
   if (!chosen) return { text: '', line: '', version: v, source: 'free' };
   const seed = seedOf(l.id || l.business), care = careOf(l), kind = isDental(l) ? 'الأسنان' : 'التجميل';
-  return { text: human(`السلام عليكم${drOf(l)} ${dz ? 'معاك' : 'معك'} ${me} من بسمة رايز\n${chosen}\n${pick(DO[t](kind), seed >>> 5)}\n${question(l, v, chosen.includes(care) ? '' : care)}`), line: chosen, version: v, source: 'free' };
+  return { text: human(`السلام عليكم${drOf(l)} ${dz ? 'معاك' : 'معك'} ${me} من وكالة بسمة رايز\n${chosen}\n${pick(DO[t](kind), seed >>> 5)}\n${question(l, v, chosen.includes(care) ? '' : care)}`), line: chosen, version: v, source: 'free' };
 }
 const buildMessage = (l, o) => compose(l, o).text;
 const hasDrafts = l => !!(wordsAI(l) || {}).drafts;
@@ -485,10 +487,11 @@ const greet = l => `${{ dz: 'السلام عليكم', gulf: 'هلا', jo: 'مر
 // Follow-up i (0..2) to a clinic that never answered: each says who writes and asks one thing a receptionist can answer in a word.
 // Nothing is offered or taught: they do not know us yet, the only aim is an answer. 0 = the same easy question, 1 = who am I talking to, 2 = next month or never.
 function buildFollowup(l, i = num(l.fu), { name } = {}) {
-  const n = Math.min(Math.max(i, 0), 2), dz = isDZ(l), t = tongue(l), hi = greet(l), me = `${dz ? 'معاك' : 'معك'} ${myName(name)} من بسمة رايز`;
+  const n = Math.min(Math.max(i, 0), 2), dz = isDZ(l), t = tongue(l), hi = greet(l), me = `${dz ? 'معاك' : 'معك'} ${myName(name)} من وكالة بسمة رايز`;
+  const seen = x => (num(l.ads) > 0 ? x : ''); // never say we saw an ad unless we did
   return human([
-    { dz: `${hi} ${me}\nكتبتلكم من قبل ويمكن ما شفتوهاش\n${question(l)}`, gulf: `${hi} ${me}\nكتبت لكم من قبل ويمكن ما شفتوها\n${question(l)}`, jo: `${hi} ${me}\nكتبتلكم من قبل ويمكن ما شفتوها\n${question(l)}` },
-    { dz: `${hi} ${me}\nعندي سؤال قصير على المرضى الجدد عندكم\nراني نهدر مع الاستقبال ولا مع الدكتور؟`, gulf: `${hi} ${me}\nعندي سؤال قصير عن المرضى الجدد عندكم\nأكلم الاستقبال ولا الدكتور؟`, jo: `${hi} ${me}\nعندي سؤال قصير عن المرضى الجداد عندكم\nبحكي مع الاستقبال ولا مع الدكتور؟` },
+    { dz: `${hi} ${me}\n${seen('شفت إعلانكم في فيسبوك و')}كتبتلكم من قبل ويمكن ما شفتوش الرسالة\n${question(l)}`, gulf: `${hi} ${me}\n${seen('شفت إعلانكم في فيسبوك و')}كتبت لكم من قبل ويمكن ما شفتوا الرسالة\n${question(l)}`, jo: `${hi} ${me}\n${seen('شفت إعلانكم على فيسبوك و')}كتبتلكم من قبل ويمكن ما شفتوا الرسالة\n${question(l)}` },
+    { dz: `${hi} ${me}\nعندي سؤال قصير على إعلانات العيادة\nراني نهدر مع الاستقبال ولا مع الدكتور؟`, gulf: `${hi} ${me}\nعندي سؤال قصير عن إعلانات العيادة\nأكلم الاستقبال ولا الدكتور؟`, jo: `${hi} ${me}\nعندي سؤال قصير عن إعلانات العيادة\nبحكي مع الاستقبال ولا مع الدكتور؟` },
     { dz: `${hi} ${me}\nهاذي آخر رسالة مني باش ما نثقلش عليكم\nنرجعلكم الشهر الجاي ولا الموضوع ما يهمكمش؟`, gulf: `${hi} ${me}\nهذي آخر رسالة مني عشان ما أثقل عليكم\nأرجع لكم الشهر الجاي ولا الموضوع ما يهمكم؟`, jo: `${hi} ${me}\nهاي آخر رسالة مني عشان ما أثقل عليكم\nبرجعلكم الشهر الجاي ولا الموضوع ما بهمكم؟` },
   ][n][t]);
 }
@@ -546,6 +549,7 @@ const MEANING = [
 // What our last message asked (l.said) changes what a short answer means: a bare "no" to "are you taking new patients?" is not a refusal.
 const CALL_RE = /(20 دقيقه|10 دقايق|[12]0 minutes)/;
 const ASKS = [
+  ['boss', /(مع شكون نقدر نهدر|مع مين اقدر اتكلم|مع مين بقدر احكي) .*(اعلانات|تسويق)|qui s occupe de la publicite/],
   ['ten', /من كل 10 |^.*sur 10 personnes/], ['want', /مرتاحين (هكا|كذا|هيك)|ca vous convient comme ca/],
   ['whom', /الاستقبال ولا (مع )?(ال)?دكتور/], ['pass', /رساله قصيره للدكتور|petit message pour le docteur/], ['last', /الشهر الجاي ولا/],
   ['phone', /رقم (نعيطلك|بتصل)|هالرقم ولا|quel numero/], ['hour', /ساعه (نعيطلك|بتناسبك|تناسبك)|quelle heure/], ['why', /(الموضوع ما ي?ب?همك|c est le sujet)/], ['soft', /(بلا|بدون) مكالمه|sans appel/],
@@ -567,6 +571,8 @@ function rateOf(t) {
   if (d.length === 2) { const n = Math.min(...d), of = Math.max(...d); return of >= 10 && n !== of ? { n, of } : { n, of: 10 }; }
   return !d.length && w ? { n: w[1], of: 10 } : null;
 }
+// "we do not advertise": then we ask about those who write to their page
+const NOADS = /(ما ?(ن?عندنا\S*|عنا\S*|عندناش|عناش|نديرو\S*|ندير\S*|نسوي|بنعمل|نعمل|نستعمل\S*|نخدمو\S*)|معندنا\S*|بلا|بدون|وقفنا|حبسنا|حابسين|موقفين) .{0,12}(اعلان|ممول|سبونسور|sponsor|pub)|pas de pub/;
 const guessReply = (t, l) => {
   const s = said(t).replace(HELLO, '').trim(), last = said(l && l.said), k = plainReply(t);
   if (!s && !k && String(t || '').trim() && ['whom', 'open'].includes(askOf(last))) return 'doc'; // only a greeting back
@@ -576,6 +582,18 @@ const guessReply = (t, l) => {
   if (/وصل/.test(s) && /توفيق|شكر|بارك|موفق/.test(s) && !STOP.some(re => re.test(s)) && k !== 'no') return 'got';
   // they take us for a patient, or ask what we want: say who we are first, one thing at a time
   if ((askOf(last) === 'open' || (askOf(last) === 'whom' && !/^(نعم |ايه |اه )?تفضل(و|ي)?$|استقبال|سكرتير|موظف|مساعد|دكتور|طبيب|reception|secretair|docteur/.test(s))) && !['no', 'later', 'price', 'num', 'who', 'where'].includes(k) && MIXED.test(s)) return 'mix';
+  if (askOf(last) === 'boss' && NOADS.test(s)) return 'noads';
+  if (askOf(last) === 'boss' && !['no', 'later', 'price', 'num', 'who', 'where', 'have', 'got'].includes(k)) {
+    if ((s.replace(/[ +.-]/g, '').match(/\d{8,}/) || [])[0]) return 'other';
+    if (/رساله/.test(s) && /خلي|اترك|ابعث|ارسل|ابعت/.test(s)) return 'pass';
+    if (FULL.test(s)) return 'good';
+    if (/(^| )(استفسار\S*|سؤالك\S*|اسئلتك\S*)( |$)/.test(s)) return 'mix';
+    if (/^(نعم |ايه |اه |اهلا )?(تفضل\S*|معاي\S*|معي|انا\b|انا .*|معاك (ال)?(دكتور|طبيب|مدير|مسؤول).*|معك (ال)?(دكتور|طبيب|مدير|مسؤول).*)/.test(s)) return 'doc';
+    if (/(^| )(علاش|علاه|ليش|لماذا|وعلاش|واش تحوس\S*|واش تحب\S*|وش تبي|وش تبغى|شو بدك|وش الموضوع|بخصوص|شو الموضوع|واش الموضوع|pourquoi|c est pour quoi)( |$)/.test(s) || MIXED.test(s)) return 'mix';
+    if (/استقبال|سكرتير|موظف|reception|secretair|دكتور|طبيب|مدير|اداره|مسؤول|مسوق|تسويق|docteur|direct/.test(s)) return 'desk';
+    if (!k || k === 'yes') return 'doc';
+    return k;
+  }
   const ask = askOf(last), w = whenOf(t), hard = ['num', 'where', 'who', 'have'].includes(k), price = k === 'price' && PRICE_Q.test(s), full = FULL.test(s);
   if (ask !== 'open' && (hard || price)) return k;
   if (['phone', 'hour', 'call'].includes(ask)) {
@@ -647,7 +665,7 @@ const isAutoReply = t => { const s = norm(t); return !!s && AUTO.test(s) && !/[?
 const isThanks = t => /^(شكرا( لك| لكم| جزيلا)?|مشكور(ين)?|العفو|عفوا|(الله )?يبارك فيك(م)?|بارك الله فيك(م)?|(الله )?يعطيك(م)? (العافيه|الصحه)|صحيتو?|تسلم(ون|و)?|الله يسلمك(م)?|(ربي|الله) يحفظك(م)?|بالتوفيق|ربي يوفقك(م)?|تمام|حسنا|اوكي|merci( beaucoup)?|de rien|bon courage|bonne journee|thanks|thank you|ok(ay)?)?$/.test(norm(t));
 
 // What they said, for the owner's screen: always in the owner's words, whatever the clinic's dialect.
-const SAID = { from: 'إذا قالو منين يجيوهم المرضى', sample: 'إذا حبو المثال المكتوب', asks: 'إذا قالو يسقسيو على السعر ويروحو', ten: 'إذا قالو شحال يجيو من كل 10', good: 'إذا قالو راضيين ولا معمرين', got: 'إذا قالو وصلت ولا عاود ابعث', yes: 'إذا قالو إيه ولا ابعث', price: 'إذا سقساو على السعر', later: 'إذا ماشي وقتها', who: 'إذا سقساو شكون نتوما', have: 'إذا عندهم اللي يخدملهم', no: 'إذا قالو لا', time: 'إذا عطاوك وقت للمكالمة', num: 'إذا سقساو منين جبت رقمهم', where: 'إذا سقساو وين راكم' };
+const SAID = { noads: 'إذا قالو ما نديروش إعلانات', from: 'إذا قالو منين يجيوهم المرضى', sample: 'إذا حبو المثال المكتوب', asks: 'إذا قالو يسقسيو على السعر ويروحو', ten: 'إذا قالو شحال يجيو من كل 10', good: 'إذا قالو راضيين ولا معمرين', got: 'إذا قالو وصلت ولا عاود ابعث', yes: 'إذا قالو إيه ولا ابعث', price: 'إذا سقساو على السعر', later: 'إذا ماشي وقتها', who: 'إذا سقساو شكون نتوما', have: 'إذا عندهم اللي يخدملهم', no: 'إذا قالو لا', time: 'إذا عطاوك وقت للمكالمة', num: 'إذا سقساو منين جبت رقمهم', where: 'إذا سقساو وين راكم' };
 // Ready answers for the usual replies, for when the AI hasn't written one. One question at a time, up to a ten-minute phone call; never a price
 // or a sale in the chat, with no pressure. "Clients" says the truth: we are new.
 const FR_WORDS = /(^| )(je|vous|nous|on|le|la|les|est|oui|non|merci|bonjour|bonsoir|svp|pour|quel|quels|combien|avez|avons|deja|msg|message|renvoie|pas|qui|agence|prix|tarifs?)( |$)/;
@@ -678,7 +696,7 @@ function threadOf(text, l) {
     if (m) { hits++; rows.push({ who: m[3].trim(), text: m[4].trim() }); } else if (rows.length) rows[rows.length - 1].text += '\n' + line; else if (line.trim()) return null;
   }
   const names = [...new Set(rows.map(r => r.who))]; if (hits < 2 || names.length > 2) return null;
-  const old = chatOf(l), us = names.find(n => rows.some(r => r.who === n && (/من بسمة رايز/.test(r.text) || old.some(o => o.me && same(o.text, r.text))))) || names.find(n => /بسمة|basma/i.test(n));
+  const old = chatOf(l), us = names.find(n => rows.some(r => r.who === n && (/من (وكالة )?بسمة رايز/.test(r.text) || old.some(o => o.me && same(o.text, r.text))))) || names.find(n => /بسمة|basma/i.test(n));
   const them = !us && names.find(n => samePhone(l, n) || norm(n) === norm(l.business) || rows.some(r => r.who === n && old.some(o => !o.me && same(o.text, r.text))));
   const isUs = us ? n => n === us : them ? n => n !== them : names.length > 1 ? n => n === names[0] : () => false; // we wrote first
   const list = rows.map(r => ({ me: isUs(r.who), text: r.text.trim(), day: '' })).filter(r => r.text);
@@ -701,7 +719,7 @@ function talkOf(l) {
     const c = askOf(said(mine)) === 'care' ? careIn(m.text, isDZ(l)) : '';
     if (c) facts.care = c;
     if (k === 'ten') facts.ten = rateOf(m.text) || {};
-    if (k === 'asks' && /سعر|سومه|prix|روحو|ما ?\S*حجز/.test(said(m.text))) facts.asks = 1; if (k === 'have') facts.have = 1; if (k === 'price') facts.price = 1;
+    if (k === 'asks' && /سعر|سومه|prix|روحو|ما ?\S*حجز/.test(said(m.text))) facts.asks = 1; if (k === 'have') facts.have = 1; if (k === 'noads') facts.noads = 1; if (k === 'price') facts.price = 1;
     if (k === 'empty') { facts.empty = 1; delete facts.full; } if (k === 'good' && FULL.test(said(m.text))) { facts.full = 1; delete facts.empty; }
     if (k === 'from') facts[/معارف|يعرفونا|بعرفونا|بتعرفنا|bouche/.test(said(m.text)) ? 'friends' : 'net'] = 1;
   }
@@ -717,7 +735,7 @@ function talkOf(l) {
   if (key === 'soft' && soft) key = 'rest';
   const was = {}; if (facts.care && key !== 'care') was.care = facts.care;
   for (const k of ['asks', 'empty', 'have', 'friends']) if (facts[k] && kind !== k && !(k === 'friends' && kind === 'from') && !(k === 'have' && kind === 'good')) was[k] = 1;
-  return { list, facts, was, calls, kind, key, plan, next, opened: asked.has('open') };
+  return { list, facts, was, calls, kind, key, plan, next, opened: asked.has('open') || asked.has('boss') };
 }
 // One thing they told us earlier, put back in front of a call offer: they see we listened.
 const RECALL = {
@@ -728,10 +746,11 @@ const RECALL = {
 };
 const recall = (t, was) => { const k = ['care', 'asks', 'empty', 'have', 'friends'].find(x => was[x]); return k ? RECALL[t][k](was[k]) : ''; };
 /* ---------- the script: SPIN (Neil Rackham), five steps, always in this order ---------- */
-// 1 situation: are you taking new patients? 2 problem: do those who write from the ads book? 3 implication: how many of ten come?
+// 1 situation: who I am, where I saw them, why I write, and who handles the ads. 2 problem: do those who write from the ads book? 3 implication: how many of ten come?
 // 4 need: would more of them help you? 5 a ten-minute phone call. Whatever they answer, we acknowledge it in one line, then ask the next
 // question of the script. two, ten, want, call = the questions; say = the acknowledgement for each kind of answer.
-const STEPS = [['open', 'الوضع', 'تعرف إذا عندهم بلاصة لمرضى جدد'], ['two', 'المشكل', 'يقولو بلسانهم واش يصرا مع اللي يكتبولهم من الإعلانات'], ['ten', 'الأثر', 'يحسبو وحدهم شحال راهم يخسرو'], ['want', 'الحل', 'يقولو هوما بلي يحبو يتبدل هذا'], ['call', 'المكالمة', 'موعد مكالمة 10 دقايق في التيليفون']];
+const WHY = { dz: 'شفت إعلانكم في فيسبوك وعليه كتبتلكم\n', gulf: 'شفت إعلانكم في فيسبوك وعشانه راسلتكم\n', jo: 'شفت إعلانكم على فيسبوك وعشانه بعتلكم\n', fr: 'J\'ai vu votre publicité sur Facebook et c\'est pour cela que je vous écris\n' };
+const STEPS = [['open', 'التعارف', 'يعرفو شكون أنت ومنين شفتهم، وتوصل للي يقرر'], ['two', 'المشكل', 'يقولو بلسانهم واش يصرا مع اللي يكتبولهم من الإعلانات'], ['ten', 'الأثر', 'يحسبو وحدهم شحال راهم يخسرو'], ['want', 'الحل', 'يقولو هوما بلي يحبو يتبدل هذا'], ['call', 'المكالمة', 'موعد مكالمة 10 دقايق في التيليفون']];
 const SCRIPT = {
   dz: {
     from: ads => ads ? 'من الإعلانات' : 'من صفحتكم',
@@ -739,10 +758,11 @@ const SCRIPT = {
     ten: f => `من كل 10 يكتبولكم ${f} شحال يجيو للعيادة؟`,
     want: f => `لوكان يزيد عدد اللي يحجزو ${f} يفيدكم هذا ولا راكم مرتاحين هكا؟`,
     call: () => 'نوريكم كيفاش نزيدو الحجوزات في مكالمة 10 دقايق في التيليفون وبلا التزام\nغدوة ولا بعد غدوة واش يساعدكم؟',
-    say: ({ n, q, at, ten }) => ({
+    say: ({ n, q, at, ten, why = '' }) => ({
       yes: `مليح صحيت على الرد\n${n}`,
-      mix: `معاكم عبد المعز من بسمة رايز ماشي مريض\nنعاونو عيادات الأسنان يجيوهم مرضى جدد من الإعلانات\n${n}`,
+      mix: `معاكم عبد المعز من وكالة بسمة رايز ماشي مريض\n${why}نعاونو عيادات الأسنان باش الناس اللي تكتب من الإعلانات تحجز وتجي\n${n}`,
       from: `فهمتك صحيت على الرد\n${n}`,
+      noads: `مفهوم صحيت على الصراحة\n${n}`,
       got: `صحيت على الرد\n${q}`,
       empty: `مفهوم يعني كاين بلاصة\n${n}`,
       asks: `فهمتك\n${n}`,
@@ -750,7 +770,7 @@ const SCRIPT = {
       good: 'مليح ربي يزيد\nوإذا كاين علاج تحبو يجيكم عليه مرضى كثر واش يكون؟',
       price: `السعر على حساب واش تحتاج عيادتكم وما نحبش نعطيك رقم غالط\nباش نعرف\n${n}`,
       later: 'مفهوم ماشي مشكل ونحترم وقتك\nبرك باش ما نرجعلكش في وقت غالط الموضوع ما يهمكش ولا غير الوقت ماشي مناسب؟',
-      who: `معاك عبد المعز من بسمة رايز\nنعاونو عيادات الأسنان يجيوهم مرضى جدد من الإعلانات ومازلنا في البداية ونخدمو مع عدد قليل\n${n}`,
+      who: `معاك عبد المعز من وكالة بسمة رايز\n${why}نعاونو عيادات الأسنان في الإعلانات ومازلنا في البداية ونخدمو مع عدد قليل\n${n}`,
       have: `مليح بلي عندكم اللي متكفل بيها\n${n}`,
       time: at.time ? 'صحيت نأكدو الموعد\nعلى واش من رقم نعيطلك؟' : 'مليح\nعلى واش من ساعة نعيطلك؟',
       num: 'رقم العيادة لقيتو منشور على الأنترنت\nنعاون عيادات الأسنان يجيوهم مرضى جدد من الإعلانات وحبيت نسقسيكم سؤال واحد برك\nوإذا ما تحبش نراسلكم قولي برك ونحبس',
@@ -765,10 +785,11 @@ const SCRIPT = {
     ten: f => `من كل 10 يراسلونكم ${f} كم واحد يجي للعيادة؟`,
     want: f => `لو يزيد عدد اللي يحجزون ${f} يفيدكم هذا ولا مرتاحين كذا؟`,
     call: () => 'أوريكم كيف نزيد الحجوزات بمكالمة 10 دقايق وبدون التزام\nبكرة ولا بعد بكرة وش يناسبكم؟',
-    say: ({ n, q, at, ten }) => ({
+    say: ({ n, q, at, ten, why = '' }) => ({
       yes: `حلو يعطيك العافية على الرد\n${n}`,
-      mix: `معكم عبد المعز من بسمة رايز ومو مريض\nنساعد عيادات الأسنان يجيهم مرضى جدد من الإعلانات\n${n}`,
+      mix: `معكم عبد المعز من وكالة بسمة رايز ومو مريض\n${why}نساعد عيادات الأسنان عشان اللي يراسلون من الإعلانات يحجزون ويجون\n${n}`,
       from: `واضح يعطيك العافية على الرد\n${n}`,
+      noads: `واضح يعطيك العافية\n${n}`,
       got: `يعطيك العافية على الرد\n${q}`,
       empty: `مفهوم يعني فيه مكان\n${n}`,
       asks: `واضح\n${n}`,
@@ -776,7 +797,7 @@ const SCRIPT = {
       good: 'ما شاء الله الله يزيدكم\nوإذا فيه خدمة تبون يجيكم عليها ناس أكثر وش تكون؟',
       price: `السعر حسب وش تحتاج عيادتكم وما أبي أعطيك رقم غلط\nعشان أعرف\n${n}`,
       later: 'مفهوم وأحترم وقتك\nبس عشان ما أرجع لك بوقت غلط الموضوع ما يهمك ولا بس الوقت مو مناسب؟',
-      who: `معك عبد المعز من بسمة رايز\nنساعد عيادات الأسنان يجيهم مرضى جدد من الإعلانات وتونا في البداية ونشتغل مع عدد قليل\n${n}`,
+      who: `معك عبد المعز من وكالة بسمة رايز\n${why}نساعد عيادات الأسنان في الإعلانات وتونا في البداية ونشتغل مع عدد قليل\n${n}`,
       have: `زين إن عندكم اللي ماسكها\n${n}`,
       time: at.time ? 'ممتاز نأكد الموعد\nأتصل عليك واتساب على هالرقم ولا رقم ثاني؟' : 'ممتاز\nأي ساعة تناسبك أتصل عليك واتساب؟',
       num: 'رقم العيادة لقيته منشور على الإنترنت\nأساعد عيادات الأسنان يجيهم مرضى جدد من الإعلانات وحبيت أسألكم سؤال واحد بس\nوإذا ما تبون أرسل لكم قولوا لي وأوقف',
@@ -791,10 +812,11 @@ const SCRIPT = {
     ten: f => `من كل 10 ببعتولكم ${f} كم واحد بيجي عالعيادة؟`,
     want: f => `لو يزيد عدد اللي بحجزوا ${f} بفيدكم هالإشي ولا مرتاحين هيك؟`,
     call: () => 'بفرجيكم كيف بنزيد الحجوزات بمكالمة 10 دقايق وبدون التزام\nبكرا ولا بعد بكرا شو بناسبكم؟',
-    say: ({ n, q, at, ten }) => ({
+    say: ({ n, q, at, ten, why = '' }) => ({
       yes: `ممتاز يعطيك العافية على الرد\n${n}`,
-      mix: `معكم عبد المعز من بسمة رايز ومش مريض\nبنساعد عيادات الأسنان يجيهم مرضى جداد من الإعلانات\n${n}`,
+      mix: `معكم عبد المعز من وكالة بسمة رايز ومش مريض\n${why}بنساعد عيادات الأسنان عشان اللي ببعتوا من الإعلانات يحجزوا وييجوا\n${n}`,
       from: `واضح يعطيك العافية على الرد\n${n}`,
+      noads: `واضح يعطيك العافية\n${n}`,
       got: `يعطيك العافية على الرد\n${q}`,
       empty: `مفهوم يعني في مجال\n${n}`,
       asks: `واضح\n${n}`,
@@ -802,7 +824,7 @@ const SCRIPT = {
       good: 'ما شاء الله الله يزيدكم\nوإذا في خدمة بدكم يجيكم عليها ناس أكثر شو بتكون؟',
       price: `السعر حسب شو بتحتاج عيادتكم وما بدي أعطيك رقم غلط\nعشان أعرف\n${n}`,
       later: 'مفهوم وبحترم وقتك\nبس عشان ما أرجعلك بوقت غلط الموضوع ما بهمك ولا بس الوقت مش مناسب؟',
-      who: `معك عبد المعز من بسمة رايز\nبنساعد عيادات الأسنان يجيهم مرضى جداد من الإعلانات ولسا إحنا بالبداية وبنشتغل مع عدد قليل\n${n}`,
+      who: `معك عبد المعز من وكالة بسمة رايز\n${why}بنساعد عيادات الأسنان بالإعلانات ولسا إحنا بالبداية وبنشتغل مع عدد قليل\n${n}`,
       have: `منيح إنه عندكم حدا ماسكها\n${n}`,
       time: at.time ? 'ممتاز بنأكد الموعد\nعلى أي رقم بتصل فيك؟' : 'ممتاز\nأي ساعة بتناسبك أتصل فيك؟',
       num: 'رقم العيادة لقيته منشور على الإنترنت\nبساعد عيادات الأسنان يجيهم مرضى جداد من الإعلانات وحبيت أسألكم سؤال واحد بس\nوإذا ما بدكم أبعتلكم احكولي وبوقف',
@@ -817,10 +839,11 @@ const SCRIPT = {
     ten: f => `Sur 10 personnes qui vous écrivent ${f} combien viennent au cabinet ?`,
     want: f => `Si plus de gens prenaient rendez-vous ${f} ça vous aiderait ou ça vous convient comme ça ?`,
     call: () => 'Je vous montre comment avoir plus de rendez-vous en 10 minutes au téléphone et sans engagement\nDemain ou après-demain ça vous va ?',
-    say: ({ n, q, at, ten }) => ({
+    say: ({ n, q, at, ten, why = '' }) => ({
       yes: `Très bien merci pour votre retour\n${n}`,
-      mix: `Ici Abdelmoez de BasmaRise je ne suis pas un patient\nOn aide les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité\n${n}`,
+      mix: `Ici Abdelmoez de BasmaRise je ne suis pas un patient\n${why}On aide les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité\n${n}`,
       from: `C'est noté merci docteur\n${n}`,
+      noads: `Je comprends merci\n${n}`,
       got: `Merci pour votre retour\n${q}`,
       empty: `Je comprends donc il reste de la place\n${n}`,
       asks: `Je comprends\n${n}`,
@@ -828,7 +851,7 @@ const SCRIPT = {
       good: 'Très bien docteur ça fait plaisir\nEt s\'il y avait un soin où vous aimeriez avoir plus de patients ce serait lequel ?',
       price: `Le prix dépend de ce qu'il faut à votre cabinet et je ne veux pas vous donner un chiffre faux\nPour le savoir\n${n}`,
       later: 'Je comprends docteur\nJuste pour ne pas revenir au mauvais moment c\'est le sujet qui ne vous intéresse pas ou seulement le timing ?',
-      who: `Ici Abdelmoez de BasmaRise\nOn aide les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité et comme on débute on prend peu de cabinets\n${n}`,
+      who: `Ici Abdelmoez de BasmaRise\n${why}On aide les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité et comme on débute on prend peu de cabinets\n${n}`,
       have: `Très bien que quelqu'un s'en occupe\n${n}`,
       time: at.time ? 'Parfait c\'est noté\nJe vous appelle sur quel numéro ?' : 'Parfait\nÀ quelle heure je vous appelle ?',
       num: 'Le numéro du cabinet est public sur internet\nJ\'aide les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité et je voulais vous poser une question\nSi vous ne voulez pas de messages dites-le moi et j\'arrête',
@@ -839,41 +862,41 @@ const SCRIPT = {
   },
 };
 // Which step a text of ours belongs to (1 to 5), 0 when it is outside the script (a polite close, a wrong number).
-const STEP_OF = { open: 1, whom: 1, pass: 1, last: 1, from: 1, slots: 2, result: 2, ten: 3, want: 4, care: 4, count: 5, call: 5, hour: 5, phone: 5 };
+const STEP_OF = { boss: 1, open: 1, whom: 1, pass: 1, last: 1, from: 1, slots: 2, result: 2, ten: 3, want: 4, care: 4, count: 5, call: 5, hour: 5, phone: 5 };
 const stepOf = text => { const n = STEP_OF[askOf(said(text))] || 0; return n ? { n, of: STEPS.length, name: STEPS[n - 1][1], aim: STEPS[n - 1][2] } : null; };
 // The whole script to read, made of the very texts the talk uses: { steps: [{ name, aim, text }], answers: [{ when, text }] }
-const ANSWERS = ['mix', 'who', 'price', 'price2', 'have', 'good', 'later', 'timing', 'got', 'desk', 'num', 'where', 'soft', 'written', 'when', 'time', 'phone', 'no'];
+const ANSWERS = ['noads', 'mix', 'who', 'price', 'price2', 'have', 'good', 'later', 'timing', 'got', 'desk', 'pass', 'num', 'where', 'soft', 'written', 'when', 'time', 'phone', 'no'];
 function scriptOf(t = 'dz') {
-  const S = SCRIPT[t], src = S.from(true), n = S.two(src), say = S.say({ n, q: n, at: { time: '1' }, ten: {} }), pay = S.say({ n: S.want(src), q: '', at: {}, ten: { n: 2, of: 10 } }), market = { gulf: GULF_MARKET, jo: JO_MARKET }[t] || DZ_MARKET;
-  const first = t === 'fr' ? ASK_OPEN.fr : compose({ id: 'script', market, ads: '1', adsAt: today(), adText: 'x' }, { version: '1' }).text;
+  const S = SCRIPT[t], src = S.from(true), n = S.two(src), say = { ...S.say({ n, q: n, at: { time: '1' }, ten: {}, why: WHY[t] }), noads: S.say({ n: S.two(S.from(false)), q: '', at: {}, ten: {} }).noads }, pay = S.say({ n: S.want(src), q: '', at: {}, ten: { n: 2, of: 10 } }), market = { gulf: GULF_MARKET, jo: JO_MARKET }[t] || DZ_MARKET;
+  const first = t === 'fr' ? 'Bonjour ici Abdelmoez de l\'agence BasmaRise\nJ\'ai vu votre publicité sur Facebook et c\'est pour cela que je vous écris\nOn aide les cabinets dentaires pour que ceux qui écrivent depuis la publicité prennent rendez-vous et viennent\nQui s\'occupe de la publicité du cabinet ?' : compose({ id: 'script', market, ads: '1', adsAt: today(), adText: 'x' }, { version: '4' }).text;
   const text = [first, say.yes, S.say({ n: S.ten(src), q: '', at: {}, ten: {} }).asks, pay.ten, S.call()];
-  return { steps: STEPS.map(([, name, aim], i) => ({ name, aim, text: human(text[i]) })), answers: ANSWERS.map(k => ({ kind: k, when: SAID[k], text: human(say[k] || NEXT[t][k]('')) })) };
+  return { steps: STEPS.map(([, name, aim], i) => ({ name, aim, text: human(text[i]) })), answers: ANSWERS.map(k => ({ kind: k, when: SAID[k], text: human(say[k] || NEXT[t][k](k === 'pass' ? n : '')) })) };
 }
 // The next steps of a talk, after the first answers.
-const ASK_OPEN = { dz: 'راكم تستقبلو مرضى جدد هاذ الأيام ولا الجدول معمر؟', gulf: 'تستقبلون مرضى جدد هالأيام ولا جدولكم مليان؟', jo: 'بتستقبلوا مرضى جداد هالأيام ولا الجدول مليان؟', fr: 'Vous prenez de nouveaux patients en ce moment ou l\'agenda est plein ?' };
+const ASK_OPEN = { dz: ASK.dz[4]()[0], gulf: ASK.gulf[4]()[0], jo: ASK.jo[4]()[0], fr: 'Qui s\'occupe de la publicité du cabinet ?' };
 const NEXT = {
-  dz: { doc: () => `صحيت على الرد\n${ASK_OPEN.dz}`, desk: () => 'صحيت على الرد\nنقدر نخلي معاك رسالة قصيرة للدكتور ولا كاين رقم آخر نكتبلو فيه؟', pass: () => 'صحيت بزاف هاهي الرسالة\nمعاك عبد المعز من بسمة رايز نعاونو عيادات الأسنان باش يجيوهم مرضى جدد\nراكم تستقبلو مرضى جدد هاذ الأيام ولا الجدول معمر؟', other: () => 'صحيت على المعاونة\nنكتبلو تما', month: () => 'مليح نرجعلكم الشهر الجاي\nصحيت على الرد',
+  dz: { doc: () => `صحيت على الرد\n${ASK_OPEN.dz}`, desk: () => 'صحيت على الرد\nنقدر نخلي معاك رسالة قصيرة للدكتور ولا كاين رقم آخر نكتبلو فيه؟', pass: n => `صحيت بزاف هاهي الرسالة\nمعاك عبد المعز من وكالة بسمة رايز نعاونو عيادات الأسنان باش يجيوهم مرضى جدد\n${n}`, other: () => 'صحيت على المعاونة\nنكتبلو تما', month: () => 'مليح نرجعلكم الشهر الجاي\nصحيت على الرد',
     when: d => d ? 'مليح\nعلى واش من ساعة نعيطلك؟' : 'مليح\nغدوة على 11 ولا على 5 العشية؟', phone: () => 'صحيت سجلت الرقم\nنعيطلك في الموعد وإذا تبدل عليك الوقت قولي برك',
     care: c => `مليح${c ? ` نبداو ب${c} برك` : ' نبداو بيه هو برك'}\nنوريك في 10 دقايق كيفاش يوصلوكم مرضى يحوسو عليه\nغدوة ولا بعد غدوة واش يساعدك؟`,
     timing: () => 'مفهوم ماشي مشكل\nوقتاش نرجعلك باش نجي في الوقت المليح؟', count: () => 'مليح دروك وضحت\nنحسبهالك على هاذ العدد في مكالمة 10 دقايق وتخرج برقم واضح\nغدوة ولا بعد غدوة واش يساعدك؟',
     price2: () => 'عندك الحق تسقسي على السعر\nما نحبش نعطيك رقم غالط على حاجة ما نعرفهاش\nقولي برك شحال من مريض جديد تحبو في الشهر؟', go: SCRIPT.dz.call,
     soft: () => 'مفهوم وما نحبش نضغط عليك\nنبعثلك الفكرة مكتوبة هنا بلا مكالمة؟', written: () => 'هاهي الفكرة\nنردو بسرعة على كل مريض يكتبلكم ونعطيوه زوج مواعيد يختار منهم\nنفكروه نهار قبل الموعد\nومن بعد نزيدو إعلان على علاج واحد برك\nواش من وحدة فيهم ناقصة عندكم دروك؟',
     rest: () => 'صحيت على وقتك\nما نزيدش نثقل عليك وكي تحب نكملو راني هنا', unsure: () => 'صحيت على الرد\nباش نجاوبك مليح واش يهمكم كثر دروك مرضى جدد ولا المواعيد اللي تضيع؟' },
-  gulf: { doc: () => `يعطيك العافية على الرد\n${ASK_OPEN.gulf}`, desk: () => 'يعطيك العافية على الرد\nأقدر أترك معك رسالة قصيرة للدكتور ولا فيه رقم ثاني أكتب له عليه؟', pass: () => 'مشكور هذي الرسالة\nمعك عبد المعز من بسمة رايز نساعد عيادات الأسنان عشان يجيهم مرضى جدد\nتستقبلون مرضى جدد هالأيام ولا جدولكم مليان؟', other: () => 'مشكور على المساعدة\nأكتب له هناك', month: () => 'تمام أرجع لكم الشهر الجاي\nيعطيك العافية على الرد',
+  gulf: { doc: () => `يعطيك العافية على الرد\n${ASK_OPEN.gulf}`, desk: () => 'يعطيك العافية على الرد\nأقدر أترك معك رسالة قصيرة للدكتور ولا فيه رقم ثاني أكتب له عليه؟', pass: n => `مشكور هذي الرسالة\nمعك عبد المعز من وكالة بسمة رايز نساعد عيادات الأسنان عشان يجيهم مرضى جدد\n${n}`, other: () => 'مشكور على المساعدة\nأكتب له هناك', month: () => 'تمام أرجع لكم الشهر الجاي\nيعطيك العافية على الرد',
     when: d => d ? 'ممتاز\nأي ساعة تناسبك؟' : 'ممتاز\nبكرة الساعة 11 ولا الساعة 5 العصر؟', phone: () => 'تمام سجلت الرقم\nأتواصل معك بالموعد وإذا تغير وقتك قول لي بس',
     care: c => `حلو${c ? ` نبدأ ب${c} بس` : ' نبدأ فيها هي بس'}\nأوريك في 10 دقايق كيف يوصلكم مرضى يدورون عليها\nبكرة ولا بعد بكرة وش يناسبك؟`,
     timing: () => 'مفهوم ولا يهمك\nمتى أرجع لك عشان أجي بالوقت المناسب؟', count: () => 'ممتاز الحين وضحت\nأحسبها لك على هالعدد بمكالمة 10 دقايق وتطلع برقم واضح\nبكرة ولا بعد بكرة وش يناسبك؟',
     price2: () => 'من حقك تسأل عن السعر\nما أبي أعطيك رقم غلط على شي ما أعرفه\nقول لي بس كم مريض جديد تبون بالشهر؟', go: SCRIPT.gulf.call,
     soft: () => 'مفهوم وما أبي أضغط عليك\nأرسل لك الفكرة مكتوبة هنا بدون مكالمة؟', written: () => 'هذي الفكرة\nنرد بسرعة على كل مريض يراسلكم ونعطيه موعدين يختار منهم\nنذكره قبل الموعد بيوم\nوبعدها نزيد إعلان على خدمة وحدة بس\nأي وحدة منها ناقصة عندكم الحين؟',
     rest: () => 'مشكور على وقتك\nما أثقل عليك ومتى ما حبيت نكمل أنا موجود', unsure: () => 'يعطيك العافية على الرد\nعشان أجاوبك صح وش يهمكم أكثر الحين مرضى جدد ولا المواعيد اللي تضيع؟' },
-  jo: { doc: () => `يعطيك العافية على الرد\n${ASK_OPEN.jo}`, desk: () => 'يعطيك العافية على الرد\nبقدر أترك معك رسالة قصيرة للدكتور ولا في رقم ثاني أكتبله عليه؟', pass: () => 'يسلمو هاي الرسالة\nمعك عبد المعز من بسمة رايز بنساعد عيادات الأسنان عشان يجيهم مرضى جداد\nبتستقبلوا مرضى جداد هالأيام ولا الجدول مليان؟', other: () => 'يسلمو على المساعدة\nبكتبله هناك', month: () => 'تمام برجعلكم الشهر الجاي\nيعطيك العافية على الرد',
+  jo: { doc: () => `يعطيك العافية على الرد\n${ASK_OPEN.jo}`, desk: () => 'يعطيك العافية على الرد\nبقدر أترك معك رسالة قصيرة للدكتور ولا في رقم ثاني أكتبله عليه؟', pass: n => `يسلمو هاي الرسالة\nمعك عبد المعز من وكالة بسمة رايز بنساعد عيادات الأسنان عشان يجيهم مرضى جداد\n${n}`, other: () => 'يسلمو على المساعدة\nبكتبله هناك', month: () => 'تمام برجعلكم الشهر الجاي\nيعطيك العافية على الرد',
     when: d => d ? 'ممتاز\nأي ساعة بتناسبك أتصل فيك؟' : 'ممتاز\nبكرا الساعة 11 ولا الساعة 5 العصر؟', phone: () => 'تمام سجلت الرقم\nبتصل فيك بالموعد وإذا تغير وقتك احكيلي بس',
     care: c => `حلو${c ? ` بنبدأ ب${c} بس` : ' بنبدأ فيها هي بس'}\nبفرجيك في 10 دقايق كيف بيوصلكم مرضى بدوروا عليها\nبكرا ولا بعد بكرا شو بناسبك؟`,
     timing: () => 'مفهوم ولا يهمك\nإيمتى برجعلك عشان أجي بالوقت المناسب؟', count: () => 'ممتاز هيك وضحت\nبحسبلك ياها على هالعدد بمكالمة 10 دقايق وبتطلع برقم واضح\nبكرا ولا بعد بكرا شو بناسبك؟',
     price2: () => 'من حقك تسأل عن السعر\nما بدي أعطيك رقم غلط على إشي ما بعرفه\nاحكيلي بس كم مريض جديد بدكم بالشهر؟', go: SCRIPT.jo.call,
     soft: () => 'مفهوم وما بدي أضغط عليك\nأبعتلك الفكرة مكتوبة هون بدون مكالمة؟', written: () => 'هاي الفكرة\nبنرد بسرعة على كل مريض ببعتلكم وبنعطيه موعدين يختار منهم\nبنذكره قبل الموعد بيوم\nوبعدها بنزيد إعلان على خدمة وحدة بس\nأي وحدة منها ناقصة عندكم هلأ؟',
     rest: () => 'يعطيك العافية على وقتك\nما بدي أثقل عليك ولما تحب نكمل أنا موجود', unsure: () => 'يعطيك العافية على الرد\nعشان أجاوبك صح شو بهمكم أكثر هلأ مرضى جداد ولا المواعيد اللي بتضيع؟' },
-  fr: { doc: () => `Merci pour votre retour\n${ASK_OPEN.fr}`, desk: () => 'Merci pour votre retour\nJe peux vous laisser un petit message pour le docteur ou il y a un autre numéro ?', pass: () => 'Merci voici le message\nIci Abdelmoez de Basma Rise on aide les cabinets dentaires à recevoir de nouveaux patients\nVous prenez de nouveaux patients en ce moment ou l\'agenda est plein ?', other: () => 'Merci pour votre aide\nJe lui écris là-bas', month: () => 'Très bien je reviens vers vous le mois prochain\nMerci pour votre retour',
+  fr: { doc: () => `Merci pour votre retour\n${ASK_OPEN.fr}`, desk: () => 'Merci pour votre retour\nJe peux vous laisser un petit message pour le docteur ou il y a un autre numéro ?', pass: n => `Merci voici le message\nIci Abdelmoez de Basma Rise on aide les cabinets dentaires à recevoir de nouveaux patients\n${n}`, other: () => 'Merci pour votre aide\nJe lui écris là-bas', month: () => 'Très bien je reviens vers vous le mois prochain\nMerci pour votre retour',
     when: d => d ? 'Parfait\nÀ quelle heure je vous appelle ?' : 'Parfait\nDemain à 11h ou à 17h ?', phone: () => 'Merci c\'est noté\nJe vous appelle à l\'heure prévue et si ça change dites-le moi simplement',
     care: () => 'Très bien on commence par ce soin seulement\nJe vous montre en 10 minutes comment toucher les patients qui le cherchent\nDemain ou après-demain ça vous va ?',
     timing: () => 'Pas de souci\nQuand est-ce que je peux revenir vers vous ?', count: () => 'Très bien c\'est plus clair\nJe vous fais le calcul en 10 minutes et vous avez un prix clair\nDemain ou après-demain ça vous va ?',
@@ -884,15 +907,15 @@ const NEXT = {
 Object.assign(SAID, { mix: 'إذا حسبوك مريض ولا سقساو واش تحب', doc: 'إذا رد الدكتور', desk: 'إذا ردت الاستقبال', pass: 'إذا قالو خلي الرسالة', other: 'إذا عطاو رقم الدكتور', month: 'إذا قالو الشهر الجاي', when: 'إذا قبلو المكالمة', phone: 'إذا عطاو رقم', empty: 'إذا قالو كاين مواعيد فارغة', care: 'إذا قالو واش من علاج يحبو', timing: 'إذا قالو غير الوقت', count: 'إذا قالو شحال يحبو', price2: 'إذا عاودو سقساو على السعر', go: 'تقترح المكالمة', soft: 'إذا ما حبوش المكالمة', written: 'الفكرة مكتوبة بلا مكالمة', rest: 'تحبس بأدب', unsure: 'سؤال باش تفهمهم' });
 function quickReplies(l) {
   const talk = talkOf(l), dz = isDZ(l), at = talk.plan.time ? talk.plan : whenOf(l.replyText), q = question(l);
-  const tg = dz && inFrench(l.replyText) ? 'fr' : tongue(l), S = SCRIPT[tg], src = S.from(adsState(l) !== 'no'), n = S[talk.next](src);
-  const T = Object.entries(S.say({ n, q: talk.opened ? n : tg === 'fr' ? ASK_OPEN.fr : q, at, ten: talk.facts.ten || {} }));
+  const tg = dz && inFrench(l.replyText) ? 'fr' : tongue(l), S = SCRIPT[tg], src = S.from(adsState(l) !== 'no' && !talk.facts.noads), n = S[talk.next](src);
+  const T = Object.entries(S.say({ n, q: talk.opened ? n : tg === 'fr' ? ASK_OPEN.fr : q, at, ten: talk.facts.ten || {}, why: num(l.ads) > 0 ? WHY[tg] : '' }));
   const key = talk.key || 'unsure', back = recall(tg, talk.was), used = talk.list.filter(m => m.me).map(m => norm(m.text));
   const one = (k, t) => ({ kind: k, when: SAID[k], text: human(back && talk.next === 'call' && ['go', 'price', 'where'].includes(k) ? back + '\n' + t : t) });
-  const more = Object.entries(NEXT[tg]).map(([k, f]) => one(k, k === 'unsure' ? f().split('\n')[0] + '\n' + n : f(k === 'care' ? talk.facts.care : talk.plan.day))), out = [...T.map(([k, t]) => one(k, t)), ...more.filter(x => ['go', 'soft', 'written', 'when', 'unsure'].includes(x.kind) || x.kind === key)];
+  const more = Object.entries(NEXT[tg]).map(([k, f]) => one(k, ['unsure', 'doc'].includes(k) ? f().split('\n')[0] + '\n' + n : k === 'pass' ? f(n) : f(k === 'care' ? talk.facts.care : talk.plan.day))), out = [...T.map(([k, t]) => one(k, t)), ...more.filter(x => ['go', 'soft', 'written', 'when', 'unsure'].includes(x.kind) || x.kind === key)];
   // the right one first, then the others; what we already told them word for word is not offered again
   return [...out.filter(x => x.kind === key), ...out.filter(x => x.kind !== key && !used.includes(norm(x.text)))];
 }
-const emailSubject = l => (isDZ(l) ? 'سؤال صغير على المرضى الجدد' : 'سؤال بسيط عن المرضى الجدد');
+const emailSubject = l => (isDZ(l) ? 'على إعلانات العيادة' : 'بخصوص إعلانات العيادة');
 // An email needs a way out for the reader and a name at the end (the greeting and the name of the message itself are not repeated).
 const emailBody = (l, text, name) => { const t = String(text || ''); return `${/^(السلام عليكم|هلا|مرحبا)/.test(t) ? '' : 'السلام عليكم\n\n'}${t}\n\n${isDZ(l) ? 'إذا الموضوع ما يهمكمش قولولي وما نزيدش نبعثلكم' : 'إذا الموضوع ما يهمكم قولوا لي وما أرسل لكم مرة ثانية'}\n\n${myName(name)}\nبسمة رايز`; };
 
@@ -907,9 +930,9 @@ function mailToOffice(l, name) {
   const t = String(l.replyText || ''), latin = (t.match(/[a-z]/gi) || []).length > (t.match(/[\u0621-\u064A]/g) || []).length, me = myName(name), ads = num(l.ads) > 0;
   const care = MAIL_CARE.find(c => c[0].test(`${l.line || ''} ${l.said || ''} ${chatOf(l).filter(x => x.me).map(x => x.text).join(' ')}`));
   const latinName = me === 'عبد المعز' ? 'Abdelmoez' : /[a-z]/i.test(me) ? me : '';
-  if (latin && isDZ(l)) return { subject: 'À l’attention de la direction', text: `Bonjour,\n\nVotre équipe m’a demandé d’écrire à cette adresse.\n\n${latinName ? `Je suis ${latinName}, de BasmaRise.` : 'Je vous écris de la part de BasmaRise.'} Nous aidons les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité en ligne.${ads ? ` J’ai vu votre publicité${care ? ` pour ${care[2]}` : ''}, c’est pour cela que je vous écris.` : ''}\n\nUne seule question : avez-vous de la place pour de nouveaux patients en ce moment, ou votre agenda est-il déjà plein ?\n\nSi le sujet ne vous intéresse pas, répondez « non » et je ne vous écrirai plus.\n\nMerci,\n${latinName ? latinName + '\n' : ''}BasmaRise` };
-  if (latin) return { subject: 'For the clinic management', text: `Hello,\n\nYour team asked me to write to this address, so I am sending my message here.\n\n${latinName ? `My name is ${latinName}, from BasmaRise.` : 'I am writing from BasmaRise.'} We help dental clinics get new patients through online ads.${ads ? ` I saw your ad${care ? ` for ${care[1]}` : ''}, which is why I reached out.` : ''}\n\nI have one question: do you have room for new patients these days, or is your schedule already full?\n\nIf this is not relevant to you, just reply "no" and I will not write again.\n\nThank you,\n${latinName ? latinName + '\n' : ''}BasmaRise` };
-  const dz = isDZ(l), text = `السلام عليكم\n\n${dz ? 'قالولي نبعثلكم هنا' : 'فريقكم طلب مني أرسل لكم على هذا الإيميل'}\n\n${dz ? `معاكم ${me} من بسمة رايز نعاونو عيادات الأسنان يجيوهم مرضى جدد بالإعلانات` : `معكم ${me} من بسمة رايز نساعد عيادات الأسنان يوصلون لمرضى جدد بالإعلانات`}\n\n${dz ? 'عندكم بلاصة لمرضى جدد هاذ الأيام ولا الجدول معمر؟' : 'عندكم مكان لمرضى جدد هالأيام ولا جدولكم مليان؟'}`;
+  if (latin && isDZ(l)) return { subject: 'À l’attention de la direction', text: `Bonjour,\n\nVotre équipe m’a demandé d’écrire à cette adresse.\n\n${latinName ? `Je suis ${latinName}, de BasmaRise.` : 'Je vous écris de la part de BasmaRise.'} Nous aidons les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité en ligne.${ads ? ` J’ai vu votre publicité${care ? ` pour ${care[2]}` : ''}, c’est pour cela que je vous écris.` : ''}\n\nUne seule question : qui s’occupe de la publicité du cabinet ?\n\nSi le sujet ne vous intéresse pas, répondez « non » et je ne vous écrirai plus.\n\nMerci,\n${latinName ? latinName + '\n' : ''}BasmaRise` };
+  if (latin) return { subject: 'For the clinic management', text: `Hello,\n\nYour team asked me to write to this address, so I am sending my message here.\n\n${latinName ? `My name is ${latinName}, from BasmaRise.` : 'I am writing from BasmaRise.'} We help dental clinics get new patients through online ads.${ads ? ` I saw your ad${care ? ` for ${care[1]}` : ''}, which is why I reached out.` : ''}\n\nI have one question: who takes care of the clinic’s ads?\n\nIf this is not relevant to you, just reply "no" and I will not write again.\n\nThank you,\n${latinName ? latinName + '\n' : ''}BasmaRise` };
+  const dz = isDZ(l), text = `السلام عليكم\n\n${dz ? 'قالولي نبعثلكم هنا' : 'فريقكم طلب مني أرسل لكم على هذا الإيميل'}\n\n${dz ? `معاكم ${me} من وكالة بسمة رايز نعاونو عيادات الأسنان يجيوهم مرضى جدد بالإعلانات` : `معكم ${me} من وكالة بسمة رايز نساعد عيادات الأسنان يوصلون لمرضى جدد بالإعلانات`}\n\n${dz ? 'مع شكون نقدر نهدر على إعلانات العيادة؟' : 'مع مين أقدر أتكلم عن إعلانات العيادة؟'}`;
   return { subject: dz ? 'رسالة لمسؤول العيادة' : 'رسالة لإدارة العيادة', text: emailBody(l, text, name) };
 }
 
@@ -953,7 +976,7 @@ const gotReply = l => [REPLIED, CALL, OFFER, WON].includes(l.stage) || !!l.reply
 // Sent with a wording we no longer use (or none was noted): never compared with today's.
 const oldWords = l => !!l.sent && !VERSIONS.includes(l.version);
 // One script for every clinic: the first message always ends with the same question (the others stay on the clinics that got them).
-const pickVersion = () => '1';
+const pickVersion = () => '4';
 
 // Reading the numbers: compare yourself with yourself, find where it breaks. Only said when there is enough to say it.
 // by = replies per group of clinics (version, channel, market): [{ x, s: sent, r: replied }], the same counting everywhere.

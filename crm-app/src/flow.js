@@ -97,10 +97,9 @@ const text = v => typeof v === 'string' ? v : (v && (v.draft || v.text)) || '';
 export function optionsFor(kind, l, { version, name } = {}) {
   if (kind === 'new') {
     const lines = linesOf(l), say = (o, note) => { const m = compose(l, { ...o, name }); return { text: m.text, note, version: m.version || o.version, line: m.line, lineSrc: (lines.find(x => x.line === m.line) || {}).source || '', ai: m.source === 'ai' }; };
-    const v = [version, l.version].find(x => OURS.includes(x)) || '1', other = { 1: 'سؤال: تستقبلو مرضى جدد؟', 2: 'سؤال: منين يجيوكم المرضى؟', 3: 'تقترح عليهم الفكرة' };
+    const v = [version, l.version].find(x => OURS.includes(x)) || '4';
     return uniq([
       say({ version: v }, 'المقترحة'),
-      ...OURS.filter(x => x !== v && x !== '3').map(x => say({ version: x }, other[x])),
       ...lines.slice(1, 5).map(x => say({ version: v, line: x.line }, x.source ? 'من ' + x.source : '')),
     ]);
   }
