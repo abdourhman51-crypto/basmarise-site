@@ -380,7 +380,7 @@ const careIn = (t, dz = true) => { const h = CARE.find(([re]) => re.test(String(
 // True, neutral facts to open with, best first: [{ line, source }]. They show we looked, without judging anything.
 function openersOf(l) {
   const dz = isDZ(l), jo = isJO(l), out = [], add = (line, source) => out.push({ line: jo ? toJO(line) : line, source, free: true }), n = num(l.reviews);
-  if (num(l.ads) > 0) add(dz ? `شفت ${adName(l)} في فيسبوك وعليه كتبتلكم` : jo ? `شفت ${adName(l)} على فيسبوك وعشانه بعتلكم` : `شفت ${adName(l)} في فيسبوك وعشانه راسلتكم`, 'مكتبة الإعلانات');
+  if (num(l.ads) > 0) add(dz ? `شفت ${adName(l)} وعليه كتبتلكم` : jo ? `شفت ${adName(l)} وعشانه بعتلكم` : `شفت ${adName(l)} وعشانه راسلتكم`, 'مكتبة الإعلانات');
   if (l.rating && n >= 10 && num(l.rating) >= 4.3) add(dz ? `شفت بلي عندكم ${l.rating} نجوم من ${n} تقييم في موقعكم على جوجل مابس ربي يبارك` : `شفت إن عندكم ${l.rating} نجوم من ${n} تقييم في موقعكم على جوجل مابس ما شاء الله`, 'جوجل مابس');
   if (l.website && l.siteCheck) add(dz ? 'كنت نشوف في موقعكم' : jo ? 'كنت أتفرج على موقعكم' : 'كنت أشوف موقعكم', 'موقعهم');
   if (!out.length && (l.rating || l.peek || l.mapsAt)) add(dz ? 'لقيت عيادتكم على جوجل مابس' : 'لقيت عيادتكم على جوجل مابس', 'جوجل مابس');
@@ -490,7 +490,7 @@ function buildFollowup(l, i = num(l.fu), { name } = {}) {
   const n = Math.min(Math.max(i, 0), 2), dz = isDZ(l), t = tongue(l), hi = greet(l), me = `${dz ? 'معاك' : 'معك'} ${myName(name)} من وكالة بسمة رايز`;
   const seen = x => (num(l.ads) > 0 ? x : ''); // never say we saw an ad unless we did
   return human([
-    { dz: `${hi} ${me}\n${seen('شفت إعلانكم في فيسبوك و')}كتبتلكم من قبل ويمكن ما شفتوش الرسالة\n${question(l)}`, gulf: `${hi} ${me}\n${seen('شفت إعلانكم في فيسبوك و')}كتبت لكم من قبل ويمكن ما شفتوا الرسالة\n${question(l)}`, jo: `${hi} ${me}\n${seen('شفت إعلانكم على فيسبوك و')}كتبتلكم من قبل ويمكن ما شفتوا الرسالة\n${question(l)}` },
+    { dz: `${hi} ${me}\n${seen('شفت إعلانكم و')}كتبتلكم من قبل ويمكن ما شفتوش الرسالة\n${question(l)}`, gulf: `${hi} ${me}\n${seen('شفت إعلانكم و')}كتبت لكم من قبل ويمكن ما شفتوا الرسالة\n${question(l)}`, jo: `${hi} ${me}\n${seen('شفت إعلانكم و')}كتبتلكم من قبل ويمكن ما شفتوا الرسالة\n${question(l)}` },
     { dz: `${hi} ${me}\nعندي سؤال قصير على إعلانات العيادة\nراني نهدر مع الاستقبال ولا مع الدكتور؟`, gulf: `${hi} ${me}\nعندي سؤال قصير عن إعلانات العيادة\nأكلم الاستقبال ولا الدكتور؟`, jo: `${hi} ${me}\nعندي سؤال قصير عن إعلانات العيادة\nبحكي مع الاستقبال ولا مع الدكتور؟` },
     { dz: `${hi} ${me}\nهاذي آخر رسالة مني باش ما نثقلش عليكم\nنرجعلكم الشهر الجاي ولا الموضوع ما يهمكمش؟`, gulf: `${hi} ${me}\nهذي آخر رسالة مني عشان ما أثقل عليكم\nأرجع لكم الشهر الجاي ولا الموضوع ما يهمكم؟`, jo: `${hi} ${me}\nهاي آخر رسالة مني عشان ما أثقل عليكم\nبرجعلكم الشهر الجاي ولا الموضوع ما بهمكم؟` },
   ][n][t]);
@@ -753,7 +753,9 @@ const recall = (t, was) => { const k = ['care', 'asks', 'empty', 'have', 'friend
 // 1 situation: who I am, where I saw them, why I write, and who handles the ads. 2 problem: do those who write from the ads book? 3 implication: how many of ten come?
 // 4 need: would more of them help you? 5 a ten-minute phone call. Whatever they answer, we acknowledge it in one line, then ask the next
 // question of the script. two, ten, want, call = the questions; say = the acknowledgement for each kind of answer.
-const WHY = { dz: 'شفت إعلانكم في فيسبوك وعليه كتبتلكم\n', gulf: 'شفت إعلانكم في فيسبوك وعشانه راسلتكم\n', jo: 'شفت إعلانكم على فيسبوك وعشانه بعتلكم\n', fr: 'J\'ai vu votre publicité sur Facebook et c\'est pour cela que je vous écris\n' };
+// the Ad Library puts Facebook, Instagram and Messenger ads together and does not tell us which one: never name a platform
+const LIB = { dz: 'اسمحلي الإعلان شفتو في مكتبة إعلانات ميتا اللي فيها فيسبوك وإنستغرام\n', gulf: 'العذر منك الإعلان شفته في مكتبة إعلانات ميتا اللي فيها فيسبوك وإنستغرام\n', jo: 'حقك علي الإعلان شفته بمكتبة إعلانات ميتا اللي فيها فيسبوك وإنستغرام\n', fr: 'Pardon j\'ai vu la publicité dans la bibliothèque publicitaire de Meta qui regroupe Facebook et Instagram\n' };
+const WHY = { dz: 'شفت إعلانكم وعليه كتبتلكم\n', gulf: 'شفت إعلانكم وعشانه راسلتكم\n', jo: 'شفت إعلانكم وعشانه بعتلكم\n', fr: 'J\'ai vu votre publicité et c\'est pour cela que je vous écris\n' };
 const STEPS = [['open', 'التعارف', 'يعرفو شكون أنت ومنين شفتهم، وتوصل للي يقرر'], ['two', 'المشكل', 'يقولو بلسانهم واش يصرا مع اللي يكتبولهم من الإعلانات'], ['ten', 'الأثر', 'يحسبو وحدهم شحال راهم يخسرو'], ['want', 'الحل', 'يقولو هوما بلي يحبو يتبدل هذا'], ['call', 'المكالمة', 'موعد مكالمة 10 دقايق في التيليفون']];
 const SCRIPT = {
   dz: {
@@ -762,11 +764,11 @@ const SCRIPT = {
     ten: f => `من كل 10 يكتبولكم ${f} شحال يجيو للعيادة؟`,
     want: f => `لوكان يزيد عدد اللي يحجزو ${f} يفيدكم هذا ولا راكم مرتاحين هكا؟`,
     call: () => 'نوريكم كيفاش نزيدو الحجوزات في مكالمة 10 دقايق في التيليفون وبلا التزام\nغدوة ولا بعد غدوة واش يساعدكم؟',
-    say: ({ n, q, at, ten, why = '' }) => ({
+    say: ({ n, q, at, ten, why = '', lib = '' }) => ({
       yes: `مليح صحيت على الرد\n${n}`,
       mix: `معاكم عبد المعز من وكالة بسمة رايز ماشي مريض\n${why}نعاونو عيادات الأسنان باش الناس اللي تكتب من الإعلانات تحجز وتجي\n${n}`,
       from: `فهمتك صحيت على الرد\n${n}`,
-      noads: `مفهوم صحيت على الصراحة\n${n}`,
+      noads: `${lib || 'مفهوم صحيت على الصراحة\n'}${n}`,
       got: `صحيت على الرد\n${q}`,
       empty: `مفهوم يعني كاين بلاصة\n${n}`,
       asks: `فهمتك\n${n}`,
@@ -789,11 +791,11 @@ const SCRIPT = {
     ten: f => `من كل 10 يراسلونكم ${f} كم واحد يجي للعيادة؟`,
     want: f => `لو يزيد عدد اللي يحجزون ${f} يفيدكم هذا ولا مرتاحين كذا؟`,
     call: () => 'أوريكم كيف نزيد الحجوزات بمكالمة 10 دقايق وبدون التزام\nبكرة ولا بعد بكرة وش يناسبكم؟',
-    say: ({ n, q, at, ten, why = '' }) => ({
+    say: ({ n, q, at, ten, why = '', lib = '' }) => ({
       yes: `حلو يعطيك العافية على الرد\n${n}`,
       mix: `معكم عبد المعز من وكالة بسمة رايز ومو مريض\n${why}نساعد عيادات الأسنان عشان اللي يراسلون من الإعلانات يحجزون ويجون\n${n}`,
       from: `واضح يعطيك العافية على الرد\n${n}`,
-      noads: `واضح يعطيك العافية\n${n}`,
+      noads: `${lib || 'واضح يعطيك العافية\n'}${n}`,
       got: `يعطيك العافية على الرد\n${q}`,
       empty: `مفهوم يعني فيه مكان\n${n}`,
       asks: `واضح\n${n}`,
@@ -816,11 +818,11 @@ const SCRIPT = {
     ten: f => `من كل 10 ببعتولكم ${f} كم واحد بيجي عالعيادة؟`,
     want: f => `لو يزيد عدد اللي بحجزوا ${f} بفيدكم هالإشي ولا مرتاحين هيك؟`,
     call: () => 'بفرجيكم كيف بنزيد الحجوزات بمكالمة 10 دقايق وبدون التزام\nبكرا ولا بعد بكرا شو بناسبكم؟',
-    say: ({ n, q, at, ten, why = '' }) => ({
+    say: ({ n, q, at, ten, why = '', lib = '' }) => ({
       yes: `ممتاز يعطيك العافية على الرد\n${n}`,
       mix: `معكم عبد المعز من وكالة بسمة رايز ومش مريض\n${why}بنساعد عيادات الأسنان عشان اللي ببعتوا من الإعلانات يحجزوا وييجوا\n${n}`,
       from: `واضح يعطيك العافية على الرد\n${n}`,
-      noads: `واضح يعطيك العافية\n${n}`,
+      noads: `${lib || 'واضح يعطيك العافية\n'}${n}`,
       got: `يعطيك العافية على الرد\n${q}`,
       empty: `مفهوم يعني في مجال\n${n}`,
       asks: `واضح\n${n}`,
@@ -843,11 +845,11 @@ const SCRIPT = {
     ten: f => `Sur 10 personnes qui vous écrivent ${f} combien viennent au cabinet ?`,
     want: f => `Si plus de gens prenaient rendez-vous ${f} ça vous aiderait ou ça vous convient comme ça ?`,
     call: () => 'Je vous montre comment avoir plus de rendez-vous en 10 minutes au téléphone et sans engagement\nDemain ou après-demain ça vous va ?',
-    say: ({ n, q, at, ten, why = '' }) => ({
+    say: ({ n, q, at, ten, why = '', lib = '' }) => ({
       yes: `Très bien merci pour votre retour\n${n}`,
       mix: `Ici Abdelmoez de BasmaRise je ne suis pas un patient\n${why}On aide les cabinets dentaires à recevoir de nouveaux patients grâce à la publicité\n${n}`,
       from: `C'est noté merci docteur\n${n}`,
-      noads: `Je comprends merci\n${n}`,
+      noads: `${lib || 'Je comprends merci\n'}${n}`,
       got: `Merci pour votre retour\n${q}`,
       empty: `Je comprends donc il reste de la place\n${n}`,
       asks: `Je comprends\n${n}`,
@@ -872,7 +874,7 @@ const stepOf = text => { const n = STEP_OF[askOf(said(text))] || 0; return n ? {
 const ANSWERS = ['noads', 'mix', 'who', 'price', 'price2', 'have', 'good', 'later', 'timing', 'got', 'desk', 'pass', 'num', 'where', 'soft', 'written', 'when', 'time', 'phone', 'no'];
 function scriptOf(t = 'dz') {
   const S = SCRIPT[t], src = S.from(true), n = S.two(src), say = { ...S.say({ n, q: n, at: { time: '1' }, ten: {}, why: WHY[t] }), noads: S.say({ n: S.two(S.from(false)), q: '', at: {}, ten: {} }).noads }, pay = S.say({ n: S.want(src), q: '', at: {}, ten: { n: 2, of: 10 } }), market = { gulf: GULF_MARKET, jo: JO_MARKET }[t] || DZ_MARKET;
-  const first = t === 'fr' ? 'Bonjour ici Abdelmoez de l\'agence BasmaRise\nJ\'ai vu votre publicité sur Facebook et c\'est pour cela que je vous écris\nOn aide les cabinets dentaires pour que ceux qui écrivent depuis la publicité prennent rendez-vous et viennent\nQui s\'occupe de la publicité du cabinet ?' : compose({ id: 'script', market, ads: '1', adsAt: today(), adText: 'x' }, { version: '4' }).text;
+  const first = t === 'fr' ? 'Bonjour ici Abdelmoez de l\'agence BasmaRise\nJ\'ai vu votre publicité et c\'est pour cela que je vous écris\nOn aide les cabinets dentaires pour que ceux qui écrivent depuis la publicité prennent rendez-vous et viennent\nQui s\'occupe de la publicité du cabinet ?' : compose({ id: 'script', market, ads: '1', adsAt: today(), adText: 'x' }, { version: '4' }).text;
   const text = [first, say.yes, S.say({ n: S.ten(src), q: '', at: {}, ten: {} }).asks, pay.ten, S.call()];
   return { steps: STEPS.map(([, name, aim], i) => ({ name, aim, text: human(text[i]) })), answers: ANSWERS.map(k => ({ kind: k, when: SAID[k], text: human(say[k] || NEXT[t][k](k === 'pass' ? n : '')) })) };
 }
@@ -912,7 +914,7 @@ Object.assign(SAID, { mix: 'إذا حسبوك مريض ولا سقساو واش 
 function quickReplies(l) {
   const talk = talkOf(l), dz = isDZ(l), at = talk.plan.time ? talk.plan : whenOf(l.replyText), q = question(l);
   const tg = dz && inFrench(l.replyText) ? 'fr' : tongue(l), S = SCRIPT[tg], src = S.from(adsState(l) !== 'no' && !talk.facts.noads), n = S[talk.next](src);
-  const T = Object.entries(S.say({ n, q: talk.opened ? n : tg === 'fr' ? ASK_OPEN.fr : q, at, ten: talk.facts.ten || {}, why: num(l.ads) > 0 ? WHY[tg] : '' }));
+  const T = Object.entries(S.say({ n, q: talk.opened ? n : tg === 'fr' ? ASK_OPEN.fr : q, at, ten: talk.facts.ten || {}, why: num(l.ads) > 0 ? WHY[tg] : '', lib: num(l.ads) > 0 ? LIB[tg] : '' }));
   const key = talk.key || 'unsure', back = recall(tg, talk.was), used = talk.list.filter(m => m.me).map(m => norm(m.text));
   const one = (k, t) => ({ kind: k, when: SAID[k], text: human(back && talk.next === 'call' && ['go', 'price', 'where'].includes(k) ? back + '\n' + t : t) });
   const more = Object.entries(NEXT[tg]).map(([k, f]) => one(k, ['unsure', 'doc'].includes(k) ? f().split('\n')[0] + '\n' + n : k === 'pass' ? f(n) : f(k === 'care' ? talk.facts.care : talk.plan.day))), out = [...T.map(([k, t]) => one(k, t)), ...more.filter(x => ['go', 'soft', 'written', 'when', 'unsure'].includes(x.kind) || x.kind === key)];
