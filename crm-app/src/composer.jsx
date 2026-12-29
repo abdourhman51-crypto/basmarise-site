@@ -250,6 +250,7 @@ export default function Composer({ item, lead, trip, ask, setAsk, record, skip }
             {kind === 'reply' && <Small icon={Check} onClick={() => outcome([{ what: 'answered', ch: chOf(lead.channel) }], 'رديت عليهم')} className="self-center">رديت عليهم من قبل</Small>}
           </Card>
         )}
+        {(ch === 'tel' || kind === 'call') && <Link to={`/call?id=${lead.id}`} className="flex min-h-13 items-center justify-center rounded-2xl border border-tel/30 bg-white px-4 font-bold text-tel">افتح سكريبت المكالمة قبل ما تعيط</Link>}
         {script && (ch === 'tel' || kind === 'call') && <Card><h3 className="mb-1 text-sm font-bold text-muted">كلام المكالمة</h3><p className="whitespace-pre-wrap leading-relaxed">{script}</p></Card>}
         <Known lead={lead} />
       </div>

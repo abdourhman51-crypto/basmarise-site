@@ -99,6 +99,7 @@ export default function Today() {
         <Row icon={RefreshCw} tone="bg-blue/10 text-blue" title="متابعات اليوم" hint="بعثنالهم وما ردوش" count={n.follow} to="/focus/follow" />
         <Row icon={Send} tone="bg-teal/15 text-brand" title="رسائل جاهزة" hint="عيادات جداد، الرسالة مكتوبة" count={n.ready} to="/focus/send" />
         <Link to="/script" className="flex min-h-14 items-center gap-3 px-4 font-bold"><MessageSquareText className="size-5 text-brand" /><span className="flex-1">السكريبت: واش نقول وكيفاش نجاوب</span><ChevronLeft className="size-5 text-muted" /></Link>
+        <Link to="/call" className="flex min-h-14 items-center gap-3 px-4 font-bold"><Phone className="size-5 text-tel" /><span className="flex-1">سكريبت المكالمة: واش نقول في التيليفون</span><ChevronLeft className="size-5 text-muted" /></Link>
       </Card>
 
       {!JO && <AutoMail />}
