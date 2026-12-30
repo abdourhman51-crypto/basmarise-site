@@ -2,7 +2,7 @@
 // What it knows about each clinic lives in the env var TRIAL_CLINICS (JSON: { key: { name, hello, chips, facts, off } }), never in this repository.
 // Nothing written in the chat is stored. AI: OpenRouter when OPENROUTER_API_KEY is set, else Vercel AI Gateway with the project's own
 // identity: its free tier refuses some models, so the next one of the list is tried.
-const MODELS = (process.env.TRIAL_MODELS || 'anthropic/claude-sonnet-5.6,google/gemini-3.8-flash,google/gemini-3.5-flash,anthropic/claude-haiku-5.5,google/gemini-3-flash,anthropic/claude-haiku-4.5,google/gemini-3.1-flash-lite').split(',');
+const MODELS = (process.env.TRIAL_MODELS || 'anthropic/claude-sonnet-5.6,google/gemini-3-flash,google/gemini-3.8-flash,google/gemini-3.5-flash,google/gemini-2.5-flash').split(',');
 let from = 0; // the first model of the list that answered
 const MAX_MSGS = 40, MAX_CHARS = 600, PER_IP = 40, PER_DAY = 200; // counted per running instance: a brake, not a meter
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
