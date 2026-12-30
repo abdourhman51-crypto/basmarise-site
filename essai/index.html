@@ -47,8 +47,8 @@ form button:disabled{opacity:.45;cursor:default}
 </head>
 <body>
 <div class="app">
-<header><div class="pic" id="pic" aria-hidden="true"></div><div><h1 id="name">المساعد</h1><p>مساعد آلي</p></div></header>
-<p class="note">نسخة تجريبية: ما يتسجل حتى موعد حقيقي</p>
+<header><div class="pic" id="pic" aria-hidden="true"></div><div><h1 id="name">المساعد</h1><p id="sub">مساعد آلي</p></div></header>
+<p class="note" id="note">نسخة تجريبية: ما يتسجل حتى موعد حقيقي</p>
 <div id="log" role="log" aria-live="polite"></div>
 <div id="chips"></div>
 <form id="f"><textarea id="t" rows="1" maxlength="600" placeholder="اكتبو ولا سجلو صوت" aria-label="الرسالة"></textarea>
@@ -120,7 +120,7 @@ form button:disabled{opacity:.45;cursor:default}
   t.addEventListener('input',function(){size();state()});
   t.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(hover:hover)').matches){e.preventDefault();$('f').requestSubmit()}});
   fetch(url).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'');return j})}).then(function(j){
-    ready=true;$('name').textContent=j.name;$('pic').textContent=j.name.charAt(0);document.title=j.name+' · نسخة تجريبية';add('bot',j.hello);
+    ready=true;$('name').textContent=j.name;$('pic').textContent=j.name.charAt(0);document.title=j.name+' · '+(j.sub||'نسخة تجريبية');if(j.sub)$('sub').textContent=j.sub;if(j.note)$('note').textContent=j.note;if(j.hint)t.placeholder=j.hint;add('bot',j.hello);
     j.chips.forEach(function(c){var b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=function(){send(c)};chips.appendChild(b)});state();
   }).catch(function(e){add('err',arabic(e.message)?e.message:'الصفحة ما تحلتش، عاودو حلوها')});
   state();
