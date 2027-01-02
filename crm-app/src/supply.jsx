@@ -25,6 +25,15 @@ export function nextCity(market, finds = readFinds()) {
 // A search is running if one was started in the last ten minutes.
 export const finding = (finds = readFinds()) => finds[0] && Date.now() - finds[0].date < 10 * 6e4 ? finds[0] : null;
 
+// What a search brought: the clinics the finder saved in the minutes after it started. null: not over yet, or another search started
+// meanwhile, so nobody can say which of the two brought them.
+export function broughtBy(f, finds, leads, now = Date.now()) {
+  const t = Number(f.date) || 0, end = t + 15 * 6e4, over = now - t > 10 * 6e4;
+  if (finds.some(x => x !== f && x.date !== t && Math.abs(x.date - t) < 15 * 6e4)) return null;
+  const n = leads.filter(l => l.source === 'بحث ذكي' && Date.parse(l.created) >= t && Date.parse(l.created) < end).length;
+  return n || (over ? 0 : null);
+}
+
 export function useSupply() {
   const { due, outreach, settings, leads } = useStore();
   const goal = target(settings), done = doneOf(dayRow(outreach)), have = due.ready.length + due.followups.length + due.warm.length;

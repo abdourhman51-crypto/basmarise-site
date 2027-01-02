@@ -5,7 +5,7 @@ import { Button, Card, Chip, Input, useToast } from '../ui.jsx';
 import { find } from '../api.js';
 import { useStore } from '../store.jsx';
 import { cnt, DZ_MARKET, GULF_MARKET, JO_MARKET, JO } from '../lib.js';
-import { CITIES, FIND_MAX, finding, marketFor, nextCity, noteFind, readFinds } from '../supply.jsx';
+import { broughtBy, CITIES, FIND_MAX, finding, marketFor, nextCity, noteFind, readFinds } from '../supply.jsx';
 import AddSheet from '../add.jsx';
 
 const kind = 'أسنان', COUNTS = [10, 20, FIND_MAX];
@@ -18,7 +18,7 @@ const ago = t => {
 const Group = ({ title, children }) => <div><div className="mb-2 text-sm font-bold">{title}</div><div className="flex flex-wrap gap-2">{children}</div></div>;
 
 export default function Find() {
-  const { settings, search, sync } = useStore(), nav = useNavigate(), toast = useToast();
+  const { settings, search, sync, leads } = useStore(), nav = useNavigate(), toast = useToast();
   const [market, setMarket] = useState(JO ? JO_MARKET : settings.market === GULF_MARKET ? GULF_MARKET : DZ_MARKET), [finds, setFinds] = useState(readFinds);
   const [place, setPlace] = useState(() => ({ city: nextCity(marketFor(settings), readFinds()) })); // { city, all, typed }
   const [count, setCount] = useState(FIND_MAX), [busy, setBusy] = useState(false), [run, setRun] = useState(() => finding()), [sheet, setSheet] = useState(false);
@@ -34,13 +34,17 @@ export default function Find() {
   };
   const chip = (city, all) => <Chip key={city} selected={!place.typed && place.city === city} onClick={() => setPlace({ city, all })}>{city}</Chip>;
 
+  const got = f => JO || !f ? null : broughtBy(f, finds, leads), last = got(run || finds[0]);
+
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div><h1 className="text-2xl font-extrabold">جيب عيادات</h1><p className="mt-1 leading-relaxed text-muted">{JO ? 'يحوس على عيادات في خرائط جوجل، يجيب أرقامها وصفحاتها، ومن بعد يفحص شكون فيهم عندها إعلان شغال' : 'يحوس على عيادات عندها إعلان شغال دروك، يجيب أرقامها وصفحاتها، ويوصلك إشعار في تيليجرام كي يكمل'}</p>{JO && search && <p className="mt-1 text-sm font-bold">{search.left ? `باقيلك ${search.left} بحوث اليوم` : 'كملت بحوث اليوم، غدوة يتجددو'}</p>}</div>
 
       {JO && search?.last && !search.running.length && <Card className="!py-3 text-sm font-bold" data-testid="last-find">{!search.last.ok ? `البحث في ${search.last.city} ما كملش، عاود جرب` : search.last.added ? `آخر بحث في ${search.last.city}: زادو ${cnt(search.last.added, 'clinic')}` : `آخر بحث في ${search.last.city}: ما لقينا حتى عيادة جديدة، جرب مدينة أخرى`}</Card>}
 
-      {(JO && search ? search.running.length > 0 && (run || search.running[0]) : run) ? (
+      {!JO && last !== null && <Card className="!py-3 text-sm font-bold" data-testid="last-find">{last ? `آخر بحث في ${(run || finds[0]).city}: زادو ${cnt(last, 'clinic')}` : `آخر بحث في ${(run || finds[0]).city} كمل وما جاب حتى عيادة جديدة. جرب مدينة أخرى ولا البلاد كامل`}</Card>}
+
+      {(JO && search ? search.running.length > 0 && (run || search.running[0]) : run && last === null) ? (
         <Card className="space-y-4 text-center">
           <CheckCircle2 className="mx-auto size-12 text-brand" />
           <div><div className="text-xl font-extrabold">راه يحوس في {(run || search.running[0]).city}</div><p className="mt-1 text-muted">ياخذ من 3 حتى 8 دقايق. {JO ? 'خلي التطبيق مفتوح ولا ارجعلو من بعد، العيادات تدخل وحدها' : 'العيادات تدخل وحدها لقائمة الإرسال، تقدر تسكر التطبيق'}</p></div>
@@ -62,7 +66,7 @@ export default function Find() {
       {finds.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-extrabold">وين حوست من قبل</h2>
-          <Card className="divide-y divide-navy/5 !p-0">{finds.slice(0, 8).map(f => <div key={f.date} className="flex items-center gap-3 px-4 py-3"><Clock className="size-4 shrink-0 text-muted" /><span className="min-w-0 flex-1 font-bold">{f.city}{f.kind && f.kind !== 'الكل' ? ` · ${f.kind}` : ''}</span><span className="text-sm text-muted">{ago(f.date)}</span></div>)}</Card>
+          <Card className="divide-y divide-navy/5 !p-0">{finds.slice(0, 8).map(f => <div key={f.date} className="flex items-center gap-3 px-4 py-3"><Clock className="size-4 shrink-0 text-muted" /><span className="min-w-0 flex-1 font-bold">{f.city}{f.kind && f.kind !== 'الكل' ? ` · ${f.kind}` : ''}</span><span className="text-sm text-muted">{got(f) !== null && <b className="text-navy">{got(f) ? '+' + got(f) : 'والو'} · </b>}{ago(f.date)}</span></div>)}</Card>
         </section>
       )}
       <AddSheet open={sheet} onClose={() => setSheet(false)} />
