@@ -43,6 +43,23 @@ form button:disabled{opacity:.45;cursor:default}
 #rec i{width:11px;height:11px;border-radius:50%;background:#D6402B;animation:b 1.2s infinite}
 #rec button{width:auto;border-radius:22px;background:none;color:#8A1F11;font:inherit;font-weight:700;padding:0 12px;margin-inline-start:auto}
 [hidden]{display:none!important}
+#tabs{display:flex;background:#0B1A2A;padding:10px 12px;gap:8px}
+#tabs button{flex:1;font:inherit;font-size:16px;font-weight:700;min-height:46px;border:0;border-radius:12px;background:#1B2E40;color:#DCE8EA;cursor:pointer}
+#tabs button[aria-selected=true]{background:#22D3C5;color:#0B1A2A}
+#new{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:12px;background:#FFD24A;color:#0B1A2A;font-size:14px;margin-inline-start:6px;padding:0 6px}
+#board{flex:1;overflow-y:auto;padding:16px 14px 28px}
+#board h2{font-size:19px;margin-bottom:4px}#board>p{font-size:15px;color:#435763;margin-bottom:12px}
+.sum{display:flex;gap:10px;margin-bottom:14px}.sum div{flex:1;background:#fff;border:1px solid #DCE6E6;border-radius:12px;padding:10px 12px;font-size:14px;color:#435763}.sum b{display:block;font-size:26px;line-height:1.2;color:#0B1A2A}
+.bk{background:#fff;border:1px solid #DCE6E6;border-radius:14px;padding:13px 14px;margin-bottom:10px}
+.bk.live{border:2px solid #22D3C5}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}.top b{font-size:18px}
+.st{font-size:14px;font-weight:700;border-radius:14px;padding:3px 11px;background:#FFF0C2;color:#5A4300;white-space:nowrap}.st.ok{background:#D5F5E3;color:#0B5A33}.st.go{background:#E4ECF5;color:#26425E}
+.bk p{font-size:16px;margin-top:3px;text-align:right}.ex{font-size:13px;color:#5B6E79}
+.bk .act{font:inherit;font-weight:700;font-size:16px;width:100%;min-height:46px;margin-top:10px;border:0;border-radius:12px;background:#0B7A72;color:#fff;cursor:pointer}.bk .act.two{background:#E3F6F4;color:#0B5F59}
+details{background:#fff;border:1px solid #DCE6E6;border-radius:14px;padding:4px 14px;margin-bottom:14px}summary{font-weight:700;font-size:17px;min-height:46px;display:flex;align-items:center;cursor:pointer;color:#0B5F59}
+details label{display:block;font-size:15px;font-weight:700;margin-bottom:10px}details input,details textarea{display:block;width:100%;margin-top:4px;border-radius:12px;font:inherit;font-weight:400;font-size:16px;border:1.5px solid #C6D4D6;padding:10px 12px;background:#F5F8F8;color:inherit}
+details textarea{min-height:88px;max-height:none}details .act{font:inherit;font-weight:700;width:100%;min-height:46px;border:0;border-radius:12px;background:#0B7A72;color:#fff;margin-bottom:12px;cursor:pointer}
+.sep{align-self:center;font-size:14px;color:#435763;background:#E4ECEC;border-radius:12px;padding:3px 12px}
 :focus-visible{outline:3px solid #22D3C5;outline-offset:2px}
 </style>
 </head>
@@ -50,6 +67,8 @@ form button:disabled{opacity:.45;cursor:default}
 <div class="app">
 <header><div class="pic" id="pic" aria-hidden="true"></div><div><h1 id="name">المساعد</h1><p id="sub">مساعد آلي</p></div></header>
 <p class="note" id="note">نسخة تجريبية: ما يتسجل حتى موعد حقيقي</p>
+<div id="tabs" role="tablist" hidden><button type="button" role="tab" id="ta" aria-selected="true">محادثة المراجع</button><button type="button" role="tab" id="tb" aria-selected="false">لوحة العيادة<span id="new" hidden>1</span></button></div>
+<div id="board" hidden></div>
 <div id="log" role="log" aria-live="polite"></div>
 <div id="chips"></div>
 <form id="f"><textarea id="t" rows="1" maxlength="600" placeholder="اكتبو ولا سجلو صوت" aria-label="الرسالة"></textarea>
@@ -60,7 +79,7 @@ form button:disabled{opacity:.45;cursor:default}
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)},log=$('log'),t=$('t'),go=$('go'),chips=$('chips'),msgs=[],busy=false,ready=false;
-  var url='/api/essai?c='+encodeURIComponent(new URLSearchParams(location.search).get('c')||'');
+  var B=null,own={},lead=null,url='/api/essai?c='+encodeURIComponent(new URLSearchParams(location.search).get('c')||'');
   function fill(el,text){ // links become buttons: a raw map address is long and cannot be tapped
     String(text).split(/(https?:\/\/[^\s<>"،)]+)/).forEach(function(x,n){
       if(n%2===0){if(x)el.appendChild(document.createTextNode(x));return}
@@ -79,11 +98,41 @@ form button:disabled{opacity:.45;cursor:default}
   function post(body,ok,fail){
     busy=true;state();
     var w=document.createElement('div');w.className='m bot dots';w.setAttribute('aria-label','يكتب');w.innerHTML='<i></i><i></i><i></i>';log.appendChild(w);log.scrollTop=log.scrollHeight;
-    fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(B?Object.assign({clinic:own},body):body)})
       .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'');return j})})
-      .then(function(j){w.remove();ok(j);msgs.push({role:'assistant',text:j.text});add('bot',j.text)})
-      .catch(function(e){w.remove();fail(arabic(e.message)?e.message:'الأنترنت تقطعت، عاودو ابعثو')})
+      .then(function(j){w.remove();ok(j);msgs.push({role:'assistant',text:j.text});add('bot',j.text);if(B&&j.lead)seen(j.lead)})
+      .catch(function(e){w.remove();fail(arabic(e.message)?e.message:'انقطع الإنترنت، أرسلوا مرة ثانية')})
       .then(function(){busy=false;state()});
+  }
+  // ---- the clinic's side: a table that fills itself from the chat, kept on this page only ----
+  function el(tag,cls,text){var d=document.createElement(tag);if(cls)d.className=cls;if(text)d.textContent=text;return d}
+  function tab(b){$('ta').setAttribute('aria-selected',!b);$('tb').setAttribute('aria-selected',b);$('board').hidden=!b;log.hidden=b;chips.hidden=b;$('f').hidden=b;if(b){$('new').hidden=true;$('board').scrollTop=0}else log.scrollTop=log.scrollHeight}
+  function seen(l){var was=lead&&lead.ready;if(!(l.name||l.phone||l.problem||l.time))return;if(was&&!l.ready)return;
+    l.ok=lead&&lead.ok&&lead.time===l.time;lead=l;draw();if($('board').hidden){$('new').hidden=false;if(l.ready&&!was){var d=add('sep','✅ وصل الطلب إلى لوحة العيادة');d.className='sep'}}}
+  function sep(x){var d=add('sep',x);d.className='sep'}
+  function say(x){msgs.push({role:'assistant',text:x});add('bot',x)}
+  function card(l,live){
+    var d=el('div','bk'+(live?' live':'')),h=el('div','top');h.appendChild(el('b','',l.name||'مراجع جديد'));h.appendChild(el('span','st'+(l.ok?' ok':l.ready?'':' go'),l.ok?'مؤكد':l.ready?'ينتظر تأكيدك':'المساعد يتابع'));d.appendChild(h);
+    if(l.problem)d.appendChild(el('p','','🦷 '+l.problem));if(l.time)d.appendChild(el('p','','📅 '+l.time));if(l.phone)d.appendChild(el('p','','📞 '+l.phone));
+    if(!live){d.appendChild(el('span','ex','مثال للعرض'));return d}
+    var b=el('button','act');b.type='button';
+    if(l.ready&&!l.ok){b.textContent='أكد الموعد';b.onclick=function(){l.ok=true;draw();tab(false);sep('العيادة أكدت الموعد');say('تم تأكيد موعدكم 🌿\n'+l.time+'\nننتظركم'+(own.name?' في '+own.name:'')+'.')}}
+    else if(l.ok){b.className+=' two';b.textContent='شوف رسالة التذكير';b.onclick=function(){tab(false);sep('قبل الموعد');say('مرحبا '+l.name+' 🌿 نذكركم بموعدكم: '+l.time+'. هل الموعد لا يزال مناسبا لكم؟')}}
+    else{b.className+=' two';b.textContent='ماذا لو ما رد؟ شوف المتابعة';b.onclick=function(){if(busy||rec)return;tab(false);chips.textContent='';sep('بعد يوم بلا رد');post({messages:msgs,event:'follow'},function(){},function(m){add('err',m)})}}
+    d.appendChild(b);return d}
+  function draw(){
+    var x=$('board'),open=x.querySelector('details[open]'),all=B.concat(lead?[lead]:[]);x.textContent='';
+    x.appendChild(el('h2','','حجوزات العيادة'));x.appendChild(el('p','','المساعد يملأ هذه اللوحة من المحادثة. أنت فقط تتصل وتؤكد.'));
+    var s=el('div','sum');[['تنتظر تأكيدك',function(l){return l.ready&&!l.ok}],['مؤكدة',function(l){return l.ok}],['يتابعها المساعد',function(l){return !l.ready}]].forEach(function(k){var c=el('div','');c.appendChild(el('b','',String(all.filter(k[1]).length)));c.appendChild(document.createTextNode(k[0]));s.appendChild(c)});x.appendChild(s);
+    var q=el('details',''),f={};if(open)q.open=true;q.appendChild(el('summary','','جربه بأسعار عيادتك'));
+    [['name','اسم العيادة','',60],['hours','أوقات الدوام','السبت إلى الخميس، 3 إلى 9 مساء',120],['prices','الأسعار','تنظيف: … ، حشوة: … ، تقويم: من … إلى …',500]].forEach(function(k){var l=el('label','',k[1]),i=document.createElement(k[0]==='prices'?'textarea':'input');i.placeholder=k[2];i.maxLength=k[3];i.value=own[k[0]]||'';f[k[0]]=i;l.appendChild(i);q.appendChild(l)});
+    var g=el('button','act','احفظ وجرب');g.type='button';g.onclick=function(){for(var k in f)own[k]=f[k].value.trim();q.open=false;if(own.name){$('name').textContent=own.name;$('pic').textContent=own.name.charAt(0)}tab(false);sep('المساعد يعرف الآن معلومات عيادتك. اسأله عن السعر')};q.appendChild(g);x.appendChild(q);
+    if(lead)x.appendChild(card(lead,true));B.forEach(function(l){x.appendChild(card(l))});
+  }
+  function board(){
+    B=[{name:'أم علي',problem:'تقويم لابنتها',time:'الأحد، 5 العصر',phone:'07•• ••• ••12',ready:true},{name:'حسين',problem:'حشوة ضرس',time:'الاثنين، 7 مساء',phone:'07•• ••• ••48',ready:true,ok:true},{name:'زينب',problem:'سألت عن سعر الزراعة',ready:false}];
+    $('tabs').hidden=false;$('ta').onclick=function(){tab(false)};$('tb').onclick=function(){if(!rec)tab(true)};
+    $('rec').children[2].textContent='أسمعك';$('drop').textContent='إلغاء';draw();
   }
   function send(text){
     text=text.trim();if(!text||busy||!ready)return;
@@ -105,7 +154,7 @@ form button:disabled{opacity:.45;cursor:default}
   function voice(data,sec){
     chips.textContent='';var m=add('me',''),h=document.createElement('span'),b=document.createElement('span');h.className='v';h.textContent='🎤 '+clock(sec);m.appendChild(h);m.appendChild(b);log.scrollTop=log.scrollHeight;
     post({messages:msgs,audio:data},function(j){b.textContent=j.heard;msgs.push({role:'user',text:j.heard})},function(x){
-      var e=add('err',x+' '),r=document.createElement('button');r.type='button';r.textContent='عاود ابعث';r.onclick=function(){if(busy||rec)return;e.remove();m.remove();voice(data,sec)};e.appendChild(r);log.scrollTop=log.scrollHeight});
+      var e=add('err',x+' '),r=document.createElement('button');r.type='button';r.textContent='أرسل مرة ثانية';r.onclick=function(){if(busy||rec)return;e.remove();m.remove();voice(data,sec)};e.appendChild(r);log.scrollTop=log.scrollHeight});
   }
   function stop(keep){if(!rec)return;var r=rec;rec=null;r.keep=keep;clearInterval(r.tick);state();if(r.m&&r.m.state!=='inactive')r.m.stop();else if(r.s)r.s.getTracks().forEach(function(k){k.stop()})}
   $('mic').onclick=function(){
@@ -116,19 +165,19 @@ form button:disabled{opacity:.45;cursor:default}
       m.ondataavailable=function(e){if(e.data.size)bits.push(e.data)};
       m.onstop=function(){
         s.getTracks().forEach(function(k){k.stop()});var sec=(Date.now()-r.t0)/1000;if(!r.keep)return;
-        if(sec<0.8){add('err','التسجيل قصير بزاف');return}
-        busy=true;state();wav(new Blob(bits,{type:m.mimeType})).then(function(d){busy=false;voice(d,Math.min(sec,MAX))},function(){busy=false;state();add('err','ما قدرتش نقرا التسجيل، عاودو')})};
+        if(sec<0.8){add('err','التسجيل قصير جدا');return}
+        busy=true;state();wav(new Blob(bits,{type:m.mimeType})).then(function(d){busy=false;voice(d,Math.min(sec,MAX))},function(){busy=false;state();add('err','تعذرت قراءة التسجيل، حاولوا مرة ثانية')})};
       m.start();r.tick=setInterval(function(){var n=(Date.now()-r.t0)/1000;$('clock').textContent=clock(n);if(n>=MAX)stop(true)},250);
-    }).catch(function(e){if(rec===r)rec=null;state();add('err',e&&e.name==='NotAllowedError'?'اسمحو للصفحة تستعمل الميكرو ومن بعد عاودو':'ما لقيتش الميكرو، حلو الرابط في Chrome ولا Safari')});
+    }).catch(function(e){if(rec===r)rec=null;state();add('err',e&&e.name==='NotAllowedError'?'اسمحوا للصفحة باستعمال الميكروفون ثم حاولوا':'لا يوجد ميكروفون، افتحوا الرابط في Chrome أو Safari')});
   };
   $('drop').onclick=function(){stop(false)};
   $('f').addEventListener('submit',function(e){e.preventDefault();if(rec){if(rec.m)stop(true);return}var v=t.value;if(busy||!ready||!v.trim())return;t.value='';size();send(v);t.focus()});
   t.addEventListener('input',function(){size();state()});
   t.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(hover:hover)').matches){e.preventDefault();$('f').requestSubmit()}});
   fetch(url).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'');return j})}).then(function(j){
-    ready=true;$('name').textContent=j.name;$('pic').textContent=j.name.charAt(0);document.title=j.name+' · '+(j.sub||'نسخة تجريبية');if(j.sub)$('sub').textContent=j.sub;if(j.note)$('note').textContent=j.note;if(j.hint)t.placeholder=j.hint;add('bot',j.hello);
+    ready=true;if(j.board)board();$('name').textContent=j.name;$('pic').textContent=j.name.charAt(0);document.title=j.name+' · '+(j.sub||'نسخة تجريبية');if(j.sub)$('sub').textContent=j.sub;if(j.note)$('note').textContent=j.note;if(j.hint)t.placeholder=j.hint;add('bot',j.hello);
     j.chips.forEach(function(c){var b=document.createElement('button');b.type='button';b.textContent=c;b.onclick=function(){send(c)};chips.appendChild(b)});state();
-  }).catch(function(e){add('err',arabic(e.message)?e.message:'الصفحة ما تحلتش، عاودو حلوها')});
+  }).catch(function(e){add('err',arabic(e.message)?e.message:'لم تفتح الصفحة، حاولوا مرة ثانية')});
   state();
 })();
 </script>
