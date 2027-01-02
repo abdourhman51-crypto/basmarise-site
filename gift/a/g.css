@@ -1,0 +1,15 @@
+@font-face{font-family:Th;src:url(/img/f/th-m.woff2);font-weight:500}@font-face{font-family:Th;src:url(/img/f/th-b.woff2);font-weight:800}
+*{box-sizing:border-box;margin:0}body{font:500 18px/1.75 Th,Tahoma,sans-serif;background:#F3EFE7;color:#14233A}
+header{position:relative;background:#0F1E33 url(/gift/a/room.jpg) center 30%/cover;color:#fff;padding:22px 24px 84px;min-height:330px;display:flex;flex-direction:column;justify-content:space-between}
+header:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,24,38,.45),rgba(13,24,38,.38) 35%,rgba(13,24,38,.95))}header>*{position:relative}
+.lg{display:flex;align-items:center;gap:9px;direction:ltr;justify-content:flex-end;font:800 16px Th}.lg img{height:28px}
+h1{font:800 34px/1.35 Th;text-wrap:balance}header p{color:#F3D9AE;font-size:19px;margin-top:8px}header>div{max-width:632px;width:100%;margin:0 auto}
+main{max-width:680px;margin:-52px auto 0;padding:0 16px 48px;position:relative}
+.sheet{background:#fff;border-radius:24px;padding:28px 22px;box-shadow:0 20px 60px rgba(13,24,38,.12);display:grid;gap:22px}
+h2{font:800 20px/1.5 Th;color:#14766E;margin-bottom:10px}.msg{background:#E9F3F1;border-radius:20px 20px 20px 6px;padding:20px 20px 16px;font-size:19px}.msg.s{margin-top:10px;padding:14px 16px;font-size:18px}
+i{font-style:normal;background:#fff;color:#14766E;border-radius:7px;padding:0 7px;font-weight:800}.nt i{background:#E9F3F1}
+.cp{display:block;margin-top:12px;min-height:44px;padding:0 22px;border:0;border-radius:22px;background:#14766E;color:#fff;font:800 16px Th;cursor:pointer}.cp:focus-visible,.go:focus-visible{outline:3px solid #0F1E33;outline-offset:3px}
+ol{list-style:none;padding:0;display:grid;gap:18px}li{display:flex;gap:14px}li>div{flex:1;min-width:0}li em{flex:none;width:38px;height:38px;border-radius:50%;background:#0F1E33;color:#fff;font:800 19px/36px Th;text-align:center}li b{display:block;font:800 19px/1.9 Th}li span,.m{color:#4A5869}.m{margin-top:10px}
+.nt{border-right:3px solid #D8B98C;padding-right:16px;display:grid;gap:6px}
+.ask{background:#0F1E33;color:#fff;border-radius:24px;padding:26px 22px;margin-top:18px}.ask p{font:800 21px/1.65 Th}.go{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:27px;background:#F3D9AE;color:#0F1E33;font:800 18px Th;text-decoration:none;margin-top:18px}
+footer{text-align:center;color:#5D6B7D;font-size:15px;margin-top:26px}
