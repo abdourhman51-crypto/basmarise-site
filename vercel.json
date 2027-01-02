@@ -20,11 +20,11 @@
       ]
     },
     {
-      "source": "/(crm|clinic|jo|start)",
+      "source": "/(crm|clinic|jo|start|essai)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
-      "source": "/(crm|crm-classic|portal|clinic|jo|start)/(.*)",
+      "source": "/(crm|crm-classic|portal|clinic|jo|start|essai)/(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
