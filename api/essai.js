@@ -106,7 +106,7 @@ async function complete(models, messages, max_tokens) {
   } catch (e) { last = e; console.error('trial', String(e.message || e).slice(0, 300)); if (e.refused && i === (first.get(models) || 0) && i < models.length - 1) first.set(models, i + 1); }
   throw last;
 }
-const ask = async (c, msgs) => (await complete(MODELS, [{ role: 'system', content: c.prompt || prompt(c) }, ...msgs], 2500)).replace(/\*\*/g, ''); // room for models that think first
+const ask = async (c, msgs) => (await complete(MODELS, [{ role: 'system', content: c.prompt ? c.prompt.replace('{now}', nowIn(c.tz || 'Africa/Algiers')) : prompt(c) }, ...msgs], 2500)).replace(/\*\*/g, ''); // room for models that think first
 // Silence or a steady hum has no voice in it, and a model asked to transcribe it invents a sentence.
 function voiced(b64) {
   const b = Buffer.from(b64, 'base64'), f = [];
